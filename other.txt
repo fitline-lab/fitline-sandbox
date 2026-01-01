@@ -1,1 +1,1 @@
-seed
+landed (cleanA-newerB-headAB)
