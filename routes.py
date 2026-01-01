@@ -1,3 +1,4 @@
 ROUTES = [
     "health",
+    "books",
 ]
