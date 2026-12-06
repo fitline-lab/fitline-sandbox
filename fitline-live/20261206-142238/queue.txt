@@ -2,7 +2,7 @@ line 1
 line 2
 line 3
 line 4
-line 5 changed by H
+line 5
 line 6
 line 7
 line 8
@@ -27,4 +27,4 @@ line 26
 line 27
 line 28
 line 29
-line 30
+line 30 changed by H
