@@ -1,0 +1,15 @@
+# shelf
+
+A small home library: books, members and loans. See `SPEC.md`.
+
+## Run
+
+    python3 -m shelf.server
+
+## Commands
+
+Run `python3 -m shelf.cli <command>`. The commands:
+
+## Tests
+
+    python3 -m unittest discover -s tests -t .
