@@ -26,6 +26,11 @@ def post_members(body, query):
         return 400, {"error": str(bad_name)}
 def get_members(body, query):
     return 200, [member._asdict() for member in models.MEMBERS]
+def post_returns(body, query):
+    ended = models.give_back((body or {}).get("book_id"))
+    if ended is None:
+        return 404, {"error": "the book is not out"}
+    return 200, ended._asdict()
 def post_loans(body, query):
     wanted = body or {}
     loan = models.borrow(wanted.get("book_id"), wanted.get("member_id"))
@@ -40,5 +45,6 @@ ROUTES = [
     ("GET", "/books", get_books),
     ("POST", "/members", post_members),
     ("GET", "/members", get_members),
+    ("POST", "/returns", post_returns),
     ("POST", "/loans", post_loans),
 ]
