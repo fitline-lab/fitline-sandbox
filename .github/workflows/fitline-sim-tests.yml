@@ -1,0 +1,32 @@
+# The required check "tests" of the team simulation (Fitline's cmd/sim).
+# It runs the unittest suite of every sim/<folder>/ that the change touches.
+name: fitline-sim-tests
+
+on:
+  pull_request:
+  merge_group:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run the tests of each changed sim folder
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          set -euo pipefail
+          folders=$(git diff --name-only "$BASE" HEAD | awk -F/ '$1 == "sim" && NF > 2 { print "sim/" $2 }' | sort -u)
+          ran=0
+          for folder in $folders; do
+            if [ -d "$folder/tests" ]; then
+              echo "Testing $folder"
+              (cd "$folder" && python3 -m unittest discover -s tests -t .)
+              ran=1
+            fi
+          done
+          if [ "$ran" = 0 ]; then
+            echo "no sim folder changed"
+          fi
