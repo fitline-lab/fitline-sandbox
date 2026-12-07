@@ -19,6 +19,11 @@ def get_books(body, query):
     page = int(query.get("page", "1"))
     start = (page - 1) * config.PAGE_SIZE
     return 200, [book._asdict() for book in models.BOOKS[start:start + config.PAGE_SIZE]]
+def post_members(body, query):
+    try:
+        return 201, models.add_member((body or {}).get("name", ""))._asdict()
+    except ValueError as bad_name:
+        return 400, {"error": str(bad_name)}
 def get_members(body, query):
     return 200, [member._asdict() for member in models.MEMBERS]
 
@@ -27,5 +32,6 @@ def get_members(body, query):
 ROUTES = [
     ("POST", "/books", post_books),
     ("GET", "/books", get_books),
+    ("POST", "/members", post_members),
     ("GET", "/members", get_members),
 ]
