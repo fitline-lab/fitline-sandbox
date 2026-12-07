@@ -21,6 +21,12 @@ def get_books(body, query):
     return 200, [book._asdict() for book in models.BOOKS[start:start + config.PAGE_SIZE]]
 def get_members(body, query):
     return 200, [member._asdict() for member in models.MEMBERS]
+def post_loans(body, query):
+    wanted = body or {}
+    loan = models.borrow(wanted.get("book_id"), wanted.get("member_id"))
+    if loan is None:
+        return 409, {"error": "the book is already out"}
+    return 201, loan._asdict()
 
 
 # The route table: (method, path, handler). Add new routes at the end.
@@ -28,4 +34,5 @@ ROUTES = [
     ("POST", "/books", post_books),
     ("GET", "/books", get_books),
     ("GET", "/members", get_members),
+    ("POST", "/loans", post_loans),
 ]
