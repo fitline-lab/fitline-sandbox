@@ -7,5 +7,6 @@ HOST = "127.0.0.1"
 PORT = int(os.environ.get("SHELF_PORT", "8080"))
 
 # Books
+PAGE_SIZE = 20
 
 # Members
