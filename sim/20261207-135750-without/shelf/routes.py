@@ -24,6 +24,8 @@ def post_members(body, query):
         return 201, models.add_member((body or {}).get("name", ""))._asdict()
     except ValueError as bad_name:
         return 400, {"error": str(bad_name)}
+def get_members(body, query):
+    return 200, [member._asdict() for member in models.MEMBERS]
 
 
 # The route table: (method, path, handler). Add new routes at the end.
@@ -31,4 +33,5 @@ ROUTES = [
     ("POST", "/books", post_books),
     ("GET", "/books", get_books),
     ("POST", "/members", post_members),
+    ("GET", "/members", get_members),
 ]
