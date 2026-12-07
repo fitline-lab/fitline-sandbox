@@ -7,3 +7,4 @@ PORT = 8080
 # Books
 
 # Members
+MAX_NAME_LENGTH = 100
