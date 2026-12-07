@@ -38,3 +38,13 @@ def give_back(book_id):
             LOANS.remove(loan)
             return loan
     return None
+Book = namedtuple("Book", "id title author")
+BOOKS = []
+STORES.append(BOOKS)
+
+
+def add_book(title, author):
+    """Add a book and return it."""
+    book = Book(len(BOOKS) + 1, title, author)
+    BOOKS.append(book)
+    return book
