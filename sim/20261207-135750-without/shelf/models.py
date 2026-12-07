@@ -18,6 +18,18 @@ def reset():
         store.clear()
 
 
+Member = namedtuple("Member", "id name")
+MEMBERS = []
+STORES.append(MEMBERS)
+
+
+def add_member(name):
+    """Add a member and return it. Raise ValueError for a bad name."""
+    if not name or len(name) > config.MAX_NAME_LENGTH:
+        raise ValueError("a name of 1 to %d characters is needed" % config.MAX_NAME_LENGTH)
+    member = Member(len(MEMBERS) + 1, name)
+    MEMBERS.append(member)
+    return member
 Book = namedtuple("Book", "id title author")
 BOOKS = []
 STORES.append(BOOKS)
