@@ -10,6 +10,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 Run `python3 -m shelf.cli <command>`. The commands:
 - `books`: list the books.
+- `members`: list the members.
 
 ## Tests
 
