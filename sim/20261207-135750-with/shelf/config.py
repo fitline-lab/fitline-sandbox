@@ -8,5 +8,6 @@ PORT = int(os.environ.get("SHELF_PORT", "8080"))
 
 # Books
 MAX_TITLE_LENGTH = 200
+PAGE_SIZE = 20
 
 # Members
