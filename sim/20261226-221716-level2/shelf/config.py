@@ -5,6 +5,7 @@ HOST = "127.0.0.1"
 PORT = 8080
 
 # Books
+MAX_TITLE_LENGTH = 200
 
 # Members
 MAX_NAME_LENGTH = 100
