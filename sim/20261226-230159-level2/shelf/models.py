@@ -30,3 +30,13 @@ def add_member(name):
     member = Member(len(MEMBERS) + 1, name)
     MEMBERS.append(member)
     return member
+Book = namedtuple("Book", "id title author")
+BOOKS = []
+STORES.append(BOOKS)
+
+
+def add_book(title, author):
+    """Add a book and return it."""
+    book = Book(len(BOOKS) + 1, title, author)
+    BOOKS.append(book)
+    return book
