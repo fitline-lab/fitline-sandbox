@@ -43,5 +43,4 @@ def list_books(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", post_books),
-    ("GET", "/books", list_books),
 ]
