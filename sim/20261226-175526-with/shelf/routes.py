@@ -23,7 +23,19 @@ def list_books(body, query):
     return 200, [{"id": b.id, "title": b.title, "author": b.author} for b in chunk]
 
 
+def create_member(body, query):
+    """POST /members: add a member and return its {"id", "name"} object."""
+    if not isinstance(body, dict) or not isinstance(body.get("name"), str):
+        return 400, {"error": "a name is required"}
+    try:
+        member = models.add_member(body["name"])
+    except ValueError as error:
+        return 400, {"error": str(error)}
+    return 201, {"id": member.id, "name": member.name}
+
+
 # The route table: (method, path, handler). Add new routes at the end.
 ROUTES = [
     ("GET", "/books", list_books),
+    ("POST", "/members", create_member),
 ]
