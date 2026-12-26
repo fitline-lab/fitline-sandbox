@@ -46,6 +46,11 @@ def list_books(body, query):
     return 200, [{"id": b.id, "title": b.title, "author": b.author} for b in chunk]
 
 
+def list_members(body, query):
+    """GET /members: all members as {"id", "name"} objects."""
+    return 200, [{"id": m.id, "name": m.name} for m in models.MEMBERS]
+
+
 def borrow_book(body, query):
     """POST /loans: lend a book to a member. 409 when the book is already out."""
     if not isinstance(body, dict) or "book_id" not in body or "member_id" not in body:
@@ -60,6 +65,7 @@ def borrow_book(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", post_books),
+    ("GET", "/members", list_members),
     ("POST", "/loans", borrow_book),
 ]
 
