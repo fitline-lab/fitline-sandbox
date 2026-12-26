@@ -29,3 +29,23 @@ def add_book(title, author):
     book = Book(len(BOOKS) + 1, title, author)
     BOOKS.append(book)
     return book
+
+
+Loan = namedtuple("Loan", "book_id member_id")
+
+LOANS = {}
+STORES.append(LOANS)
+
+
+def borrow(book_id, member_id):
+    """Lend a book, returning the loan or None if it is already out."""
+    if book_id in LOANS:
+        return None
+    loan = Loan(book_id, member_id)
+    LOANS[book_id] = loan
+    return loan
+
+
+def give_back(book_id):
+    """Return a book, returning its loan or None if it is not out."""
+    return LOANS.pop(book_id, None)
