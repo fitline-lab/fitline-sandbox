@@ -46,9 +46,20 @@ def create_member(body, query):
     return 201, {"id": member.id, "name": member.name}
 
 
+def borrow_book(body, query):
+    """POST /loans: lend a book to a member. 409 when the book is already out."""
+    if not isinstance(body, dict) or "book_id" not in body or "member_id" not in body:
+        return 400, {"error": "body must have book_id and member_id"}
+    loan = models.borrow(body["book_id"], body["member_id"])
+    if loan is None:
+        return 409, {"error": "the book is already out"}
+    return 201, {"book_id": loan.book_id, "member_id": loan.member_id}
+
+
 # The route table: (method, path, handler). Add new routes at the end.
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", post_books),
+    ("POST", "/loans", borrow_book),
     ("POST", "/members", create_member),
 ]
