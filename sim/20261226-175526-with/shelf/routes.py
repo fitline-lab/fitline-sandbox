@@ -22,6 +22,17 @@ def post_books(body, query):
     return 201, {"id": book.id, "title": book.title, "author": book.author}
 
 
+def create_member(body, query):
+    """POST /members: add a member and return its {"id", "name"} object."""
+    if not isinstance(body, dict) or not isinstance(body.get("name"), str):
+        return 400, {"error": "a name is required"}
+    try:
+        member = models.add_member(body["name"])
+    except ValueError as error:
+        return 400, {"error": str(error)}
+    return 201, {"id": member.id, "name": member.name}
+
+
 def list_books(body, query):
     """GET /books: one page of books, as {"id", "title", "author"} objects."""
     try:
@@ -45,6 +56,11 @@ def post_returns(body, query):
     return 200, {"book_id": loan.book_id, "member_id": loan.member_id}
 
 
+def list_members(body, query):
+    """GET /members: all members as {"id", "name"} objects."""
+    return 200, [{"id": m.id, "name": m.name} for m in models.MEMBERS]
+
+
 def borrow_book(body, query):
     """POST /loans: lend a book to a member. 409 when the book is already out."""
     if not isinstance(body, dict) or "book_id" not in body or "member_id" not in body:
@@ -60,5 +76,8 @@ ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", post_books),
     ("POST", "/returns", post_returns),
+    ("GET", "/members", list_members)
     ("POST", "/loans", borrow_book),
 ]
+
+ROUTES.append(("POST", "/members", create_member))
