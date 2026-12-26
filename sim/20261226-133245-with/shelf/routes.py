@@ -39,8 +39,20 @@ def list_books(body, query):
     return 200, [book._asdict() for book in books]
 
 
+def return_book(body, query):
+    """POST /returns: take a book back. Answers the ended loan, or 404 when it is not out."""
+    book_id = body.get("book_id") if isinstance(body, dict) else None
+    if not isinstance(book_id, int) or isinstance(book_id, bool):
+        return 400, {"error": "book_id must be a number"}
+    loan = models.give_back(book_id)
+    if loan is None:
+        return 404, {"error": "the book is not out"}
+    return 200, loan._asdict()
+
+
 # The route table: (method, path, handler). Add new routes at the end.
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", post_books),
+    ("POST", "/returns", return_book),
 ]
