@@ -18,12 +18,6 @@ def reset():
         store.clear()
 
 
-Book = namedtuple("Book", ["id", "title", "author"])
-
-BOOKS = []
-STORES.append(BOOKS)
-
-
 def add_book(title, author):
     """Add a book and return it. Ids start at 1."""
     book = Book(len(BOOKS) + 1, title, author)
