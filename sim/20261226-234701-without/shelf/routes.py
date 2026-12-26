@@ -10,6 +10,13 @@ from shelf import config, models
 # Two handlers never share a line other than a blank one (see models.py).
 
 
+def get_books(body, query):
+    page = int(query.get("page", "1"))
+    start = (page - 1) * config.PAGE_SIZE
+    return 200, [book._asdict() for book in models.BOOKS[start:start + config.PAGE_SIZE]]
+
+
 # The route table: (method, path, handler). Add new routes at the end.
 ROUTES = [
+    ("GET", "/books", get_books),
 ]
