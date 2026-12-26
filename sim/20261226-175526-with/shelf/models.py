@@ -8,8 +8,12 @@ from collections import namedtuple
 
 from shelf import config
 
+Member = namedtuple("Member", "id name")
+MEMBERS = []
+
 # Every store. reset() empties them all.
 STORES = []
+STORES.append(MEMBERS)
 
 
 def reset():
@@ -17,7 +21,13 @@ def reset():
     for store in STORES:
         store.clear()
 
-
+def add_member(name):
+    """Add a member and return it. Raise ValueError for a bad name."""
+    if not name or len(name) > config.MAX_NAME_LENGTH:
+        raise ValueError("a name of 1 to %d characters is needed" % config.MAX_NAME_LENGTH)
+    member = Member(len(MEMBERS) + 1, name)
+    MEMBERS.append(member)
+    return member
 Loan = namedtuple("Loan", "book_id member_id")
 LOANS = []
 STORES.append(LOANS)

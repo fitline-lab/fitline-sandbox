@@ -8,3 +8,4 @@ PORT = 8080
 PAGE_SIZE = 20  # books per page in GET /books
 
 # Members
+MAX_NAME_LENGTH = 100
