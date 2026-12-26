@@ -49,6 +49,16 @@ def post_loans(body, query):
     return 201, loan._asdict()
 
 
+def post_loans(body, query):
+    """Lend a book, or report that it is already out."""
+    if not isinstance(body, dict) or "book_id" not in body or "member_id" not in body:
+        return 400, {"error": "bad body"}
+    loan = models.borrow(body["book_id"], body["member_id"])
+    if loan is None:
+        return 409, {"error": "book is already out"}
+    return 201, loan._asdict()
+
+
 # The route table: (method, path, handler). Add new routes at the end.
 ROUTES = [
     ("GET", "/books", list_books),
