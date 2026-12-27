@@ -8,6 +8,8 @@ from shelf import models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.reference:
+            line += " (reference)"
         print(line, file=out)
 
 
@@ -31,13 +33,26 @@ def loans_command(args, out):
 
 def add_book_command(args, out):
     words = list(args)
+    isbn = None
+    if "--isbn" in words:
+        at = words.index("--isbn")
+        isbn = words[at + 1] if at + 1 < len(words) else ""
+        words[at:at + 2] = []
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author)
+        book = models.add_book(title, author, isbn)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
     print("added book %d" % book.id, file=out)
+
+
+def isbn_command(args, out):
+    book = models.find_book_by_isbn(" ".join(args))
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print_books([book], out)
 
 
 def add_member_command(args, out):
@@ -71,14 +86,82 @@ def email_command(args, out):
     print("member %d has email %s" % (member.id, member.email), file=out)
 
 
+def overdue_command(args, out):
+    try:
+        on = models.parse_date(args[0]) if args else models.today()
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    late = models.overdue(on)
+    if not late:
+        print("nothing is overdue", file=out)
+    for loan, days_late in late:
+        print("book %d  member %d  due %s  %d days late"
+              % (loan.book_id, loan.member_id, loan.due, days_late), file=out)
+
+
+def renew_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("the book is not out", file=out)  # no book id that is out
+        return 1
+    try:
+        loan = models.renew(book_id)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("due %s" % loan.due, file=out)
+
+
+def references_command(args, out):
+    books = [book for book in models.BOOKS if book.reference]
+    if not books:
+        print("no reference books", file=out)
+    else:
+        print_books(books, out)
+
+
+def reference_command(args, out):
+    return _set_reference_command(args, out, True)
+
+
+def unreference_command(args, out):
+    return _set_reference_command(args, out, False)
+
+
+def _set_reference_command(args, out, reference):
+    body = {}
+    if args:
+        try:
+            body["id"] = int(args[0])
+        except ValueError:
+            body["id"] = args[0]
+    from shelf import routes
+    status, data = routes.set_book_reference(
+        dict(body, reference=reference), {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    book_id = data["id"]
+    ending = "stays in the library" if reference else "can be lent"
+    print("book %d %s" % (book_id, ending), file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
+    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
+    "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME [--email ADDRESS]"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD, default today"),
+    "renew": (renew_command, "renew a loan, moving its due day later: renew BOOK_ID"),
+    "reference": (reference_command, "make a book reference-only: reference ID"),
+    "unreference": (unreference_command, "make a book lendable: unreference ID"),
+    "references": (references_command, "list the reference books"),
 }
 
 
