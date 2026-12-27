@@ -18,6 +18,19 @@ def reset():
         store.clear()
 
 
+Book = namedtuple("Book", "id title author")
+
+BOOKS = []
+STORES.append(BOOKS)
+
+
+def add_book(title, author):
+    """Add a book with the next id, counting from 1, and return it."""
+    book = Book(len(BOOKS) + 1, title, author)
+    BOOKS.append(book)
+    return book
+
+
 Loan = namedtuple("Loan", "book_id member_id")
 LOANS = []
 STORES.append(LOANS)
