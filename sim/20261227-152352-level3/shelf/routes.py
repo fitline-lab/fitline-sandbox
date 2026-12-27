@@ -3,6 +3,7 @@
 A handler takes the request body (a dict, or None) and the query (a dict),
 and returns (status, data).
 """
+import datetime
 
 from shelf import config, models
 
@@ -14,6 +15,7 @@ def book_json(book):
         "author": book.author,
         "rating": models.rating(book.id),
         "ratings": len(models.stars_of(book.id)),
+        "isbn": book.isbn,
         "reference": book.reference,
         "available": models.find_loan(book.id) is None,
         "damage": book.damage,
@@ -31,7 +33,25 @@ def loan_json(loan):
     return {
         "book_id": loan.book_id,
         "member_id": loan.member_id,
+        "lent": loan.lent.isoformat(),
+        "due": loan.due.isoformat(),
+        "renewals": loan.renewals,
     }
+
+
+BAD_DAY = "on must be a date, YYYY-MM-DD"
+
+
+def parse_day(text):
+    """The day text names, today when there is none, None when it is no date."""
+    if text is None:
+        return datetime.date.today()
+    try:
+        if len(text) != 10:
+            return None
+        return datetime.date.fromisoformat(text)
+    except (TypeError, ValueError):
+        return None
 
 
 def list_books(body, query):
@@ -94,11 +114,25 @@ def list_top(body, query):
 
 def create_book(body, query):
     body = body or {}
+    isbn = (body or {}).get("isbn")
+    if isbn is not None:
+        try:
+            isbn = models.clean_isbn(isbn)
+        except ValueError as err:
+            return 400, {"error": str(err)}
     try:
         book = models.add_book(body.get("title"), body.get("author"))
     except ValueError as err:
         return 400, {"error": str(err)}
+    book.isbn = isbn
     return 201, book_json(book)
+
+
+def show_isbn(body, query):
+    book = models.find_isbn(models.plain_isbn(query.get("isbn", "")))
+    if book is None:
+        return 404, {"error": "no such book"}
+    return 200, book_json(book)
 
 
 def list_members(body, query):
@@ -119,6 +153,25 @@ def create_member(body, query):
     return 201, member_json(member)
 
 
+def renew_loan(body, query):
+    body = body or {}
+    loan = models.find_loan(body.get("book_id"))
+    if loan is None:
+        return 404, {"error": "the book is not out"}
+    if loan.renewals >= config.MAX_RENEWALS:
+        return 409, {"error": "no renewals left"}
+    loan.renewals += 1
+    loan.due += datetime.timedelta(days=config.LOAN_DAYS)
+    return 200, loan_json(loan)
+
+
+def list_overdue(body, query):
+    day = parse_day(query.get("on"))
+    if day is None:
+        return 400, {"error": BAD_DAY}
+    return 200, [dict(loan_json(l), days_late=(day - l.due).days) for l in models.overdue(day)]
+
+
 def list_loans(body, query):
     return 200, [loan_json(l) for l in models.LOANS]
 
@@ -135,9 +188,24 @@ def repair_book(body, query):
 
 def list_damaged(body, query):
     return 200, [book_json(b) for b in models.damaged_books()]
+def list_history(body, query):
+    wanted = {}
+    for name in ("member_id", "book_id"):
+        if name in query:
+            wanted[name] = int(query[name]) if query[name].isdigit() else 0
+    return 200, [{"book_id": loan.book_id, "member_id": loan.member_id, "lent": loan.lent.isoformat(),
+                  "returned": back and back.isoformat()} for loan, back in models.history(**wanted)]
+
+
+def show_stats(body, query):
+    top = [{"book_id": b.id, "title": b.title, "loans": n} for b, n in models.popular()]
+    return 200, dict(models.stats(), popular=top)
 
 
 def create_loan(body, query):
+    day = parse_day((body or {}).get("on"))
+    if day is None:
+        return 400, {"error": BAD_DAY}
     body = body or {}
     book_id, member_id = body.get("book_id"), body.get("member_id")
     if book_id is None or member_id is None:
@@ -153,11 +221,16 @@ def create_loan(body, query):
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
     loan = models.lend(book_id, member_id)
+    models.date_loan(loan, day)
+    models.note_loan(loan)
     return 201, loan_json(loan)
 
 
 def create_return(body, query):
     body = body or {}
+    came_back = parse_day(body.get("on"))
+    if came_back is None:
+        return 400, {"error": BAD_DAY}
     book_id = body.get("book_id")
     damage = body.get("damage")
     if damage is not None:
@@ -173,6 +246,7 @@ def create_return(body, query):
     answer = loan_json(loan)
     if damage is not None:
         models.find_book(book_id).damage = damage
+    models.note_return(loan, came_back)
     return 200, answer
 
 
@@ -187,8 +261,13 @@ ROUTES = [
     ("POST", "/returns", create_return),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", list_top),
+    ("GET", "/isbn", show_isbn),
+    ("POST", "/loans/renew", renew_loan),
+    ("GET", "/loans/overdue", list_overdue),
     ("POST", "/books/reference", mark_reference),
     ("GET", "/authors", list_authors),
     ("POST", "/books/repair", repair_book),
     ("GET", "/books/damaged", list_damaged),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", show_stats),
 ]
