@@ -53,6 +53,36 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+def find_books(text=None, sort=None, available=None):
+    """The books that match, in order.
+
+    text: only books whose title or author contains it, ignoring case.
+    sort: "title" or "author", ignoring case, equal ones by id; None keeps id order.
+    available: True for the books that are not lent, False for the lent ones.
+    """
+    books = list(BOOKS)
+    if text:
+        wanted = text.lower()
+        books = [b for b in books
+                 if wanted in b.title.lower() or wanted in b.author.lower()]
+    if available is not None:
+        books = [b for b in books if is_out(b.id) != available]
+    if sort == "title":
+        books.sort(key=lambda b: (b.title.lower(), b.id))
+    elif sort == "author":
+        books.sort(key=lambda b: (b.author.lower(), b.id))
+    return books
+
+
+def authors():
+    """(author, number of books) for each author, by name ignoring case."""
+    names = {}  # lower-case name -> [name as first written, count]
+    for book in BOOKS:
+        entry = names.setdefault(book.author.lower(), [book.author, 0])
+        entry[1] += 1
+    return [(name, count) for _, (name, count) in sorted(names.items())]
+
+
 def find_isbn(isbn):
     isbn = normalize_isbn(isbn)
     return next((b for b in BOOKS if b.isbn == isbn), None)
@@ -62,7 +92,6 @@ def find_isbn(isbn):
 class Member:
     id: int
     name: str
-    suspended: bool = False
 
 
 MEMBERS = []
@@ -85,12 +114,6 @@ def find_member(member_id):
     return next((m for m in MEMBERS if m.id == member_id), None)
 
 
-def set_suspended(member, suspended):
-    """Suspend the member, or end the suspension. Return the member."""
-    member.suspended = suspended
-    return member
-
-
 @dataclass
 class Loan:
     book_id: int
@@ -106,9 +129,9 @@ def find_loan(book_id):
     return next((l for l in LOANS if l.book_id == book_id), None)
 
 
-def loans_of(member_id):
-    """How many books the member has out now."""
-    return sum(1 for l in LOANS if l.member_id == member_id)
+def is_out(book_id):
+    """True when the book is lent now."""
+    return find_loan(book_id) is not None
 
 
 def lend(book_id, member_id):
