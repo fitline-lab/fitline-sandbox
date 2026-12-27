@@ -23,6 +23,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans/renew`: renew a loan, moving its due day later.
 - `GET /loans/overdue?on=DATE`: the loans due before DATE (today by default).
 - `POST /returns`: take a book back.
+- `GET /fines`: the members who owe money, the most first.
+- `POST /payments`: pay toward what a member owes (`member_id`, `amount` in cents).
 
 ## Commands
 
@@ -37,12 +39,14 @@ Run `python3 -m shelf.cli <command>`.
 - `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]...`: add a book, with an optional ISBN and any number of tags.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
- - `email MEMBER_ID ADDRESS`: set a member's email address.
- - `suspend ID`: suspend a member.
- - `unsuspend ID`: let a suspended member borrow again.
- - `suspended`: list the suspended members.
- - `overdue [DATE]`: list the loans due before DATE (today by default).
- - `renew BOOK_ID`: renew a loan, moving its due day later.
+- `email MEMBER_ID ADDRESS`: set a member's email address.
+- `suspend ID`: suspend a member.
+- `unsuspend ID`: let a suspended member borrow again.
+- `suspended`: list the suspended members.
+- `overdue [DATE]`: list the loans due before DATE (today by default).
+- `renew BOOK_ID`: renew a loan, moving its due day later.
+- `fines`: list the members who owe money, the most first.
+- `pay MEMBER_ID AMOUNT`: pay toward a member's fine (amount in cents).
 
 ## Tests
 
