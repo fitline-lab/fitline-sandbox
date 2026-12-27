@@ -1,6 +1,7 @@
 """Data classes and the in-memory stores."""
 
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
@@ -11,11 +12,17 @@ STORES = []
 
 DATE_ERROR = "on must be a date, YYYY-MM-DD"
 
+# The id of the last book given out. A removed book's id is never given again.
+LAST_BOOK_ID = 0
+
 
 def reset():
-    """Empty every store. Tests call this first."""
+    """Empty every store and start book ids again. Tests call this first."""
+    global LAST_BOOK_ID
     for store in STORES:
         store.clear()
+    add_log.next_number = 1
+    LAST_BOOK_ID = 0
 
 
 def parse_date(text):
@@ -44,12 +51,30 @@ class Book:
     title: str
     author: str
     isbn: str | None = None
-    damage: str | None = None
     tags: list = field(default_factory=list)
+    damage: str | None = None
 
 
 BOOKS = []
 STORES.append(BOOKS)
+
+# The books that were removed, the latest first. Only config.KEEP_REMOVED are kept.
+REMOVED = []
+STORES.append(REMOVED)
+
+
+def check_title(title):
+    """Raise ValueError unless title is a text that can be a book's title."""
+    if not isinstance(title, str) or not title:
+        raise ValueError("title and author are needed")
+    if len(title) > config.MAX_TITLE_LENGTH:
+        raise ValueError("the title is too long")
+
+
+def check_author(author):
+    """Raise ValueError unless author is a text that can be a book's author."""
+    if not isinstance(author, str) or not author:
+        raise ValueError("title and author are needed")
 
 
 def normalize_tags(tags):
@@ -70,10 +95,10 @@ def normalize_tags(tags):
 
 def add_book(title, author, isbn=None, tags=None):
     """Add a book and return it. tags is a list of words, or None."""
+    global LAST_BOOK_ID
     if not title or not author:
         raise ValueError("title and author are needed")
-    if len(title) > config.MAX_TITLE_LENGTH:
-        raise ValueError("the title is too long")
+    check_title(title)
     if isbn is not None:
         isbn = normalize_isbn(isbn)
         if len(isbn) not in config.ISBN_LENGTHS:
@@ -81,8 +106,52 @@ def add_book(title, author, isbn=None, tags=None):
         if find_isbn(isbn) is not None:
             raise ValueError("the isbn is taken")
     words = normalize_tags([] if tags is None else tags)
-    book = Book(len(BOOKS) + 1, title, author, isbn, None, words)
+    LAST_BOOK_ID += 1
+    book = Book(LAST_BOOK_ID, title, author, isbn, words)
     BOOKS.append(book)
+    add_log("added book %d" % book.id)
+    return book
+
+
+def update_book(book_id, changes):
+    """Change the title, author and/or tags of a book and return it.
+
+    changes is a dict with any of the keys "title", "author", "tags". Raise
+    KeyError when there is no such book, and ValueError (nothing changed) when
+    a value is bad or changes is empty.
+    """
+    book = find_book(book_id)
+    if book is None:
+        raise KeyError(book_id)
+    if not changes:
+        raise ValueError("nothing to change")
+    if "title" in changes:
+        check_title(changes["title"])
+    if "author" in changes:
+        check_author(changes["author"])
+    words = normalize_tags(changes["tags"]) if "tags" in changes else None
+    if "title" in changes:
+        book.title = changes["title"]
+    if "author" in changes:
+        book.author = changes["author"]
+    if words is not None:
+        book.tags = words
+    return book
+
+
+def remove_book(book_id):
+    """Take a book off the shelf, keep it among the removed books, and return it.
+
+    Raise KeyError when there is no such book, and ValueError when it is out.
+    """
+    book = find_book(book_id)
+    if book is None:
+        raise KeyError(book_id)
+    if is_out(book_id):
+        raise ValueError("the book is out")
+    BOOKS.remove(book)
+    REMOVED.insert(0, book)
+    del REMOVED[config.KEEP_REMOVED:]
     return book
 
 
@@ -121,6 +190,7 @@ class Member:
     name: str
     email: str = None
     suspended: bool = False
+    owes: int = 0  # cents
 
 
 MEMBERS = []
@@ -151,6 +221,7 @@ def add_member(name, email=None):
         email = clean_email(email)
     member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
+    add_log("added member %d" % member.id)
     return member
 
 
@@ -182,6 +253,51 @@ class Loan:
 LOANS = []
 STORES.append(LOANS)
 
+@dataclass
+class LogEntry:
+    number: int
+    what: str
+
+LOG = []
+STORES.append(LOG)
+
+def add_log(what):
+    number = add_log.next_number
+    add_log.next_number += 1
+    LOG.append(LogEntry(number, what))
+    limit = max(config.LOG_LIMIT, 0)
+    if limit:
+        del LOG[:-limit]
+    else:
+        LOG.clear()
+
+add_log.next_number = 1
+
+def clear_log():
+    count = len(LOG)
+    LOG.clear()
+    return count
+
+def log_kind(entry):
+    if entry.what.startswith("added book"):
+        return "books"
+    if entry.what.startswith("added member"):
+        return "members"
+    return "loans"
+
+
+@dataclass
+class LoanRecord:
+    """One loan made, kept for the history. returned is None while the book is out."""
+    book_id: int
+    member_id: int
+    lent: str  # YYYY-MM-DD
+    returned: str | None = None  # YYYY-MM-DD
+
+
+HISTORY = []  # in the order the loans were made
+STORES.append(HISTORY)
+
 
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
@@ -193,15 +309,86 @@ def lend(book_id, member_id, on=None):
     lent = today_text() if on is None else parse_date(on).isoformat()
     loan = Loan(book_id, member_id, lent, add_days(lent, config.LOAN_DAYS))
     LOANS.append(loan)
+    add_log("lent book %d to member %d" % (book_id, member_id))
+    HISTORY.append(LoanRecord(book_id, member_id, lent))
     return loan
 
 
-def give_back(book_id, damage=None):
-    """End the book's loan, optionally marking the book damaged."""
+def give_back(book_id, on=None, damage=None):
+    """End the book's loan on the day on (today when None; checked by the caller) and return the loan."""
+    returned = today_text() if on is None else parse_date(on).isoformat()
     loan = find_loan(book_id)
     LOANS.remove(loan)
-    find_book(book_id).damage = damage
+    book = find_book(book_id)
+    if book is not None:
+        book.damage = damage
+    add_log("book %d came back" % book_id)
+    record = next((r for r in reversed(HISTORY)
+                   if r.book_id == book_id and r.returned is None), None)
+    if record is not None:
+        record.returned = returned
     return loan
+
+
+def history(member_id=None, book_id=None):
+    """The loans made, the latest first. Only those of member_id, and of book_id, when given."""
+    records = list(reversed(HISTORY))
+    if member_id is not None:
+        records = [r for r in records if r.member_id == member_id]
+    if book_id is not None:
+        records = [r for r in records if r.book_id == book_id]
+    return records
+
+
+def returns_count():
+    """How many loans have been returned so far."""
+    return sum(1 for r in HISTORY if r.returned is not None)
+
+
+def popular(count):
+    """The (book id, loans) of the count books lent most often, most first, equal ones by book id.
+
+    Only books lent at least once are counted.
+    """
+    lent = Counter(r.book_id for r in HISTORY)
+    ranked = sorted(lent.items(), key=lambda item: (-item[1], item[0]))
+    return ranked[:count]
+
+
+@dataclass
+class Rating:
+    book_id: int
+    stars: int
+
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def rate(book_id, stars):
+    """Record one rating of a book and return it. The caller checks the book and the stars."""
+    rating = Rating(book_id, stars)
+    RATINGS.append(rating)
+    return rating
+
+
+def rating_of(book_id):
+    """The average of the book's stars rounded to one decimal (None without any), and how many ratings."""
+    stars = [r.stars for r in RATINGS if r.book_id == book_id]
+    if not stars:
+        return None, 0
+    return round(sum(stars) / len(stars), 1), len(stars)
+
+
+def top_books(count):
+    """The count best rated books, the highest rating first, equal ones by id. Unrated books are left out."""
+    rated = []
+    for book in BOOKS:
+        rating, _ = rating_of(book.id)
+        if rating is not None:
+            rated.append((rating, book))
+    rated.sort(key=lambda pair: (-pair[0], pair[1].id))
+    return [book for _, book in rated[:count]]
 
 
 def is_out(book_id):
@@ -260,3 +447,100 @@ def overdue_loans(on):
 def days_late(loan, on):
     """How many days after its due day the loan is on the day on."""
     return (parse_date(on) - parse_date(loan.due)).days
+
+
+@dataclass
+class Hold:
+    book_id: int
+    member_id: int
+
+
+# The holds are kept in the order they were made, so a book's queue is the
+# holds of that book in list order: the oldest first.
+HOLDS = []
+STORES.append(HOLDS)
+
+
+def holds_for(book_id):
+    """The holds of this book, the oldest first."""
+    return [h for h in HOLDS if h.book_id == book_id]
+
+
+def holds_of(member_id):
+    """The holds the member has now."""
+    return [h for h in HOLDS if h.member_id == member_id]
+
+
+def find_hold(book_id, member_id):
+    """The hold of this member on this book, or None."""
+    return next((h for h in HOLDS if h.book_id == book_id and h.member_id == member_id), None)
+
+
+def hold_position(book_id, member_id):
+    """The place of the member in the queue of the book (1 is next), or None."""
+    for index, hold in enumerate(holds_for(book_id)):
+        if hold.member_id == member_id:
+            return index + 1
+    return None
+
+
+def hold_error(book_id, member_id):
+    """Why the member cannot hold the book, as (status, message); None when they can."""
+    if find_book(book_id) is None:
+        return 404, "no such book"
+    if find_member(member_id) is None:
+        return 404, "no such member"
+    loan = find_loan(book_id)
+    if loan is None and not holds_for(book_id):
+        return 409, "the book is available"
+    if loan is not None and loan.member_id == member_id:
+        return 409, "the member has the book"
+    if find_hold(book_id, member_id) is not None:
+        return 409, "already on hold"
+    if find_member(member_id).suspended:
+        return 409, "the member is suspended"
+    if len(holds_of(member_id)) >= config.MAX_HOLDS:
+        return 409, "the member has too many holds"
+    return None
+
+
+def add_hold(book_id, member_id):
+    """Put the member at the back of the book's queue and return the position. Checked by the caller."""
+    HOLDS.append(Hold(book_id, member_id))
+    return hold_position(book_id, member_id)
+
+
+def cancel_hold(book_id, member_id):
+    """Remove the member's hold on the book and return it, or None when there is none."""
+    hold = find_hold(book_id, member_id)
+    if hold is not None:
+        HOLDS.remove(hold)
+    return hold
+
+
+def fine_for(loan, on):
+    """The fine in cents for giving the loan back on the day on: FINE_PER_DAY for each
+    day late, at most MAX_FINE, and 0 when it is not late."""
+    late = days_late(loan, on)
+    if late <= 0:
+        return 0
+    return min(late * config.FINE_PER_DAY, config.MAX_FINE)
+
+
+def charge(member_id, cents):
+    """Add cents to what the member owes and return the member."""
+    member = find_member(member_id)
+    member.owes += cents
+    return member
+
+
+def pay(member, cents):
+    """Take cents off what the member owes and return the member."""
+    member.owes -= cents
+    return member
+
+
+def owing_members():
+    """The members who owe more than 0, the most first, equal ones by id."""
+    owing = [m for m in MEMBERS if m.owes > 0]
+    return sorted(owing, key=lambda m: (-m.owes, m.id))
