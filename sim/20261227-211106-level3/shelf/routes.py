@@ -113,7 +113,8 @@ def create_loan(body, query):
         lent = None if on is None else models.parse_date(on)
     except ValueError as err:
         return 400, {"error": str(err)}
-    loan = models.lend(book_id, member_id, lent)    return 201, loan_json(loan)
+    loan = models.lend(book_id, member_id, lent)
+    return 201, loan_json(loan)
 
 
 def create_return(body, query):
