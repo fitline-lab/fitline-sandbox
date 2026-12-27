@@ -317,6 +317,26 @@ def renew_command(args, out):
     print("due %s" % loan.due, file=out)
 
 
+def history_command(args, out):
+    try:
+        member_id = int(args[0])
+    except (IndexError, ValueError):
+        print("no such member", file=out)
+        return 1
+    if models.find_member(member_id) is None:
+        print("no such member", file=out)
+        return 1
+    for record in models.history(member_id=member_id):
+        end = "still out" if record.returned is None else "returned %s" % record.returned
+        print("%s  book %d  %s" % (record.lent, record.book_id, end), file=out)
+
+
+def stats_command(args, out):
+    print("books %d  members %d  loans %d  returns %d"
+          % (len(models.BOOKS), len(models.MEMBERS), len(models.LOANS), models.returns_count()),
+          file=out)
+
+
 def holds_command(args, out):
     if not args:
         print("usage: holds BOOK_ID", file=out)
@@ -376,6 +396,8 @@ COMMANDS = {
     "suspended": (suspended_command, "list the suspended members"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
     "renew": (renew_command, "renew a loan: renew BOOK_ID"),
+    "history": (history_command, "list the loans of a member, latest first: history MEMBER_ID"),
+    "stats": (stats_command, "count the books, members, loans and returns: stats"),
     "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
     "hold": (hold_command, "put a member on the hold queue of a book: hold BOOK_ID MEMBER_ID"),
     "fines": (fines_command, "list the members who owe money"),

@@ -264,12 +264,47 @@ def create_return(body, query):
     if loan is None:
         return 404, {"error": "the book is not out"}
     fine = models.fine_for(loan, on)
-    models.give_back(book_id)
+    models.give_back(book_id, on)
     models.charge(loan.member_id, fine)
     answer = dict(loan_json(loan), fine=fine)
     queue = models.holds_for(book_id)
     answer["next_member"] = queue[0].member_id if queue else None
     return 200, answer
+
+
+def history_json(record):
+    return {
+        "book_id": record.book_id,
+        "member_id": record.member_id,
+        "lent": record.lent,
+        "returned": record.returned,
+    }
+
+
+def list_history(body, query):
+    filters = {}
+    for key in ("member_id", "book_id"):
+        if key in query:
+            try:
+                filters[key] = int(query[key])
+            except ValueError:
+                return 400, {"error": "%s must be a number" % key}
+    records = models.history(**filters)
+    return 200, [history_json(r) for r in records[:config.HISTORY_LIMIT]]
+
+
+def show_stats(body, query):
+    popular = [
+        {"book_id": book_id, "title": models.find_book(book_id).title, "loans": count}
+        for book_id, count in models.popular(config.POPULAR_COUNT)
+    ]
+    return 200, {
+        "books": len(models.BOOKS),
+        "members": len(models.MEMBERS),
+        "loans": len(models.LOANS),
+        "returns": models.returns_count(),
+        "popular": popular,
+    }
 
 
 def list_fines(body, query):
@@ -385,6 +420,8 @@ ROUTES = [
     ("POST", "/loans/renew", renew_loan),
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", show_stats),
     ("GET", "/holds", list_holds),
     ("POST", "/holds", create_hold),
     ("POST", "/holds/cancel", cancel_hold),
