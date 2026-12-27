@@ -5,5 +5,6 @@ HOST = "127.0.0.1"
 PORT = 8080
 
 # Books
+PAGE_SIZE = 20  # books per page in GET /books
 
 # Members
