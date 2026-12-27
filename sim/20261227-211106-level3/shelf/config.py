@@ -13,5 +13,6 @@ ISBN_LENGTHS = (10, 13)
 
 # Members
 MAX_NAME_LENGTH = 100
+MAX_EMAIL_LENGTH = 100
 
 # Loans

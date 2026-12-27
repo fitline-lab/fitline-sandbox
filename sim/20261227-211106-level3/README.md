@@ -9,12 +9,11 @@ A small home library: books, members and loans. See `SPEC.md`.
 ## HTTP
 
 - `GET /books`: the books, a page at a time.
-- `POST /books`: add a book, with optional `isbn` and `tags` (a list of words).
-- `GET /books?tag=WORD`: the books with that tag.
-- `GET /tags`: the tags in use, with how many books have each.
-- `GET /isbn?isbn=NUMBER`: find a book by ISBN.
+- `POST /books`: add a book.
 - `GET /members`: the members.
 - `POST /members`: add a member.
+- `GET /members?suspended=yes`: only the suspended members.
+- `POST /members/suspend`: suspend a member (`{"id", "suspended"}`; `suspended` defaults to true, false lifts it).
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
@@ -23,13 +22,14 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books [--tag WORD]`: list the books, or only those with the tag.
+- `books`: list the books.
 - `members`: list the members.
 - `loans`: list the books that are out.
-- `tags`: list the tags in use and how many books have each.
-- `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]`: add a book.
-- `isbn NUMBER`: find a book by ISBN.
+- `add-book TITLE AUTHOR`: add a book.
 - `add-member NAME`: add a member.
+- `suspend ID`: suspend a member, who then cannot borrow.
+- `unsuspend ID`: let a suspended member borrow again.
+- `suspended`: list the suspended members.
 
 ## Tests
 
