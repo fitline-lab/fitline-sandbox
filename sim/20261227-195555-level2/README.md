@@ -34,6 +34,8 @@ Run `python3 -m shelf.cli <command>`.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book. Takes any number of `--tag WORD` options.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
+- `overdue [DATE]`: list the loans past their due day, on DATE (today by default).
+- `renew BOOK_ID`: renew a loan, moving its due day LOAN_DAYS later.
 - `references`: list the reference books.
 - `reference ID`: make a book reference-only.
 - `unreference ID`: make a reference book lendable.
