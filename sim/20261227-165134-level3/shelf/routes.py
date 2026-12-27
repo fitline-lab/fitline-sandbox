@@ -164,6 +164,32 @@ def show_isbn(body, query):
     return 200, book_json(book)
 
 
+def update_book(body, query):
+    body = body or {}
+    book = models.find_book(body.get("id"))
+    if book is None:
+        return 404, {"error": "no such book"}
+    try:
+        models.edit_book(book, body)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def delete_book(body, query):
+    try:
+        book = models.remove_book((body or {}).get("id"))
+    except LookupError as err:
+        return 404, {"error": err.args[0]}
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def list_removed(body, query):
+    return 200, [book_json(b) for b in models.REMOVED]
+
+
 def list_members(body, query):
     members = list(models.MEMBERS)
     if query.get("suspended") == "yes":
@@ -328,6 +354,9 @@ ROUTES = [
     ("POST", "/log/clear", clear_log),
     ("POST", "/books/repair", repair_book),
     ("GET", "/books/damaged", list_damaged),
+    ("POST", "/books/update", update_book),
+    ("POST", "/books/remove", delete_book),
+    ("GET", "/books/removed", list_removed),
     ("GET", "/history", list_history),
     ("GET", "/stats", show_stats),
 ]
