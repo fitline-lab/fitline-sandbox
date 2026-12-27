@@ -13,6 +13,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /books?tag=WORD`: the books with that tag.
 - `GET /books?reference=yes|no`: only the reference books, or only the others.
 - `GET /tags`: the tags in use, with how many books have each.
+- `GET /books`: the books, a page at a time. Query values, combined: `q=TEXT` (title or author contains it, ignoring case), `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50).
+- `POST /books`: add a book.
+- `GET /authors`: each author with the number of books.
 - `POST /books/reference`: mark or unmark a book as reference-only.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members.
@@ -37,6 +40,9 @@ Run `python3 -m shelf.cli <command>`.
 - `rate BOOK_ID STARS`: rate a book with stars from 1 to 5.
 - `top`: list the best rated books.
 - `books [--tag WORD]`: list the books, or only those with the tag.
+- `books`: list the books. `--sort title|author`, `--available` (only books not lent).
+- `search WORDS...`: find books whose title or author contains the words.
+- `authors`: list the authors and their number of books.
 - `members`: list the members.
 - `loans`: list the books that are out.
 - `tags`: list the tags in use and how many books have each.
