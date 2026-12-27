@@ -14,6 +14,7 @@ def book_json(book):
         "author": book.author,
         "reference": book.reference,
         "isbn": book.isbn,
+        "tags": list(book.tags),
         "rating": models.book_rating(book),
         "ratings": models.rating_count(book),
         "available": not models.is_out(book.id),
@@ -60,6 +61,9 @@ def list_books(body, query):
         books = models.select_books(query.get("q"), query.get("sort"), query.get("available"))
     except ValueError as err:
         return 400, {"error": str(err)}
+    if query.get("tag") is not None:
+        tag = query["tag"].strip().lower()
+        books = [b for b in books if tag in b.tags]
     if "min_rating" in query:
         try:
             minimum = int(query["min_rating"])
@@ -90,10 +94,15 @@ def list_authors(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
+        book = models.add_book(body.get("title"), body.get("author"),
+                               isbn=body.get("isbn"), tags=body.get("tags"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
+
+
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": n} for tag, n in models.tag_counts()]
 
 
 def rate_book(body, query):
@@ -344,6 +353,7 @@ def get_stats(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("GET", "/tags", list_tags),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", top_books),
     ("GET", "/authors", list_authors),
