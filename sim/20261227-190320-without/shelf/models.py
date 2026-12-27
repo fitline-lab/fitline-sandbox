@@ -12,11 +12,16 @@ STORES = []
 
 DATE_ERROR = "on must be a date, YYYY-MM-DD"
 
+# The id of the last book given out. A removed book's id is never given again.
+LAST_BOOK_ID = 0
+
 
 def reset():
-    """Empty every store. Tests call this first."""
+    """Empty every store and start book ids again. Tests call this first."""
+    global LAST_BOOK_ID
     for store in STORES:
         store.clear()
+    LAST_BOOK_ID = 0
 
 
 def parse_date(text):
@@ -51,6 +56,24 @@ class Book:
 BOOKS = []
 STORES.append(BOOKS)
 
+# The books that were removed, the latest first. Only config.KEEP_REMOVED are kept.
+REMOVED = []
+STORES.append(REMOVED)
+
+
+def check_title(title):
+    """Raise ValueError unless title is a text that can be a book's title."""
+    if not isinstance(title, str) or not title:
+        raise ValueError("title and author are needed")
+    if len(title) > config.MAX_TITLE_LENGTH:
+        raise ValueError("the title is too long")
+
+
+def check_author(author):
+    """Raise ValueError unless author is a text that can be a book's author."""
+    if not isinstance(author, str) or not author:
+        raise ValueError("title and author are needed")
+
 
 def normalize_tags(tags):
     """Check a book's tags and return them as words: stripped, lower case, each once."""
@@ -70,10 +93,10 @@ def normalize_tags(tags):
 
 def add_book(title, author, isbn=None, tags=None):
     """Add a book and return it. tags is a list of words, or None."""
+    global LAST_BOOK_ID
     if not title or not author:
         raise ValueError("title and author are needed")
-    if len(title) > config.MAX_TITLE_LENGTH:
-        raise ValueError("the title is too long")
+    check_title(title)
     if isbn is not None:
         isbn = normalize_isbn(isbn)
         if len(isbn) not in config.ISBN_LENGTHS:
@@ -81,8 +104,51 @@ def add_book(title, author, isbn=None, tags=None):
         if find_isbn(isbn) is not None:
             raise ValueError("the isbn is taken")
     words = normalize_tags([] if tags is None else tags)
-    book = Book(len(BOOKS) + 1, title, author, isbn, words)
+    LAST_BOOK_ID += 1
+    book = Book(LAST_BOOK_ID, title, author, isbn, words)
     BOOKS.append(book)
+    return book
+
+
+def update_book(book_id, changes):
+    """Change the title, author and/or tags of a book and return it.
+
+    changes is a dict with any of the keys "title", "author", "tags". Raise
+    KeyError when there is no such book, and ValueError (nothing changed) when
+    a value is bad or changes is empty.
+    """
+    book = find_book(book_id)
+    if book is None:
+        raise KeyError(book_id)
+    if not changes:
+        raise ValueError("nothing to change")
+    if "title" in changes:
+        check_title(changes["title"])
+    if "author" in changes:
+        check_author(changes["author"])
+    words = normalize_tags(changes["tags"]) if "tags" in changes else None
+    if "title" in changes:
+        book.title = changes["title"]
+    if "author" in changes:
+        book.author = changes["author"]
+    if words is not None:
+        book.tags = words
+    return book
+
+
+def remove_book(book_id):
+    """Take a book off the shelf, keep it among the removed books, and return it.
+
+    Raise KeyError when there is no such book, and ValueError when it is out.
+    """
+    book = find_book(book_id)
+    if book is None:
+        raise KeyError(book_id)
+    if is_out(book_id):
+        raise ValueError("the book is out")
+    BOOKS.remove(book)
+    REMOVED.insert(0, book)
+    del REMOVED[config.KEEP_REMOVED:]
     return book
 
 
