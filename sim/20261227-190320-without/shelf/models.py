@@ -85,21 +85,38 @@ def find_book(book_id):
 class Member:
     id: int
     name: str
-    owes: int = 0  # cents
+    email: str = None
     suspended: bool = False
+    owes: int = 0  # cents
 
 
 MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def clean_email(email, member=None):
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    local, at, domain = email.partition("@")
+    if (not local or not at or not domain or "@" in domain
+            or any(char.isspace() for char in email)
+            or len(email) > config.MAX_EMAIL_LENGTH):
+        raise ValueError("that is not an email address")
+    if any(m.email == email and m is not member for m in MEMBERS):
+        raise ValueError("the email is taken")
+    return email
+
+
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    if email is not None:
+        email = clean_email(email)
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
     return member
 
@@ -110,7 +127,6 @@ def find_member(member_id):
 
 
 def set_suspended(member_id, suspended):
-    """Suspend or unsuspend a member and return the member, or None if there is none."""
     member = find_member(member_id)
     if member is not None:
         member.suspended = bool(suspended)
@@ -118,7 +134,6 @@ def set_suspended(member_id, suspended):
 
 
 def loan_count(member_id):
-    """How many books the member has out now."""
     return sum(1 for l in LOANS if l.member_id == member_id)
 
 
@@ -153,6 +168,45 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+def is_out(book_id):
+    """True when the book is lent now."""
+    return find_loan(book_id) is not None
+
+
+def find_books(text=None, sort=None, available=None):
+    """The books that match, in the order asked for.
+
+    text: only books whose title or author contains it, ignoring case.
+    sort: "title" or "author", ignoring case, equal ones by id. None keeps id order.
+    available: True for the books not lent, False for the lent ones, None for all.
+    """
+    if sort not in (None, "title", "author"):
+        raise ValueError("sort must be title or author")
+    books = list(BOOKS)
+    if text is not None:
+        needle = text.lower()
+        books = [b for b in books if needle in b.title.lower() or needle in b.author.lower()]
+    if available is not None:
+        books = [b for b in books if (not is_out(b.id)) == available]
+    if sort is not None:
+        books.sort(key=lambda b: (getattr(b, sort).lower(), b.id))
+    return books
+
+
+def authors():
+    """Each author once, as (name, number of books), by name ignoring case.
+
+    The name is spelled as the first book of that author spells it.
+    """
+    found = {}
+    for book in BOOKS:
+        key = book.author.lower()
+        if key not in found:
+            found[key] = [book.author, 0]
+        found[key][1] += 1
+    return [tuple(found[key]) for key in sorted(found)]
 
 
 def renew(book_id):
