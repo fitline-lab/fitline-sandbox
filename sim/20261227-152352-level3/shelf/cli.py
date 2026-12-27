@@ -68,6 +68,8 @@ def rename_book_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.owes:
+            line += " owes %d" % member.owes
         if member.suspended:
             line += " (suspended)"
         if member.email:
@@ -293,6 +295,39 @@ def references_command(args, out):
     print_books(found, out)
     if not found:
         print("no reference books", file=out)
+def fines_command(args, out):
+    for member in models.debtors():
+        print("%d  %s  %d" % (member.id, member.name, member.owes), file=out)
+    if not models.debtors():
+        print("no fines", file=out)
+
+
+def pay_command(args, out):
+    member = models.find_member(int(args[0]) if args and args[0].isdigit() else None)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    try:
+        models.pay(member, int(args[1]) if len(args) > 1 and args[1].isdigit() else None)
+    except ValueError as err:
+        print(err, file=out)
+        return 1
+    print("member %d owes %d" % (member.id, member.owes), file=out)
+def log_command(args, out):
+    try:
+        entries = models.log_entries(args[0] if args else None)
+    except ValueError as err:
+        print(err, file=out)
+        return 1
+    for number, what in entries:
+        print("%d  %s" % (number, what), file=out)
+    if not entries:
+        print("the log is empty", file=out)
+
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % len(models.LOG), file=out)
+    models.LOG.clear()
 
 
 # The command table: name -> (function, help).
@@ -317,8 +352,12 @@ COMMANDS = {
     "references": (references_command, "list the books that stay in the library"),
     "search": (search_command, "find books: search WORDS"),
     "authors": (authors_command, "list the authors"),
+    "log": (log_command, "what happened: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "empty the log"),
     "damaged": (damaged_command, "list the damaged books"),
     "repair": (repair_command, "mark a book as repaired: repair ID"),
+    "fines": (fines_command, "list who owes fines"),
+    "pay": (pay_command, "pay a fine: pay MEMBER_ID AMOUNT"),
     "history": (history_command, "what a member had: history MEMBER_ID"),
     "stats": (stats_command, "count the library"),
     "holds": (holds_command, "list who waits: holds BOOK_ID"),

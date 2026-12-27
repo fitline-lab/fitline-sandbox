@@ -40,6 +40,7 @@ def add_book(title, author, tags=None):
     book = Book(new_book_id(), title, author)
     book.tags = tags
     BOOKS.append(book)
+    note("books", "added book %d" % book.id)
     return book
 
 
@@ -196,6 +197,7 @@ def author_counts():
 class Member:
     id: int
     name: str
+    owes: int = 0
     suspended: bool = False
     email: str = None
 
@@ -212,6 +214,7 @@ def add_member(name):
         raise ValueError("the name is too long")
     member = Member(len(MEMBERS) + 1, name)
     MEMBERS.append(member)
+    note("members", "added member %d" % member.id)
     return member
 
 
@@ -345,6 +348,7 @@ def lend(book_id, member_id):
     """Lend a book and return the loan."""
     loan = Loan(book_id, member_id)
     LOANS.append(loan)
+    note("loans", "lent book %d to member %d" % (book_id, member_id))
     return loan
 
 
@@ -352,9 +356,29 @@ def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    note("loans", "book %d came back" % book_id)
     return loan
 
 
+LOG = []  # (number, kind, what), the newest first
+STORES.append(LOG)
+LOG_NUMBER = []  # the highest number given
+STORES.append(LOG_NUMBER)
+
+
+def note(kind, what):
+    """Write one line in the library's log."""
+    number = LOG_NUMBER.pop() + 1 if LOG_NUMBER else 1
+    LOG_NUMBER.append(number)
+    LOG.insert(0, (number, kind, what))
+    del LOG[config.LOG_LIMIT:]
+
+
+def log_entries(kind=None):
+    """(number, what) of one kind, or of all, the newest first."""
+    if kind not in (None, "books", "members", "loans"):
+        raise ValueError("kind must be books, members or loans")
+    return [(number, what) for number, of, what in LOG if kind in (None, of)]
 def clean_damage(damage):
     """What is wrong with a book, as it is kept."""
     if not isinstance(damage, str) or not 0 < len(damage.strip()) <= config.MAX_DAMAGE_LENGTH:
@@ -375,3 +399,23 @@ def repair(book_id):
         raise ValueError("the book is not damaged")
     broken.damage = None
     return broken
+def charge_fine(loan, day):
+    """Add the fine of a loan returned on day to its member; return it."""
+    days = max((day - loan.due).days, 0)
+    fine = min(days * config.FINE_PER_DAY, config.MAX_FINE)
+    find_member(loan.member_id).owes += fine
+    return fine
+
+
+def pay(member, amount):
+    """Take a payment of a member's fines."""
+    if type(amount) is not int or amount <= 0:
+        raise ValueError("amount must be a whole number above 0")
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= amount
+
+
+def debtors():
+    """The members who owe money, the most first."""
+    return sorted((m for m in MEMBERS if m.owes > 0), key=lambda m: (-m.owes, m.id))
