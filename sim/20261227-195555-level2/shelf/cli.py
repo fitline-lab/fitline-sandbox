@@ -41,6 +41,8 @@ def repair_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.email:
+            line += " <%s>" % member.email
         print(line, file=out)
 
 
@@ -74,8 +76,17 @@ def isbn_command(args, out):
 
 
 def add_member_command(args, out):
+    words = list(args)
+    email = None
+    if "--email" in words:
+        option = words.index("--email")
+        if option + 1 < len(words):
+            email = words[option + 1]
+        else:
+            email = ""
+        words = words[:option] + words[option + 2:]
     try:
-        member = models.add_member(" ".join(args))
+        member = models.add_member(" ".join(words), email)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -114,6 +125,24 @@ def renew_command(args, out):
     print("due %s" % loan.due, file=out)
 
 
+def email_command(args, out):
+    try:
+        member_id = int(args[0])
+    except (ValueError, IndexError):
+        print("no such member", file=out)
+        return 1
+    member = models.find_member(member_id)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    try:
+        models.set_member_email(member, args[1] if len(args) > 1 else None)
+    except (ValueError, IndexError) as err:
+        print(str(err), file=out)
+        return 1
+    print("member %d has email %s" % (member.id, member.email), file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
@@ -126,6 +155,7 @@ COMMANDS = {
     "repair": (repair_command, "repair a book: repair ID"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
     "renew": (renew_command, "renew a loan for LOAN_DAYS more: renew BOOK_ID"),
+    "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
 }
 
 
