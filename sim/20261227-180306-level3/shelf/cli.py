@@ -10,11 +10,21 @@ def print_books(books, out):
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
         if book.reference:
             line += " (reference)"
+        if models.find_loan(book.id) is not None:
+            line += " (out)"
         print(line, file=out)
 
 
 def books_command(args, out):
     books = list(models.BOOKS)
+    if "--available" in args:
+        books = [b for b in books if models.find_loan(b.id) is None]
+    if "--sort" in args:
+        key = args[args.index("--sort") + 1]
+        if key not in ("title", "author"):
+            print("sort must be title or author", file=out)
+            return 1
+        books = models.sort_books(books, key)
     print_books(books, out)
 
 
@@ -38,6 +48,18 @@ def add_book_command(args, out):
         print("not added: %s" % err, file=out)
         return 1
     print("added book %d" % book.id, file=out)
+
+
+def search_command(args, out):
+    found = models.search_books(models.BOOKS, " ".join(args))
+    print_books(found, out)
+    if not found:
+        print("no books found", file=out)
+
+
+def authors_command(args, out):
+    for author, number in models.author_counts():
+        print("%s  %d" % (author, number), file=out)
 
 
 def add_member_command(args, out):
@@ -83,6 +105,8 @@ COMMANDS = {
     "reference": (reference_command, "keep a book in the library: reference ID"),
     "unreference": (unreference_command, "allow a book to be lent: unreference ID"),
     "references": (references_command, "list the books that stay in the library"),
+    "search": (search_command, "find books: search WORDS"),
+    "authors": (authors_command, "list the authors"),
 }
 
 
