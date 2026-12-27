@@ -159,10 +159,10 @@ def create_loan(body, query):
     member = models.find_member(member_id)
     if member is None:
         return 404, {"error": "no such member"}
-    if models.find_book(book_id).reference:
-        return 409, {"error": "the book stays in the library"}
     if member.suspended:
         return 409, {"error": "the member is suspended"}
+    if models.find_book(book_id).reference:
+        return 409, {"error": "the book stays in the library"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
     if models.loans_of(member_id) >= config.MAX_LOANS:
