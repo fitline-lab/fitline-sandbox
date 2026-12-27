@@ -22,6 +22,7 @@ def member_json(member):
     return {
         "id": member.id,
         "name": member.name,
+        "owes": member.owes,
         "email": member.email,
         "suspended": member.suspended,
         "loans": models.loan_count(member.id),
@@ -172,15 +173,19 @@ def create_return(body, query):
     if book_id is None:
         return 400, {"error": "book_id is needed"}
     on = body.get("on")
-    if on is not None:
-        try:
-            models.parse_date(on)
-        except ValueError as err:
-            return 400, {"error": str(err)}
-    if models.find_loan(book_id) is None:
+    if on is None:
+        on = models.today_text()
+    try:
+        on = models.parse_date(on).isoformat()
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    loan = models.find_loan(book_id)
+    if loan is None:
         return 404, {"error": "the book is not out"}
-    loan = models.give_back(book_id, on)
-    answer = loan_json(loan)
+    fine = models.fine_for(loan, on)
+    models.give_back(book_id, on)
+    models.charge(loan.member_id, fine)
+    answer = dict(loan_json(loan), fine=fine)
     return 200, answer
 
 
@@ -217,6 +222,34 @@ def show_stats(body, query):
         "returns": models.returns_count(),
         "popular": popular,
     }
+
+
+def list_fines(body, query):
+    return 200, [{"member_id": m.id, "name": m.name, "owes": m.owes}
+                 for m in models.owing_members()]
+
+
+def whole_amount(value):
+    """The amount as an int when it is a whole number of 1 or more, else None."""
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        return None
+    return value
+
+
+def create_payment(body, query):
+    body = body or {}
+    amount = whole_amount(body.get("amount"))
+    if amount is None:
+        return 400, {"error": "amount must be a whole number above 0"}
+    member = models.find_member(body.get("member_id"))
+    if member is None:
+        return 404, {"error": "no such member"}
+    if amount > member.owes:
+        return 400, {"error": "that is more than the member owes"}
+    models.pay(member, amount)
+    return 200, member_json(member)
 
 
 def renew_loan(body, query):
@@ -262,5 +295,7 @@ ROUTES = [
     ("POST", "/returns", create_return),
     ("GET", "/history", list_history),
     ("GET", "/stats", show_stats),
+    ("GET", "/fines", list_fines),
+    ("POST", "/payments", create_payment),
     ("GET", "/tags", list_tags),
 ]

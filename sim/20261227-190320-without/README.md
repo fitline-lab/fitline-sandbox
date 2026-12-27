@@ -25,6 +25,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /returns`: take a book back. `on=DATE` is the day of the return (today by default).
 - `GET /history`: the loans made, the latest first, at most `HISTORY_LIMIT`. Query: `member_id=N`, `book_id=N`.
 - `GET /stats`: the numbers of books, members, loans out now and returns, and the `POPULAR_COUNT` most lent books.
+- `GET /fines`: the members who owe money, the most first.
+- `POST /payments`: pay toward what a member owes (`member_id`, `amount` in cents).
 
 ## Commands
 
@@ -47,6 +49,8 @@ Run `python3 -m shelf.cli <command>`.
 - `renew BOOK_ID`: renew a loan, moving its due day later.
 - `history MEMBER_ID`: the loans of a member, the latest first, with the day each was returned or "still out".
 - `stats`: the numbers of books, members, loans out now and returns.
+- `fines`: list the members who owe money, the most first.
+- `pay MEMBER_ID AMOUNT`: pay toward a member's fine (amount in cents).
 
 ## Tests
 
