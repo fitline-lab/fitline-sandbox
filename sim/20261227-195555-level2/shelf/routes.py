@@ -145,6 +145,9 @@ def find_book_by_isbn(body, query):
 
 def list_members(body, query):
     members = list(models.MEMBERS)
+    if query.get("email") is not None:
+        wanted = query["email"].strip().lower()
+        members = [m for m in members if m.email == wanted]
     if query.get("suspended") == "yes":
         members = [m for m in members if m.suspended]
     return 200, [member_json(m) for m in members]
@@ -157,6 +160,17 @@ def create_member(body, query):
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, member_json(member)
+
+
+def set_member_email(body, query):
+    body = body or {}
+    member = models.find_member(body.get("id"))
+    if member is None:
+        return 404, {"error": "no such member"}
+    try:
+        return 200, member_json(models.set_member_email(member, body.get("email")))
+    except ValueError as err:
+        return 400, {"error": str(err)}
 
 
 def list_loans(body, query):
@@ -179,9 +193,13 @@ def create_loan(body, query):
         return 409, {"error": "the member is suspended"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
+    try:
+        lent = models.parse_date(body.get("on")) if "on" in body else None
+    except ValueError as err:
+        return 400, {"error": str(err)}
     if models.loans_of(member_id) >= config.MAX_LOANS:
         return 409, {"error": "the member has too many loans"}
-    loan = models.lend(book_id, member_id)
+    loan = models.lend(book_id, member_id, lent)
     return 201, loan_json(loan)
 
 
@@ -214,7 +232,7 @@ def overdue_loans(body, query):
         on = models.parse_date((body or {}).get("on", models.today().isoformat()))
     except ValueError as err:
         return 400, {"error": str(err)}
-    return 200, [{**loan_json(loan), "days": days} for loan, days in models.overdue(on)]
+    return 200, [loan_json(loan) | {"days": days} for loan, days in models.overdue(on)]
 
 
 def create_return(body, query):
@@ -241,6 +259,7 @@ ROUTES = [
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
+    ("POST", "/members/email", set_member_email),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/loans/renew", renew_loan),
