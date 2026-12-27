@@ -13,6 +13,7 @@ def book_json(book):
         "title": book.title,
         "author": book.author,
         "tags": list(book.tags),
+        "available": not models.is_out(book.id),
         "isbn": book.isbn,
     }
 
@@ -32,13 +33,31 @@ def loan_json(loan):
 
 
 def list_books(body, query):
+    text = query.get("q")
+    sort = query.get("sort")
+    if sort is not None and sort not in ("title", "author"):
+        return 400, {"error": "sort must be title or author"}
+    available = query.get("available")
+    if available not in (None, "yes", "no"):
+        return 400, {"error": "available must be yes or no"}
+    if available is not None:
+        available = available == "yes"
+    size = config.PAGE_SIZE
+    if "per_page" in query:
+        try:
+            size = int(query["per_page"])
+        except ValueError:
+            size = 0
+        if not 1 <= size <= config.MAX_PAGE_SIZE:
+            message = "per_page must be a number from 1 to %d" % config.MAX_PAGE_SIZE
+            return 400, {"error": message}
+    books = models.find_books(text=text, sort=sort, available=available)
     if "tag" in query:
-        books = models.books_with_tags([query["tag"].strip().lower()])
-    else:
-        books = list(models.BOOKS)
+        wanted = query["tag"].strip().lower()
+        books = [b for b in books if wanted in b.tags]
     page = max(int(query.get("page", "1")), 1)
-    start = (page - 1) * config.PAGE_SIZE
-    return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+    start = (page - 1) * size
+    return 200, [book_json(b) for b in books[start:start + size]]
 
 
 def create_book(body, query):
@@ -53,6 +72,10 @@ def create_book(body, query):
 
 def list_tags(body, query):
     return 200, [{"tag": tag, "books": count} for tag, count in models.tag_counts()]
+
+
+def list_authors(body, query):
+    return 200, [{"author": name, "books": count} for name, count in models.authors()]
 
 
 def find_book_by_isbn(body, query):
@@ -112,6 +135,7 @@ ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
     ("GET", "/tags", list_tags),
+    ("GET", "/authors", list_authors),
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),

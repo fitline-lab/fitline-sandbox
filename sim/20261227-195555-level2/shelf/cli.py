@@ -29,20 +29,60 @@ def split_options(args):
 
 def print_books(books, out):
     for book in books:
-        tags = " [%s]" % ", ".join(book.tags) if book.tags else ""
-        line = "%d  %s, by %s%s" % (book.id, book.title, book.author, tags)
+        line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if models.is_out(book.id):
+            line += " (out)"
+        # The tags come last, so the line ends with them.
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
         print(line, file=out)
 
 
 def books_command(args, out):
-    _, tags, _ = split_options(args)
+    sort, available, tags = None, None, []
+    index = 0
+    while index < len(args):
+        arg = args[index]
+        if arg == "--sort" or arg.startswith("--sort="):
+            if arg == "--sort":
+                index += 1
+                sort = args[index] if index < len(args) else ""
+            else:
+                sort = arg[len("--sort="):]
+            if sort not in ("title", "author"):
+                print("sort must be title or author", file=out)
+                return 1
+        elif arg == "--available":
+            available = True
+        elif arg == "--tag":
+            index += 1
+            tags.append(args[index] if index < len(args) else "")
+        else:
+            print("unknown option: %s" % arg, file=out)
+            return 1
+        index += 1
     try:
         wanted = models.clean_tags(tags)
     except ValueError as err:
         print("not listed: %s" % err, file=out)
         return 1
-    books = models.books_with_tags(wanted) if wanted else list(models.BOOKS)
+    books = models.find_books(sort=sort, available=available)
+    if wanted:
+        books = [b for b in books if all(t in b.tags for t in wanted)]
     print_books(books, out)
+
+
+def search_command(args, out):
+    books = models.find_books(text=" ".join(args))
+    if not books:
+        print("no books found", file=out)
+        return
+    print_books(books, out)
+
+
+def authors_command(args, out):
+    for name, count in models.authors():
+        print("%s  %d" % (name, count), file=out)
 
 
 def tags_command(args, out):
@@ -91,7 +131,12 @@ def add_member_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books, or only those with a tag: books [--tag WORD]"),
+    "books": (
+        books_command,
+        "list the books: books [--sort title|author] [--available] [--tag WORD]",
+    ),
+    "search": (search_command, "find books by title or author: search WORDS..."),
+    "authors": (authors_command, "list the authors and how many books each has"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "tags": (tags_command, "list the tags and how many books have each"),
