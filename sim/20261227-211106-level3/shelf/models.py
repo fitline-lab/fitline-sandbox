@@ -1,7 +1,5 @@
 """Data classes and the in-memory stores."""
 
-import datetime
-import re
 from dataclasses import dataclass
 
 from shelf import config
@@ -22,7 +20,6 @@ class Book:
     title: str
     author: str
     isbn: str | None
-    damage: str | None = None
 
 
 BOOKS = []
@@ -57,6 +54,45 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+def select_books(text=None, sort=None, available=None):
+    """The books that match, in order.
+
+    text: only books whose title or author contains it, ignoring case.
+    sort: "title" or "author", ignoring case, equal ones by id; None keeps id order.
+    available: "yes" for books not lent, "no" for lent ones, None for both.
+    Raise ValueError for a bad sort or available.
+    """
+    if sort not in (None, "title", "author"):
+        raise ValueError("sort must be title or author")
+    if available not in (None, "yes", "no"):
+        raise ValueError("available must be yes or no")
+    books = sorted(BOOKS, key=lambda b: b.id)
+    if text:
+        needle = text.lower()
+        books = [b for b in books
+                 if needle in b.title.lower() or needle in b.author.lower()]
+    if available is not None:
+        want_out = available == "no"
+        books = [b for b in books if is_out(b.id) == want_out]
+    if sort is not None:
+        books = sorted(books, key=lambda b: (getattr(b, sort).lower(), b.id))
+    return books
+
+
+def authors():
+    """(author, number of books) for each author, by name ignoring case.
+
+    The name is spelled as the author's first book (lowest id) spells it.
+    """
+    groups = {}
+    for book in sorted(BOOKS, key=lambda b: b.id):
+        key = book.author.lower()
+        if key not in groups:
+            groups[key] = [book.author, 0]
+        groups[key][1] += 1
+    return [(name, count) for _, (name, count) in sorted(groups.items())]
+
+
 def find_book_by_isbn(isbn):
     try:
         isbn = normalize_isbn(isbn)
@@ -69,7 +105,6 @@ def find_book_by_isbn(isbn):
 class Member:
     id: int
     name: str
-    suspended: bool = False
 
 
 MEMBERS = []
@@ -92,37 +127,10 @@ def find_member(member_id):
     return next((m for m in MEMBERS if m.id == member_id), None)
 
 
-def set_suspended(member_id, suspended):
-    """Suspend or unsuspend a member and return it, or None when there is no such member."""
-    member = find_member(member_id)
-    if member is not None:
-        member.suspended = suspended
-    return member
-
-
-DATE_ERROR = "on must be a date, YYYY-MM-DD"
-
-
-def parse_date(text):
-    if not isinstance(text, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", text):
-        raise ValueError(DATE_ERROR)
-    try:
-        return datetime.date.fromisoformat(text)
-    except ValueError:
-        raise ValueError(DATE_ERROR) from None
-
-
-def today():
-    return datetime.date.today()
-
-
 @dataclass
 class Loan:
     book_id: int
     member_id: int
-    lent: str  # YYYY-MM-DD, the day the book was lent
-    due: str  # YYYY-MM-DD, lent plus config.LOAN_DAYS, moved on each renewal
-    renewals: int = 0
 
 
 LOANS = []
@@ -134,14 +142,14 @@ def find_loan(book_id):
     return next((l for l in LOANS if l.book_id == book_id), None)
 
 
-def loan_count(member_id):
-    return sum(1 for l in LOANS if l.member_id == member_id)
+def is_out(book_id):
+    """True when the book is lent now."""
+    return find_loan(book_id) is not None
 
 
-def lend(book_id, member_id, on=None):
-    lent = today() if on is None else on
-    due = lent + datetime.timedelta(days=config.LOAN_DAYS)
-    loan = Loan(book_id, member_id, lent.isoformat(), due.isoformat())
+def lend(book_id, member_id):
+    """Lend a book and return the loan."""
+    loan = Loan(book_id, member_id)
     LOANS.append(loan)
     return loan
 
@@ -151,34 +159,3 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
-
-
-def renew(book_id):
-    """Move the due day of the book's loan LOAN_DAYS later and return the loan.
-
-    Raise LookupError when the book is not out, ValueError when the loan has
-    no renewals left.
-    """
-    loan = find_loan(book_id)
-    if loan is None:
-        raise LookupError("the book is not out")
-    if loan.renewals >= config.MAX_RENEWALS:
-        raise ValueError("no renewals left")
-    due = parse_date(loan.due) + datetime.timedelta(days=config.LOAN_DAYS)
-    loan.due = due.isoformat()
-    loan.renewals += 1
-    return loan
-
-
-def overdue(on):
-    """The loans whose due day is earlier than on, earliest due first.
-
-    Return a list of (loan, days_late) pairs. on is a datetime.date.
-    """
-    late = []
-    for loan in LOANS:
-        due = parse_date(loan.due)
-        if due < on:
-            late.append((loan, (on - due).days))
-    late.sort(key=lambda pair: parse_date(pair[0].due))
-    return late
