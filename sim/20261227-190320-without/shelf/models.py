@@ -45,19 +45,36 @@ def find_book(book_id):
 class Member:
     id: int
     name: str
+    email: str = None
 
 
 MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def clean_email(email, member=None):
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    local, at, domain = email.partition("@")
+    if (not local or not at or not domain or "@" in domain
+            or any(char.isspace() for char in email)
+            or len(email) > config.MAX_EMAIL_LENGTH):
+        raise ValueError("that is not an email address")
+    if any(m.email == email and m is not member for m in MEMBERS):
+        raise ValueError("the email is taken")
+    return email
+
+
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    if email is not None:
+        email = clean_email(email)
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
     return member
 
