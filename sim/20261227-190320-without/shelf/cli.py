@@ -91,6 +91,41 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def overdue_command(args, out):
+    on = args[0] if args else models.today_text()
+    try:
+        on = models.parse_date(on).isoformat()
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    late = models.overdue_loans(on)
+    if not late:
+        print("nothing is overdue", file=out)
+    for loan in late:
+        print("book %d  member %d  due %s  %d days late"
+              % (loan.book_id, loan.member_id, loan.due, models.days_late(loan, on)), file=out)
+
+
+def renew_command(args, out):
+    if not args:
+        print("usage: renew BOOK_ID", file=out)
+        return 1
+    try:
+        book_id = int(args[0])
+    except ValueError:
+        print("book id must be a number", file=out)
+        return 1
+    loan = models.find_loan(book_id)
+    if loan is None:
+        print("the book is not out", file=out)
+        return 1
+    if loan.renewals >= config.MAX_RENEWALS:
+        print("no renewals left", file=out)
+        return 1
+    loan = models.renew(book_id)
+    print("due %s" % loan.due, file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
@@ -101,6 +136,8 @@ COMMANDS = {
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "rate": (rate_command, "rate a book from 1 to 5 stars: rate BOOK_ID STARS"),
     "top": (top_command, "list the best rated books"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
+    "renew": (renew_command, "renew a loan: renew BOOK_ID"),
 }
 
 
