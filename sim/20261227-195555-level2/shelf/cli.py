@@ -220,6 +220,22 @@ def clear_log_command(args, out):
     count = len(models.LOGS)
     models.LOGS.clear()
     print("cleared %d entries" % count, file=out)
+def email_command(args, out):
+    try:
+        member_id = int(args[0])
+    except (ValueError, IndexError):
+        print("no such member", file=out)
+        return 1
+    member = models.find_member(member_id)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    try:
+        models.set_member_email(member, args[1] if len(args) > 1 else None)
+    except (ValueError, IndexError) as err:
+        print(str(err), file=out)
+        return 1
+    print("member %d has email %s" % (member.id, member.email), file=out)
 
 def overdue_command(args, out):
     try:
@@ -251,23 +267,6 @@ def renew_command(args, out):
         print(str(err), file=out)
         return 1
     print("due %s" % loan.due, file=out)
-
-def email_command(args, out):
-    try:
-        member_id = int(args[0])
-    except (ValueError, IndexError):
-        print("no such member", file=out)
-        return 1
-    member = models.find_member(member_id)
-    if member is None:
-        print("no such member", file=out)
-        return 1
-    try:
-        models.set_member_email(member, args[1] if len(args) > 1 else None)
-    except (ValueError, IndexError) as err:
-        print(str(err), file=out)
-        return 1
-    print("member %d has email %s" % (member.id, member.email), file=out)
 
 
 # The command table: name -> (function, help).
