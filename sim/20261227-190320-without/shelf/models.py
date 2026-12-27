@@ -342,6 +342,75 @@ def days_late(loan, on):
     return (parse_date(on) - parse_date(loan.due)).days
 
 
+@dataclass
+class Hold:
+    book_id: int
+    member_id: int
+
+
+# The holds are kept in the order they were made, so a book's queue is the
+# holds of that book in list order: the oldest first.
+HOLDS = []
+STORES.append(HOLDS)
+
+
+def holds_for(book_id):
+    """The holds of this book, the oldest first."""
+    return [h for h in HOLDS if h.book_id == book_id]
+
+
+def holds_of(member_id):
+    """The holds the member has now."""
+    return [h for h in HOLDS if h.member_id == member_id]
+
+
+def find_hold(book_id, member_id):
+    """The hold of this member on this book, or None."""
+    return next((h for h in HOLDS if h.book_id == book_id and h.member_id == member_id), None)
+
+
+def hold_position(book_id, member_id):
+    """The place of the member in the queue of the book (1 is next), or None."""
+    for index, hold in enumerate(holds_for(book_id)):
+        if hold.member_id == member_id:
+            return index + 1
+    return None
+
+
+def hold_error(book_id, member_id):
+    """Why the member cannot hold the book, as (status, message); None when they can."""
+    if find_book(book_id) is None:
+        return 404, "no such book"
+    if find_member(member_id) is None:
+        return 404, "no such member"
+    loan = find_loan(book_id)
+    if loan is None and not holds_for(book_id):
+        return 409, "the book is available"
+    if loan is not None and loan.member_id == member_id:
+        return 409, "the member has the book"
+    if find_hold(book_id, member_id) is not None:
+        return 409, "already on hold"
+    if find_member(member_id).suspended:
+        return 409, "the member is suspended"
+    if len(holds_of(member_id)) >= config.MAX_HOLDS:
+        return 409, "the member has too many holds"
+    return None
+
+
+def add_hold(book_id, member_id):
+    """Put the member at the back of the book's queue and return the position. Checked by the caller."""
+    HOLDS.append(Hold(book_id, member_id))
+    return hold_position(book_id, member_id)
+
+
+def cancel_hold(book_id, member_id):
+    """Remove the member's hold on the book and return it, or None when there is none."""
+    hold = find_hold(book_id, member_id)
+    if hold is not None:
+        HOLDS.remove(hold)
+    return hold
+
+
 def fine_for(loan, on):
     """The fine in cents for giving the loan back on the day on: FINE_PER_DAY for each
     day late, at most MAX_FINE, and 0 when it is not late."""
