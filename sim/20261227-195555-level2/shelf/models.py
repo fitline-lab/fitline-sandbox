@@ -20,11 +20,15 @@ class Book:
     title: str
     author: str
     tags: list = field(default_factory=list)
+    reference: bool = False
     isbn: str = None
 
 
 BOOKS = []
 STORES.append(BOOKS)
+
+REFERENCE_BOOKS = []
+STORES.append(REFERENCE_BOOKS)
 
 
 def clean_tags(tags):
@@ -68,7 +72,7 @@ def add_book(title, author, isbn=None, tags=None):
     if isbn is not None and find_isbn(isbn) is not None:
         raise ValueError("the isbn is taken")
     tags = clean_tags(tags)
-    book = Book(len(BOOKS) + 1, title, author, tags, isbn)
+    book = Book(len(BOOKS) + 1, title, author, tags=tags, isbn=isbn)
     BOOKS.append(book)
     return book
 
@@ -115,6 +119,28 @@ def authors():
         entry = names.setdefault(book.author.lower(), [book.author, 0])
         entry[1] += 1
     return [(name, count) for _, (name, count) in sorted(names.items())]
+
+
+def set_reference(book_id, reference=True):
+    """Make a book reference-only, or make it lendable again."""
+    if book_id is None:
+        raise ValueError("id is needed")
+    book = find_book(book_id)
+    if book is None:
+        raise ValueError("no such book")
+    if reference:
+        if find_loan(book_id) is not None:
+            raise ValueError("the book is out")
+        if not book.reference and len(REFERENCE_BOOKS) >= config.MAX_REFERENCE_BOOKS:
+            raise ValueError("too many reference books")
+        if not book.reference:
+            REFERENCE_BOOKS.append(book)
+        book.reference = True
+    else:
+        if book.reference:
+            REFERENCE_BOOKS.remove(book)
+        book.reference = False
+    return book
 
 
 def find_isbn(isbn):

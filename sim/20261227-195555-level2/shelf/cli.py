@@ -32,6 +32,8 @@ def print_books(books, out):
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
         if models.is_out(book.id):
             line += " (out)"
+        if book.reference:
+            line += " (reference)"
         # The tags come last, so the line ends with them.
         if book.tags:
             line += " [%s]" % ", ".join(book.tags)
@@ -101,6 +103,29 @@ def loans_command(args, out):
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
 
 
+def references_command(args, out):
+    books = [book for book in models.BOOKS if book.reference]
+    if not books:
+        print("no reference books", file=out)
+    else:
+        print_books(books, out)
+
+
+def change_reference_command(args, out, reference):
+    value = args[0] if args else None
+    try:
+        book_id = int(value) if value is not None else None
+    except ValueError:
+        book_id = None
+    try:
+        book = models.set_reference(book_id, reference)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("book %d %s" % (book.id, "stays in the library" if reference else "can be lent"),
+          file=out)
+
+
 def add_book_command(args, out):
     words, tags, isbn = split_options(args)
     title, author = (words + ["", ""])[:2]
@@ -140,6 +165,11 @@ COMMANDS = {
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "tags": (tags_command, "list the tags and how many books have each"),
+    "references": (references_command, "list the reference books"),
+    "reference": (lambda args, out: change_reference_command(args, out, True),
+                  "make a book reference-only: reference ID"),
+    "unreference": (lambda args, out: change_reference_command(args, out, False),
+                    "make a reference book lendable: unreference ID"),
     "add-book": (
         add_book_command,
         "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]",
