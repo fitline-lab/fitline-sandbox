@@ -16,11 +16,15 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
 - `GET /tags`: the tags and how many books have each; `GET /books?tag=` filters.
+- `POST /books/rate`, `GET /books/top`: rate books; `GET /books?min_rating=` filters.
+- `GET /isbn`: the book with an ISBN.
 - `GET /loans/overdue`: the late loans.
 - `POST /loans/renew`: give a loan more time.
 - `POST /books/reference`: keep a book in the library; `GET /books?reference=` filters.
 - `GET /authors`: the authors; `GET /books` takes `q`, `sort`, `available` and `per_page`.
 - `GET /books/damaged`, `POST /books/repair`: the damaged books, and their repair.
+- `GET /history`: the loans, also ended ones.
+- `GET /stats`: the library's numbers.
 
 ## Commands
 
@@ -32,6 +36,9 @@ Run `python3 -m shelf.cli <command>`.
 - `add-book TITLE AUTHOR`: add a book.
 - `add-member NAME`: add a member.
 - `tags`: list the tags.
+- `rate BOOK_ID STARS`: rate a book.
+- `top`: list the best rated books.
+- `isbn NUMBER`: find a book by its ISBN.
 - `overdue [DATE]`: list the late loans.
 - `renew BOOK_ID`: give a loan more time.
 - `reference ID`, `unreference ID`: keep a book in the library, or not.
@@ -40,6 +47,8 @@ Run `python3 -m shelf.cli <command>`.
 - `authors`: list the authors.
 - `damaged`: list the damaged books.
 - `repair ID`: mark a book as repaired.
+- `history MEMBER_ID`: what a member had.
+- `stats`: count the library.
 
 ## Tests
 

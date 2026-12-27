@@ -14,6 +14,9 @@ def book_json(book):
         "title": book.title,
         "author": book.author,
         "tags": list(book.tags),
+        "rating": models.rating(book.id),
+        "ratings": len(models.stars_of(book.id)),
+        "isbn": book.isbn,
         "reference": book.reference,
         "available": models.find_loan(book.id) is None,
         "damage": book.damage,
@@ -56,6 +59,11 @@ def list_books(body, query):
     books = list(models.BOOKS)
     if "tag" in query:
         books = [b for b in books if query["tag"].lower() in b.tags]
+    if "min_rating" in query:
+        lowest = query["min_rating"]
+        if not (lowest.isdigit() and 1 <= int(lowest) <= config.MAX_STARS):
+            return 400, {"error": "min_rating must be a number from 1 to %d" % config.MAX_STARS}
+        books = [b for b in books if (models.rating(b.id) or 0) >= int(lowest)]
     if query.get("reference", "yes") not in ("yes", "no"):
         return 400, {"error": "reference must be yes or no"}
     if "reference" in query:
@@ -94,13 +102,42 @@ def mark_reference(body, query):
     return 200, book_json(book)
 
 
+def rate_book(body, query):
+    body = body or {}
+    try:
+        models.rate(body.get("id"), body.get("stars"))
+    except LookupError as err:
+        return 404, {"error": err.args[0]}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(models.find_book(body["id"]))
+
+
+def list_top(body, query):
+    return 200, [book_json(b) for b in models.top_books()]
+
+
 def create_book(body, query):
     body = body or {}
+    isbn = (body or {}).get("isbn")
+    if isbn is not None:
+        try:
+            isbn = models.clean_isbn(isbn)
+        except ValueError as err:
+            return 400, {"error": str(err)}
     try:
         book = models.add_book(body.get("title"), body.get("author"), body.get("tags"))
     except ValueError as err:
         return 400, {"error": str(err)}
+    book.isbn = isbn
     return 201, book_json(book)
+
+
+def show_isbn(body, query):
+    book = models.find_isbn(models.plain_isbn(query.get("isbn", "")))
+    if book is None:
+        return 404, {"error": "no such book"}
+    return 200, book_json(book)
 
 
 def list_members(body, query):
@@ -156,6 +193,18 @@ def repair_book(body, query):
 
 def list_damaged(body, query):
     return 200, [book_json(b) for b in models.damaged_books()]
+def list_history(body, query):
+    wanted = {}
+    for name in ("member_id", "book_id"):
+        if name in query:
+            wanted[name] = int(query[name]) if query[name].isdigit() else 0
+    return 200, [{"book_id": loan.book_id, "member_id": loan.member_id, "lent": loan.lent.isoformat(),
+                  "returned": back and back.isoformat()} for loan, back in models.history(**wanted)]
+
+
+def show_stats(body, query):
+    top = [{"book_id": b.id, "title": b.title, "loans": n} for b, n in models.popular()]
+    return 200, dict(models.stats(), popular=top)
 
 
 def create_loan(body, query):
@@ -178,11 +227,15 @@ def create_loan(body, query):
         return 409, {"error": "the book is out"}
     loan = models.lend(book_id, member_id)
     models.date_loan(loan, day)
+    models.note_loan(loan)
     return 201, loan_json(loan)
 
 
 def create_return(body, query):
     body = body or {}
+    came_back = parse_day(body.get("on"))
+    if came_back is None:
+        return 400, {"error": BAD_DAY}
     book_id = body.get("book_id")
     damage = body.get("damage")
     if damage is not None:
@@ -198,6 +251,7 @@ def create_return(body, query):
     answer = loan_json(loan)
     if damage is not None:
         models.find_book(book_id).damage = damage
+    models.note_return(loan, came_back)
     return 200, answer
 
 
@@ -211,10 +265,15 @@ ROUTES = [
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
     ("GET", "/tags", list_tags),
+    ("POST", "/books/rate", rate_book),
+    ("GET", "/books/top", list_top),
+    ("GET", "/isbn", show_isbn),
     ("POST", "/loans/renew", renew_loan),
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/books/reference", mark_reference),
     ("GET", "/authors", list_authors),
     ("POST", "/books/repair", repair_book),
     ("GET", "/books/damaged", list_damaged),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", show_stats),
 ]
