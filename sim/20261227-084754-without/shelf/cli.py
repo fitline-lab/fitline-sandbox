@@ -7,8 +7,15 @@ from shelf import models
 # Commands. Add new command functions just above the command table.
 
 
+def list_books(args, out):
+    """Print one line per book: '<id>  <title>, by <author>'."""
+    for book in models.BOOKS:
+        print("%s  %s, by %s" % (book.id, book.title, book.author), file=out)
+
+
 # The command table: name -> (function, help). Add new commands at the end.
 COMMANDS = {
+    "books": (list_books, "list the books"),
 }
 
 
