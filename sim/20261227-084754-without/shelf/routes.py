@@ -10,6 +10,10 @@ from shelf import config, models
 # Two handlers never share a line other than a blank one (see models.py).
 
 
+def get_members(body, query):
+    return 200, [{"id": member.id, "name": member.name} for member in models.MEMBERS]
+
+
 def post_book(body, query):
     """Add a book when its title and author are valid."""
     if not isinstance(body, dict):
@@ -22,8 +26,6 @@ def post_book(body, query):
         return 400, {"error": "bad request"}
     book = models.add_book(title, author)
     return 201, {"id": book.id, "title": book.title, "author": book.author}
-
-
 def list_books(body, query):
     """GET /books: one page of books. ?page=1 is the first page."""
     try:
@@ -59,6 +61,7 @@ def _is_whole_number(value):
 # The route table: (method, path, handler). Add new routes at the end.
 ROUTES = [
     ("POST", "/books", post_book),
+    ("GET", "/members", get_members),
     ("GET", "/books", list_books),
     ("POST", "/loans", borrow_book),
 ]
