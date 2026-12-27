@@ -95,6 +95,17 @@ def renew_command(args, out):
 
 
 def add_book_command(args, out):
+    args, isbn = list(args), None
+    if "--isbn" in args:
+        at = args.index("--isbn")
+        isbn = args[at + 1]
+        del args[at:at + 2]
+    if isbn is not None:
+        try:
+            isbn = models.clean_isbn(isbn)
+        except ValueError as err:
+            print("not added: %s" % err, file=out)
+            return 1
     words = list(args)
     title, author = (words + ["", ""])[:2]
     try:
@@ -102,6 +113,7 @@ def add_book_command(args, out):
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
+    book.isbn = isbn
     print("added book %d" % book.id, file=out)
 
 
@@ -126,6 +138,12 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def isbn_command(args, out):
+    book = models.find_isbn(models.plain_isbn(" ".join(args)))
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print_books([book], out)
 def damaged_command(args, out):
     print_books(models.damaged_books(), out)
     if not models.damaged_books():
@@ -161,6 +179,21 @@ def references_command(args, out):
     print_books(found, out)
     if not found:
         print("no reference books", file=out)
+def log_command(args, out):
+    try:
+        entries = models.log_entries(args[0] if args else None)
+    except ValueError as err:
+        print(err, file=out)
+        return 1
+    for number, what in entries:
+        print("%d  %s" % (number, what), file=out)
+    if not entries:
+        print("the log is empty", file=out)
+
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % len(models.LOG), file=out)
+    models.LOG.clear()
 
 
 # The command table: name -> (function, help).
@@ -173,6 +206,7 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "end a suspension: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "isbn": (isbn_command, "find a book by its ISBN: isbn NUMBER"),
     "overdue": (overdue_command, "list the late loans: overdue [DATE]"),
     "renew": (renew_command, "give a loan more time: renew BOOK_ID"),
     "reference": (reference_command, "keep a book in the library: reference ID"),
@@ -180,6 +214,8 @@ COMMANDS = {
     "references": (references_command, "list the books that stay in the library"),
     "search": (search_command, "find books: search WORDS"),
     "authors": (authors_command, "list the authors"),
+    "log": (log_command, "what happened: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "empty the log"),
     "damaged": (damaged_command, "list the damaged books"),
     "repair": (repair_command, "mark a book as repaired: repair ID"),
 }
