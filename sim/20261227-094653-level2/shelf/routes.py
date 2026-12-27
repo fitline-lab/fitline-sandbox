@@ -41,8 +41,22 @@ def list_books(body, query):
     return 200, [{"id": b.id, "title": b.title, "author": b.author} for b in chunk]
 
 
+def create_member(body, query):
+    """Create a member from the request body."""
+    if not isinstance(body, dict):
+        return 400, {"error": "bad request"}
+
+    name = body.get("name")
+    if not isinstance(name, str) or not name or len(name) > config.MAX_NAME_LENGTH:
+        return 400, {"error": "bad request"}
+
+    member = models.add_member(name)
+    return 201, member._asdict()
+
+
 # The route table: (method, path, handler). Add new routes at the end.
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("POST", "/members", create_member),
 ]
