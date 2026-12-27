@@ -14,6 +14,7 @@ def book_json(book):
         "author": book.author,
         "available": not models.is_out(book.id),
         "isbn": book.isbn,
+        "tags": list(book.tags),
     }
 
 
@@ -58,6 +59,9 @@ def list_books(body, query):
         sort,
         None if available is None else available == "yes",
     )
+    if "tag" in query:
+        tag = query["tag"].strip().lower()
+        books = [b for b in books if tag in b.tags]
     page = max(int(query.get("page") or "1"), 1)
     start = (page - 1) * size
     return 200, [book_json(b) for b in books[start:start + size]]
@@ -70,10 +74,17 @@ def list_authors(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
+        book = models.add_book(
+            body.get("title"), body.get("author"),
+            isbn=body.get("isbn"), tags=body.get("tags"),
+        )
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
+
+
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": n} for tag, n in models.tag_counts()]
 
 
 def find_book_by_isbn(body, query):
@@ -208,4 +219,5 @@ ROUTES = [
     ("POST", "/loans/renew", renew_loan),
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
+    ("GET", "/tags", list_tags),
 ]
