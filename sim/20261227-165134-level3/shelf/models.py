@@ -20,6 +20,7 @@ class Book:
     id: int
     title: str
     author: str
+    tags: tuple = ()
     isbn: str = None
     damage: str = None
     reference: bool = False
@@ -29,16 +30,44 @@ BOOKS = []
 STORES.append(BOOKS)
 
 
-def add_book(title, author):
+def add_book(title, author, tags=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
+    tags = clean_tags(tags)
     book = Book(len(BOOKS) + 1, title, author)
+    book.tags = tags
     BOOKS.append(book)
     note("books", "added book %d" % book.id)
     return book
+
+
+def clean_tags(tags):
+    """The tags as they are kept: lower case, each one once."""
+    if tags is None:
+        return []
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    kept = []
+    for tag in (t.strip().lower() for t in tags):
+        if len(tag.split()) != 1 or len(tag) > config.MAX_TAG_LENGTH:
+            raise ValueError("tags must be a list of words")
+        if tag not in kept:
+            kept.append(tag)
+    if len(kept) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return kept
+
+
+def tag_counts():
+    """(tag, number of books), the most used first, then by name."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
 def find_book(book_id):
@@ -46,6 +75,33 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+RATINGS = []  # (book_id, stars)
+STORES.append(RATINGS)
+
+
+def rate(book_id, stars):
+    """Keep one rating of a book."""
+    if find_book(book_id) is None:
+        raise LookupError("no such book")
+    if type(stars) is not int or not 1 <= stars <= config.MAX_STARS:
+        raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+    RATINGS.append((book_id, stars))
+
+
+def stars_of(book_id):
+    return [stars for book, stars in RATINGS if book == book_id]
+
+
+def rating(book_id):
+    """The average of the book's stars, one decimal; None without any."""
+    given = stars_of(book_id)
+    return round(sum(given) / len(given), 1) if given else None
+
+
+def top_books():
+    """The rated books, the best first."""
+    rated = [b for b in BOOKS if rating(b.id) is not None]
+    return sorted(rated, key=lambda b: (-rating(b.id), b.id))[:config.TOP_COUNT]
 def plain_isbn(text):
     """An ISBN without its hyphens and spaces."""
     return text.replace("-", "").replace(" ", "")
@@ -102,6 +158,7 @@ class Member:
     id: int
     name: str
     suspended: bool = False
+    email: str = None
 
 
 MEMBERS = []
@@ -128,6 +185,17 @@ def find_member(member_id):
 def loans_of(member_id):
     """How many books the member has now."""
     return sum(1 for loan in LOANS if loan.member_id == member_id)
+def clean_email(email, member=None):
+    """The address as it is kept: lower case, and of one member only."""
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    name, at, host = email.partition("@")
+    if not (name and at and host) or "@" in host or len(email.split()) != 1 or len(email) > config.MAX_EMAIL_LENGTH:
+        raise ValueError("that is not an email address")
+    if any(m.email == email and m is not member for m in MEMBERS):
+        raise ValueError("the email is taken")
+    return email
 
 
 @dataclass
