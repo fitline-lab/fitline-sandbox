@@ -10,6 +10,11 @@ from shelf import config, models
 # Two handlers never share a line other than a blank one (see models.py).
 
 
+def list_members(body, query):
+    return 200, [{"id": member.id, "name": member.name} for member in models.MEMBERS]
+
+
 # The route table: (method, path, handler). Add new routes at the end.
 ROUTES = [
+    ("GET", "/members", list_members),
 ]
