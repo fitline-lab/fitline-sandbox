@@ -96,6 +96,23 @@ def _set_reference_command(args, out, reference):
     print("book %d %s" % (book_id, ending), file=out)
 
 
+def log_command(args, out):
+    if len(args) > 1 or (args and args[0] not in ("books", "members", "loans")):
+        print("kind must be books, members or loans", file=out)
+        return 1
+    kind = args[0] if args else None
+    entries = models.log_entries(kind)
+    if not entries:
+        print("the log is empty", file=out)
+        return
+    for entry in entries:
+        print("%d  %s" % (entry.number, entry.what), file=out)
+
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % models.clear_log(), file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
@@ -107,6 +124,8 @@ COMMANDS = {
     "reference": (reference_command, "make a book reference-only: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "references": (references_command, "list the reference books"),
+    "log": (log_command, "show the log: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "clear the log"),
 }
 
 

@@ -6,6 +6,7 @@ from shelf import config
 
 # Every store. reset() empties them all.
 STORES = []
+_next_log_number = 1
 
 
 def reset():
@@ -50,6 +51,7 @@ def add_book(title, author, isbn=None):
         raise ValueError("the isbn is taken")
     book = Book(len(BOOKS) + 1, title, author, isbn)
     BOOKS.append(book)
+    _record_log("added book %d" % book.id)
     return book
 
 
@@ -99,6 +101,7 @@ def add_member(name):
         raise ValueError("the name is too long")
     member = Member(len(MEMBERS) + 1, name)
     MEMBERS.append(member)
+    _record_log("added member %d" % member.id)
     return member
 
 
@@ -117,6 +120,48 @@ LOANS = []
 STORES.append(LOANS)
 
 
+@dataclass
+class LogEntry:
+    number: int
+    what: str
+
+
+LOGS = []
+STORES.append(LOGS)
+
+
+def _record_log(what):
+    """Keep a numbered log entry, trimming it to the configured size."""
+    global _next_log_number
+    LOGS.append(LogEntry(_next_log_number, what))
+    _next_log_number += 1
+    del LOGS[:-config.LOG_LIMIT]
+
+
+def log_entries(kind=None):
+    """Return log entries newest first, optionally limited to a kind."""
+    entries = list(reversed(LOGS))
+    if kind == "books":
+        entries = [entry for entry in entries
+                   if entry.what.startswith("added book ")]
+    elif kind == "members":
+        entries = [entry for entry in entries
+                   if entry.what.startswith("added member ")]
+    elif kind == "loans":
+        entries = [entry for entry in entries
+                   if entry.what.startswith("lent book ")
+                   or entry.what.startswith("book ") and
+                   entry.what.endswith(" came back")]
+    return entries
+
+
+def clear_log():
+    """Empty the log and return the number of entries removed."""
+    count = len(LOGS)
+    LOGS.clear()
+    return count
+
+
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
@@ -126,6 +171,7 @@ def lend(book_id, member_id):
     """Lend a book and return the loan."""
     loan = Loan(book_id, member_id)
     LOANS.append(loan)
+    _record_log("lent book %d to member %d" % (book_id, member_id))
     return loan
 
 
@@ -133,4 +179,5 @@ def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    _record_log("book %d came back" % book_id)
     return loan
