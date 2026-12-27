@@ -13,6 +13,7 @@ def book_json(book):
         "title": book.title,
         "author": book.author,
         "available": not models.is_out(book.id),
+        "reference": book.reference,
         "isbn": book.isbn,
     }
 
@@ -39,6 +40,9 @@ def list_books(body, query):
     available = query.get("available")
     if available not in (None, "yes", "no"):
         return 400, {"error": "available must be yes or no"}
+    reference = query.get("reference")
+    if reference not in (None, "yes", "no"):
+        return 400, {"error": "reference must be yes or no"}
     if available is not None:
         available = available == "yes"
     size = config.PAGE_SIZE
@@ -51,6 +55,8 @@ def list_books(body, query):
             message = "per_page must be a number from 1 to %d" % config.MAX_PAGE_SIZE
             return 400, {"error": message}
     books = models.find_books(text=text, sort=sort, available=available)
+    if reference is not None:
+        books = [book for book in books if book.reference == (reference == "yes")]
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * size
     return 200, [book_json(b) for b in books[start:start + size]]
@@ -67,6 +73,17 @@ def create_book(body, query):
 
 def list_authors(body, query):
     return 200, [{"author": name, "books": count} for name, count in models.authors()]
+
+
+def set_reference(body, query):
+    body = body or {}
+    try:
+        book = models.set_reference(body.get("id"), body.get("reference", True))
+    except ValueError as err:
+        message = str(err)
+        status = 409 if message in ("the book is out", "too many reference books") else 404 if message == "no such book" else 400
+        return status, {"error": message}
+    return 200, book_json(book)
 
 
 def find_book_by_isbn(body, query):
@@ -103,6 +120,8 @@ def create_loan(body, query):
         return 404, {"error": "no such book"}
     if models.find_member(member_id) is None:
         return 404, {"error": "no such member"}
+    if models.find_book(book_id).reference:
+        return 409, {"error": "the book stays in the library"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
     loan = models.lend(book_id, member_id)
@@ -126,6 +145,7 @@ ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
     ("GET", "/authors", list_authors),
+    ("POST", "/books/reference", set_reference),
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
