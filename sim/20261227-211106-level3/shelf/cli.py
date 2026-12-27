@@ -40,10 +40,47 @@ def top_command(args, out):
     print_books([models.find_book(b["id"]) for b in books], out)
 
 
+def print_member(member, out):
+    line = "%d  %s" % (member.id, member.name)
+    if member.suspended:
+        line += " (suspended)"
+    print(line, file=out)
+
+
 def members_command(args, out):
     for member in models.MEMBERS:
-        line = "%d  %s" % (member.id, member.name)
-        print(line, file=out)
+        print_member(member, out)
+
+
+def set_suspended_command(args, out, suspended):
+    """Shared by suspend and unsuspend: args is [ID]."""
+    try:
+        member_id = int(args[0])
+    except (IndexError, ValueError):
+        print("no such member", file=out)
+        return 1
+    member = models.set_suspended(member_id, suspended)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    if suspended:
+        print("member %d suspended" % member.id, file=out)
+    else:
+        print("member %d can borrow again" % member.id, file=out)
+
+
+def suspend_command(args, out):
+    return set_suspended_command(args, out, True)
+
+
+def unsuspend_command(args, out):
+    return set_suspended_command(args, out, False)
+
+
+def suspended_command(args, out):
+    for member in models.MEMBERS:
+        if member.suspended:
+            print("%d  %s" % (member.id, member.name), file=out)
 
 
 def loans_command(args, out):
@@ -94,6 +131,9 @@ COMMANDS = {
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
     "top": (top_command, "list the best rated books"),
+    "suspend": (suspend_command, "suspend a member: suspend ID"),
+    "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
+    "suspended": (suspended_command, "list the suspended members"),
 }
 
 

@@ -103,6 +103,7 @@ def rating_count(book):
 class Member:
     id: int
     name: str
+    suspended: bool = False
 
 
 MEMBERS = []
@@ -125,6 +126,14 @@ def find_member(member_id):
     return next((m for m in MEMBERS if m.id == member_id), None)
 
 
+def set_suspended(member_id, suspended):
+    """Suspend or unsuspend a member and return it, or None when there is no such member."""
+    member = find_member(member_id)
+    if member is not None:
+        member.suspended = suspended
+    return member
+
+
 @dataclass
 class Loan:
     book_id: int
@@ -138,6 +147,11 @@ STORES.append(LOANS)
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
+
+
+def loan_count(member_id):
+    """How many books this member has out now."""
+    return sum(1 for l in LOANS if l.member_id == member_id)
 
 
 def lend(book_id, member_id):
