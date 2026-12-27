@@ -210,10 +210,40 @@ class Member:
     name: str
     email: str = None
     suspended: bool = False
+    owes: int = 0  # cents
 
 
 MEMBERS = []
 STORES.append(MEMBERS)
+
+
+def debtors():
+    """The members who owe more than 0, the most first, equal ones by id."""
+    return sorted((m for m in MEMBERS if m.owes > 0), key=lambda m: (-m.owes, m.id))
+
+
+def charge(member_id, amount):
+    """Add amount cents to what the member owes. Nothing for 0."""
+    member = find_member(member_id)
+    if member is not None and amount:
+        member.owes += amount
+
+
+def pay(member_id, amount):
+    """Take amount cents off what the member owes and return the member.
+
+    Raise LookupError when there is no such member, and ValueError when the
+    amount is not a whole number above 0 or is more than the member owes.
+    """
+    member = find_member(member_id)
+    if member is None:
+        raise LookupError("no such member")
+    if not isinstance(amount, int) or isinstance(amount, bool) or amount < 1:
+        raise ValueError("amount must be a whole number above 0")
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= amount
+    return member
 
 
 def normalize_email(email):
@@ -362,6 +392,17 @@ def renew(book_id):
     loan.due = due.isoformat()
     loan.renewals += 1
     return loan
+
+
+def fine_for(due, on):
+    """The fine in cents for returning on day on a loan due on day due.
+
+    FINE_PER_DAY for each day after the due day, at most MAX_FINE; 0 when not late.
+    """
+    days = (on - due).days
+    if days <= 0:
+        return 0
+    return min(days * config.FINE_PER_DAY, config.MAX_FINE)
 
 
 def overdue(on):
