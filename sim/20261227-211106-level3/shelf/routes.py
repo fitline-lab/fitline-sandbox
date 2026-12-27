@@ -13,8 +13,7 @@ def book_json(book):
         "title": book.title,
         "author": book.author,
         "isbn": book.isbn,
-        "rating": models.book_rating(book),
-        "ratings": models.rating_count(book),
+        "tags": list(book.tags),
     }
 
 
@@ -33,17 +32,10 @@ def loan_json(loan):
 
 
 def list_books(body, query):
-    books = list(models.BOOKS)
-    if "min_rating" in query:
-        try:
-            minimum = int(query["min_rating"])
-        except ValueError:
-            minimum = None
-        if minimum is None or not models.stars_ok(minimum):
-            message = "min_rating must be a number from 1 to %d" % config.MAX_STARS
-            return 400, {"error": message}
-        books = [b for b in books
-                 if models.book_rating(b) is not None and models.book_rating(b) >= minimum]
+    if query.get("tag") is not None:
+        books = models.books_with_tag(query["tag"])
+    else:
+        books = list(models.BOOKS)
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * config.PAGE_SIZE
     return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
@@ -52,32 +44,15 @@ def list_books(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
+        book = models.add_book(body.get("title"), body.get("author"),
+                               isbn=body.get("isbn"), tags=body.get("tags"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
 
 
-def rate_book(body, query):
-    body = body or {}
-    book_id, stars = body.get("id"), body.get("stars")
-    if not models.stars_ok(stars):
-        return 400, {"error": "stars must be a number from 1 to %d" % config.MAX_STARS}
-    book = models.find_book(book_id) if type(book_id) is int else None
-    if book is None:
-        return 404, {"error": "no such book"}
-    models.rate_book(book_id, stars)
-    return 200, book_json(book)
-
-
-def top_books(body, query):
-    rated = []
-    for book in models.BOOKS:
-        rating = models.book_rating(book)
-        if rating is not None:
-            rated.append((rating, book))
-    rated.sort(key=lambda pair: (-pair[0], pair[1].id))
-    return 200, [book_json(book) for _, book in rated[:config.TOP_COUNT]]
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": n} for tag, n in models.tag_counts()]
 
 
 def find_isbn(body, query):
@@ -136,8 +111,7 @@ def create_return(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
-    ("POST", "/books/rate", rate_book),
-    ("GET", "/books/top", top_books),
+    ("GET", "/tags", list_tags),
     ("GET", "/isbn", find_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
