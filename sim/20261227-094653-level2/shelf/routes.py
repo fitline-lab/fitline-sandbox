@@ -49,6 +49,11 @@ def list_books(body, query):
     return 200, [{"id": b.id, "title": b.title, "author": b.author} for b in chunk]
 
 
+def list_members(body, query):
+    """GET /members: all members."""
+    return 200, [{"id": member.id, "name": member.name} for member in models.MEMBERS]
+
+
 def return_book(body, query):
     """POST /returns: take a book back. 404 when it is not out."""
     book_id = body.get("book_id") if isinstance(body, dict) else None
@@ -65,5 +70,6 @@ ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
     ("POST", "/loans", post_loan),
+    ("GET", "/members", list_members),
     ("POST", "/returns", return_book),
 ]
