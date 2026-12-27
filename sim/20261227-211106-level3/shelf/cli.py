@@ -40,11 +40,6 @@ def books_command(args, out):
     print_books(books, out)
 
 
-def tags_command(args, out):
-    for tag, number in models.tag_counts():
-        print("%s  %d" % (tag, number), file=out)
-
-
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
@@ -88,6 +83,11 @@ def add_member_command(args, out):
         print("not added: %s" % err, file=out)
         return 1
     print("added member %d" % member.id, file=out)
+
+
+def tags_command(args, out):
+    for tag, number in models.tag_counts():
+        print("%s  %d" % (tag, number), file=out)
 
 
 # The command table: name -> (function, help).
