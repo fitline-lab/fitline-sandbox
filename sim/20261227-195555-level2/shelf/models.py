@@ -366,3 +366,52 @@ def overdue(on):
             late.append((loan, days))
     late.sort(key=lambda pair: parse_date(pair[0].due))
     return late
+
+
+@dataclass
+class Hold:
+    book_id: int
+    member_id: int
+
+
+HOLDS = []
+STORES.append(HOLDS)
+
+
+def holds_for(book_id):
+    """The holds of the book, the first in the queue first."""
+    return [h for h in HOLDS if h.book_id == book_id]
+
+
+def holds_of(member_id):
+    """How many holds the member has now."""
+    return sum(1 for h in HOLDS if h.member_id == member_id)
+
+
+def find_hold(book_id, member_id):
+    """The member's hold on the book, or None."""
+    return next((h for h in HOLDS
+                 if h.book_id == book_id and h.member_id == member_id), None)
+
+
+def hold_position(book_id, member_id):
+    """1 for the next in the queue, and so on. None when there is no such hold."""
+    for position, hold in enumerate(holds_for(book_id), start=1):
+        if hold.member_id == member_id:
+            return position
+    return None
+
+
+def add_hold(book_id, member_id):
+    """Put the member at the end of the book's queue and return the hold."""
+    hold = Hold(book_id, member_id)
+    HOLDS.append(hold)
+    return hold
+
+
+def cancel_hold(book_id, member_id):
+    """Remove the member's hold on the book, if there is one, and return it or None."""
+    hold = find_hold(book_id, member_id)
+    if hold is not None:
+        HOLDS.remove(hold)
+    return hold
