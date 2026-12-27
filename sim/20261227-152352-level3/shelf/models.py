@@ -1,4 +1,5 @@
 """Data classes and the in-memory stores."""
+import datetime
 
 from dataclasses import dataclass
 
@@ -19,6 +20,7 @@ class Book:
     id: int
     title: str
     author: str
+    isbn: str = None
     damage: str = None
     reference: bool = False
 
@@ -43,6 +45,26 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+def plain_isbn(text):
+    """An ISBN without its hyphens and spaces."""
+    return text.replace("-", "").replace(" ", "")
+
+
+def find_isbn(isbn):
+    """The book with this ISBN, or None."""
+    return next((b for b in BOOKS if b.isbn == isbn), None)
+
+
+def clean_isbn(isbn):
+    """The ISBN as it is kept."""
+    if not isinstance(isbn, str):
+        raise ValueError("that is not an isbn")
+    isbn = plain_isbn(isbn)
+    if not isbn.isdigit() or len(isbn) not in config.ISBN_LENGTHS:
+        raise ValueError("that is not an isbn")
+    if find_isbn(isbn) is not None:
+        raise ValueError("the isbn is taken")
+    return isbn
 def set_reference(book_id, reference):
     """Say whether a book stays in the library; return the book."""
     book = find_book(book_id)
@@ -118,10 +140,57 @@ def clean_email(email, member=None):
 class Loan:
     book_id: int
     member_id: int
+    lent: datetime.date = None
+    due: datetime.date = None
+    renewals: int = 0
 
 
 LOANS = []
 STORES.append(LOANS)
+
+
+def date_loan(loan, day):
+    """Say when the loan started and when it is due."""
+    loan.lent = day
+    loan.due = day + datetime.timedelta(days=config.LOAN_DAYS)
+
+
+def overdue(day):
+    """The loans that were due before day, the oldest first."""
+    return sorted((l for l in LOANS if l.due < day), key=lambda l: l.due)
+
+
+HISTORY = []  # [loan, the day it came back or None], the oldest first
+STORES.append(HISTORY)
+
+
+def note_loan(loan):
+    HISTORY.append([loan, None])
+
+
+def note_return(loan, day):
+    for record in HISTORY:
+        if record[0] is loan:
+            record[1] = day
+
+
+def history(member_id=None, book_id=None):
+    """The records of a member, a book or everybody, the newest first."""
+    found = [r for r in reversed(HISTORY)
+             if member_id in (None, r[0].member_id) and book_id in (None, r[0].book_id)]
+    return found[:config.HISTORY_LIMIT]
+
+
+def popular():
+    """(book, times lent) of the books lent most."""
+    counts = [(b, sum(1 for loan, _ in HISTORY if loan.book_id == b.id)) for b in BOOKS]
+    counts = sorted((c for c in counts if c[1]), key=lambda c: (-c[1], c[0].id))
+    return counts[:config.POPULAR_COUNT]
+
+
+def stats():
+    return {"books": len(BOOKS), "members": len(MEMBERS), "loans": len(LOANS),
+            "returns": sum(1 for _, back in HISTORY if back is not None)}
 
 
 def find_loan(book_id):
