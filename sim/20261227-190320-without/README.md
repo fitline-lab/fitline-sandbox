@@ -25,6 +25,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /returns`: take a book back.
 - `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to 5.
 - `GET /books/top`: the best rated books (`config.TOP_COUNT` of them).
+- `GET /fines`: the members who owe money, the most first.
+- `POST /payments`: pay toward what a member owes (`member_id`, `amount` in cents).
 
 ## Commands
 
@@ -41,12 +43,14 @@ Run `python3 -m shelf.cli <command>`.
 - `add-member NAME`: add a member.
 - `rate BOOK_ID STARS`: rate a book from 1 to 5 stars.
 - `top`: list the best rated books.
- - `email MEMBER_ID ADDRESS`: set a member's email address.
- - `suspend ID`: suspend a member.
- - `unsuspend ID`: let a suspended member borrow again.
- - `suspended`: list the suspended members.
- - `overdue [DATE]`: list the loans due before DATE (today by default).
- - `renew BOOK_ID`: renew a loan, moving its due day later.
+- `email MEMBER_ID ADDRESS`: set a member's email address.
+- `suspend ID`: suspend a member.
+- `unsuspend ID`: let a suspended member borrow again.
+- `suspended`: list the suspended members.
+- `overdue [DATE]`: list the loans due before DATE (today by default).
+- `renew BOOK_ID`: renew a loan, moving its due day later.
+- `fines`: list the members who owe money, the most first.
+- `pay MEMBER_ID AMOUNT`: pay toward a member's fine (amount in cents).
 
 ## Tests
 
