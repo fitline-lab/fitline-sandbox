@@ -47,6 +47,9 @@ def list_books(body, query):
     available = query.get("available")
     if available not in (None, "yes", "no"):
         return 400, {"error": "available must be yes or no"}
+    reference = query.get("reference")
+    if reference not in (None, "yes", "no"):
+        return 400, {"error": "reference must be yes or no"}
     if available is not None:
         available = available == "yes"
     size = config.PAGE_SIZE
