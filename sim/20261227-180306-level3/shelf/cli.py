@@ -9,6 +9,8 @@ from shelf import config, models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
         if models.rating(book.id) is not None:
             line += " *%.1f" % models.rating(book.id)
         if book.reference:
@@ -22,6 +24,9 @@ def print_books(books, out):
 
 def books_command(args, out):
     books = list(models.BOOKS)
+    if "--tag" in args:
+        wanted = args[args.index("--tag") + 1].lower()
+        books = [b for b in books if wanted in b.tags]
     if "--available" in args:
         books = [b for b in books if models.find_loan(b.id) is None]
     if "--sort" in args:
@@ -33,11 +38,18 @@ def books_command(args, out):
     print_books(books, out)
 
 
+def tags_command(args, out):
+    for tag, number in models.tag_counts():
+        print("%s  %d" % (tag, number), file=out)
+
+
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
         if member.email:
             line += " <%s>" % member.email
+        if member.owes:
+            line += " owes %d" % member.owes
         print(line, file=out)
 
 
@@ -89,6 +101,11 @@ def stats_command(args, out):
 
 
 def add_book_command(args, out):
+    words, tags = list(args), []
+    while "--tag" in words:
+        at = words.index("--tag")
+        tags.append(words[at + 1])
+        del words[at:at + 2]
     args, isbn = list(args), None
     if "--isbn" in args:
         at = args.index("--isbn")
@@ -103,7 +120,7 @@ def add_book_command(args, out):
     words = list(args)
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author)
+        book = models.add_book(title, author, tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -210,6 +227,24 @@ def references_command(args, out):
     print_books(found, out)
     if not found:
         print("no reference books", file=out)
+def fines_command(args, out):
+    for member in models.debtors():
+        print("%d  %s  %d" % (member.id, member.name, member.owes), file=out)
+    if not models.debtors():
+        print("no fines", file=out)
+
+
+def pay_command(args, out):
+    member = models.find_member(int(args[0]) if args and args[0].isdigit() else None)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    try:
+        models.pay(member, int(args[1]) if len(args) > 1 and args[1].isdigit() else None)
+    except ValueError as err:
+        print(err, file=out)
+        return 1
+    print("member %d owes %d" % (member.id, member.owes), file=out)
 def log_command(args, out):
     try:
         entries = models.log_entries(args[0] if args else None)
@@ -235,6 +270,7 @@ COMMANDS = {
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "email": (email_command, "set a member's address: email MEMBER_ID ADDRESS"),
+    "tags": (tags_command, "list the tags"),
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
     "top": (top_command, "list the best rated books"),
     "isbn": (isbn_command, "find a book by its ISBN: isbn NUMBER"),
@@ -249,6 +285,8 @@ COMMANDS = {
     "clear-log": (clear_log_command, "empty the log"),
     "damaged": (damaged_command, "list the damaged books"),
     "repair": (repair_command, "mark a book as repaired: repair ID"),
+    "fines": (fines_command, "list who owes fines"),
+    "pay": (pay_command, "pay a fine: pay MEMBER_ID AMOUNT"),
     "history": (history_command, "what a member had: history MEMBER_ID"),
     "stats": (stats_command, "count the library"),
 }
