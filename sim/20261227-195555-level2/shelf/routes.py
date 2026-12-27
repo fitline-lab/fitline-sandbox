@@ -217,9 +217,13 @@ def create_return(body, query):
     book_id = body.get("book_id")
     if book_id is None:
         return 400, {"error": "book_id is needed"}
+    try:
+        returned = models.parse_date(body["on"]) if body.get("on") is not None else None
+    except ValueError as err:
+        return 400, {"error": str(err)}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
-    loan = models.give_back(book_id)
+    loan = models.give_back(book_id, returned)
     answer = loan_json(loan)
     waiting = models.holds_for(book_id)
     answer["next_member"] = waiting[0].member_id if waiting else None
@@ -332,6 +336,42 @@ def cancel_hold(body, query):
     return 200, {"book_id": book_id, "member_id": member_id}
 
 
+def history_json(entry):
+    return {
+        "book_id": entry.book_id,
+        "member_id": entry.member_id,
+        "lent": entry.lent,
+        "returned": entry.returned,
+    }
+
+
+def list_history(body, query):
+    filters = {}
+    for key in ("member_id", "book_id"):
+        if key in query:
+            value = _int_or_none(query[key])
+            if value is None:
+                return 200, []
+            filters[key] = value
+    return 200, [history_json(h) for h in models.history(**filters)]
+
+
+def show_stats(body, query):
+    top = []
+    for book_id, count in models.popular():
+        book = models.find_book(book_id)
+        if book is None:
+            book = next((b for b in models.REMOVED_BOOKS if b.id == book_id), None)
+        top.append({"book_id": book_id, "title": book.title if book else None, "loans": count})
+    return 200, {
+        "books": len(models.BOOKS),
+        "members": len(models.MEMBERS),
+        "loans": len(models.LOANS),
+        "returns": models.returns_count(),
+        "popular": top,
+    }
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
@@ -357,4 +397,6 @@ ROUTES = [
     ("GET", "/holds", list_holds),
     ("POST", "/holds", create_hold),
     ("POST", "/holds/cancel", cancel_hold),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", show_stats),
 ]
