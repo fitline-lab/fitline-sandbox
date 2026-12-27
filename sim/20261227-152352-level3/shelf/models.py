@@ -37,9 +37,10 @@ def add_book(title, author, tags=None):
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
     tags = clean_tags(tags)
-    book = Book(len(BOOKS) + 1, title, author)
+    book = Book(new_book_id(), title, author)
     book.tags = tags
     BOOKS.append(book)
+    note("books", "added book %d" % book.id)
     return book
 
 
@@ -67,6 +68,46 @@ def tag_counts():
         for tag in book.tags:
             counts[tag] = counts.get(tag, 0) + 1
     return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+
+
+REMOVED = []  # removed books, the latest first
+STORES.append(REMOVED)
+LAST_BOOK = []  # the highest id ever given
+STORES.append(LAST_BOOK)
+
+
+def new_book_id():
+    """An id no book ever had."""
+    number = LAST_BOOK.pop() + 1 if LAST_BOOK else 1
+    LAST_BOOK.append(number)
+    return number
+
+
+def edit_book(book, changes):
+    """Change the title, author or tags of a book: all, or none on an error."""
+    if not any(name in changes for name in ("title", "author", "tags")):
+        raise ValueError("nothing to change")
+    title, author = changes.get("title", book.title), changes.get("author", book.author)
+    if not title or not author:
+        raise ValueError("title and author are needed")
+    if len(title) > config.MAX_TITLE_LENGTH:
+        raise ValueError("the title is too long")
+    if "tags" in changes:
+        book.tags = clean_tags(changes["tags"])
+    book.title, book.author = title, author
+
+
+def remove_book(book_id):
+    """Take a book off the shelf and remember it."""
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    if find_loan(book_id) is not None:
+        raise ValueError("the book is out")
+    BOOKS.remove(book)
+    REMOVED.insert(0, book)
+    del REMOVED[config.KEEP_REMOVED:]
+    return book
 
 
 def find_book(book_id):
@@ -173,6 +214,7 @@ def add_member(name):
         raise ValueError("the name is too long")
     member = Member(len(MEMBERS) + 1, name)
     MEMBERS.append(member)
+    note("members", "added member %d" % member.id)
     return member
 
 
@@ -263,6 +305,7 @@ def lend(book_id, member_id):
     """Lend a book and return the loan."""
     loan = Loan(book_id, member_id)
     LOANS.append(loan)
+    note("loans", "lent book %d to member %d" % (book_id, member_id))
     return loan
 
 
@@ -270,9 +313,29 @@ def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    note("loans", "book %d came back" % book_id)
     return loan
 
 
+LOG = []  # (number, kind, what), the newest first
+STORES.append(LOG)
+LOG_NUMBER = []  # the highest number given
+STORES.append(LOG_NUMBER)
+
+
+def note(kind, what):
+    """Write one line in the library's log."""
+    number = LOG_NUMBER.pop() + 1 if LOG_NUMBER else 1
+    LOG_NUMBER.append(number)
+    LOG.insert(0, (number, kind, what))
+    del LOG[config.LOG_LIMIT:]
+
+
+def log_entries(kind=None):
+    """(number, what) of one kind, or of all, the newest first."""
+    if kind not in (None, "books", "members", "loans"):
+        raise ValueError("kind must be books, members or loans")
+    return [(number, what) for number, of, what in LOG if kind in (None, of)]
 def clean_damage(damage):
     """What is wrong with a book, as it is kept."""
     if not isinstance(damage, str) or not 0 < len(damage.strip()) <= config.MAX_DAMAGE_LENGTH:
