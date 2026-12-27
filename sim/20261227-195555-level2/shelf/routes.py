@@ -82,6 +82,33 @@ def create_book(body, query):
     return 201, book_json(book)
 
 
+def update_book(body, query):
+    body = body or {}
+    changes = {key: body[key] for key in ("title", "author", "tags") if key in body}
+    try:
+        book = models.update_book(body.get("id"), changes)
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def remove_book(body, query):
+    body = body or {}
+    try:
+        book = models.remove_book(body.get("id"))
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def list_removed_books(body, query):
+    return 200, [book_json(book) for book in models.REMOVED_BOOKS]
+
+
 def list_tags(body, query):
     return 200, [{"tag": tag, "books": count} for tag, count in models.tag_counts()]
 
@@ -224,6 +251,9 @@ def list_overdue(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("POST", "/books/update", update_book),
+    ("POST", "/books/remove", remove_book),
+    ("GET", "/books/removed", list_removed_books),
     ("GET", "/tags", list_tags),
     ("GET", "/authors", list_authors),
     ("POST", "/books/reference", set_reference),

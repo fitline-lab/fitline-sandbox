@@ -10,6 +10,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 - `GET /books`: the books, a page at a time. Query values: `q=TEXT` (title or author contains it), `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50), `tag=WORD` (only the books with that tag), `reference=yes|no`.
 - `POST /books`: add a book, with an optional `"isbn"` and an optional `"tags"` list of words.
+- `POST /books/update`: change a book's `title`, `author` and/or `tags` (`{"id", ...}`).
+- `POST /books/remove`: remove a book (`{"id"}`). A lent book cannot be removed.
+- `GET /books/removed`: the removed books, the latest removed first (the last KEEP_REMOVED only).
 - `GET /tags`: each tag in use with the number of books that have it.
 - `GET /authors`: each author with the number of books.
 - `POST /books/reference`: make a book reference-only (`{"id", "reference"}`), or lendable again with `"reference": false`.
@@ -36,6 +39,8 @@ Run `python3 -m shelf.cli <command>`.
 - `tags`: list each tag in use with the number of books that have it.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book. Takes any number of `--tag WORD` options.
 - `isbn NUMBER`: find a book by ISBN.
+- `remove-book ID`: remove a book. A lent book cannot be removed.
+- `rename-book ID TITLE...`: change a book's title.
 - `add-member NAME`: add a member.
 - `email MEMBER_ID ADDRESS`: set a member email address.
 - `overdue [DATE]`: list the loans past their due day, on DATE (today by default).

@@ -170,6 +170,37 @@ def add_book_command(args, out):
     print("added book %d" % book.id, file=out)
 
 
+def _book_id(args):
+    try:
+        return int(args[0])
+    except (IndexError, ValueError):
+        return None
+
+
+def remove_book_command(args, out):
+    try:
+        book = models.remove_book(_book_id(args))
+    except LookupError:
+        print("no such book", file=out)
+        return 1
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("removed book %d" % book.id, file=out)
+
+
+def rename_book_command(args, out):
+    try:
+        book = models.update_book(_book_id(args), {"title": " ".join(args[1:])})
+    except LookupError:
+        print("no such book", file=out)
+        return 1
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("renamed book %d" % book.id, file=out)
+
+
 def isbn_command(args, out):
     book = models.find_isbn(args[0] if args else None)
     if book is None:
@@ -266,6 +297,8 @@ COMMANDS = {
         "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]",
     ),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
+    "remove-book": (remove_book_command, "remove a book: remove-book ID"),
+    "rename-book": (rename_book_command, "change a book's title: rename-book ID TITLE..."),
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),

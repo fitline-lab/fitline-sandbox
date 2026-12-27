@@ -33,6 +33,15 @@ STORES.append(BOOKS)
 REFERENCE_BOOKS = []
 STORES.append(REFERENCE_BOOKS)
 
+# Every id ever given to a book, so that an id is never given to a second book,
+# even after its book is removed.
+BOOK_IDS = []
+STORES.append(BOOK_IDS)
+
+# The removed books, the latest removed first. Only the latest KEEP_REMOVED are kept.
+REMOVED_BOOKS = []
+STORES.append(REMOVED_BOOKS)
+
 
 def clean_tags(tags):
     """Check and normalise a list of tags and return it.
@@ -75,7 +84,8 @@ def add_book(title, author, isbn=None, tags=None):
     if isbn is not None and find_isbn(isbn) is not None:
         raise ValueError("the isbn is taken")
     tags = clean_tags(tags)
-    book = Book(len(BOOKS) + 1, title, author, tags=tags, isbn=isbn)
+    book = Book(len(BOOK_IDS) + 1, title, author, tags=tags, isbn=isbn)
+    BOOK_IDS.append(book.id)
     BOOKS.append(book)
     return book
 
@@ -83,6 +93,46 @@ def add_book(title, author, isbn=None, tags=None):
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
+
+
+def update_book(book_id, changes):
+    """Change the title, author and/or tags of a book (the keys of changes) and return it.
+
+    Raise LookupError when there is no such book, and ValueError when nothing
+    is to change or a new value is not allowed. Nothing changes on an error.
+    """
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    if not changes:
+        raise ValueError("nothing to change")
+    title = changes.get("title", book.title)
+    author = changes.get("author", book.author)
+    if not title or not author:
+        raise ValueError("title and author are needed")
+    if len(title) > config.MAX_TITLE_LENGTH:
+        raise ValueError("the title is too long")
+    tags = clean_tags(changes["tags"]) if "tags" in changes else book.tags
+    book.title, book.author, book.tags = title, author, tags
+    return book
+
+
+def remove_book(book_id):
+    """Take a book off the shelf, keep it in REMOVED_BOOKS, and return it.
+
+    Raise LookupError when there is no such book, and ValueError when it is out.
+    """
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    if is_out(book_id):
+        raise ValueError("the book is out")
+    BOOKS.remove(book)
+    if book.reference:
+        REFERENCE_BOOKS.remove(book)
+    REMOVED_BOOKS.insert(0, book)
+    del REMOVED_BOOKS[config.KEEP_REMOVED:]
+    return book
 
 
 def tag_counts():
