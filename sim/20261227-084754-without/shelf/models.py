@@ -16,3 +16,18 @@ def reset():
     """Empty every store. Tests call this first."""
     for store in STORES:
         store.clear()
+
+
+Member = namedtuple("Member", "id name")
+MEMBERS = []
+STORES.append(MEMBERS)
+
+
+def add_member(name):
+    """Add and return a member with the next available id."""
+    if not name or len(name) > config.MAX_NAME_LENGTH:
+        raise ValueError("invalid member name")
+
+    member = Member(len(MEMBERS) + 1, name)
+    MEMBERS.append(member)
+    return member
