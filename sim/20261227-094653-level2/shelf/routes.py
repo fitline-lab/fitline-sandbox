@@ -23,7 +23,19 @@ def list_books(body, query):
     return 200, [{"id": b.id, "title": b.title, "author": b.author} for b in chunk]
 
 
+def return_book(body, query):
+    """POST /returns: take a book back. 404 when it is not out."""
+    book_id = body.get("book_id") if isinstance(body, dict) else None
+    if not isinstance(book_id, int) or isinstance(book_id, bool):
+        return 400, {"error": "book_id must be a whole number"}
+    loan = models.give_back(book_id)
+    if loan is None:
+        return 404, {"error": "the book is not out"}
+    return 200, {"book_id": loan.book_id, "member_id": loan.member_id}
+
+
 # The route table: (method, path, handler). Add new routes at the end.
 ROUTES = [
     ("GET", "/books", list_books),
+    ("POST", "/returns", return_book),
 ]
