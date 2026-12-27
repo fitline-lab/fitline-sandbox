@@ -19,6 +19,7 @@ class Book:
     id: int
     title: str
     author: str
+    isbn: str | None = None
     reference: bool = False
 
 
@@ -29,15 +30,30 @@ REFERENCE_BOOKS = []
 STORES.append(REFERENCE_BOOKS)
 
 
-def add_book(title, author):
+def add_book(title, author, isbn=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
-    book = Book(len(BOOKS) + 1, title, author)
+    if isbn is not None:
+        isbn = normalize_isbn(isbn)
+        if len(isbn) not in config.ISBN_LENGTHS:
+            raise ValueError("that is not an isbn")
+        if find_isbn(isbn) is not None:
+            raise ValueError("the isbn is taken")
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn)
     BOOKS.append(book)
     return book
+
+
+def normalize_isbn(isbn):
+    return str(isbn).replace("-", "").replace(" ", "")
+
+
+def find_isbn(isbn):
+    isbn = normalize_isbn(isbn)
+    return next((b for b in BOOKS if b.isbn == isbn), None)
 
 
 def find_book(book_id):
