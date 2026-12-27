@@ -21,7 +21,20 @@ def create_member(body, query):
     return 201, {"id": member.id, "name": member.name}
 
 
+def list_books(body, query):
+    """GET /books: one page of books. ?page=2 gives the second page."""
+    try:
+        page = int(query.get("page", "1"))
+    except ValueError:
+        return 400, {"error": "page must be a number"}
+    if page < 1:
+        return 400, {"error": "page must be 1 or more"}
+    start = (page - 1) * config.PAGE_SIZE
+    return 200, [book._asdict() for book in models.BOOKS[start:start + config.PAGE_SIZE]]
+
+
 # The route table: (method, path, handler). Add new routes at the end.
 ROUTES = [
+    ("GET", "/books", list_books),
     ("POST", "/members", create_member),
 ]
