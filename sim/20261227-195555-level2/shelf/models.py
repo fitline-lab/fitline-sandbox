@@ -20,6 +20,7 @@ class Book:
     title: str
     author: str
     isbn: str = None
+    damage: str = None
 
 
 BOOKS = []
