@@ -10,6 +10,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 - `GET /books`: the books, a page at a time.
 - `POST /books`: add a book.
+- `POST /books/reference`: mark or unmark a book as reference-only.
+- `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
 - `GET /members?suspended=yes`: only the suspended members.
@@ -17,19 +19,27 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
+- `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to 5.
+- `GET /books/top`: the best rated books.
 
 ## Commands
 
 Run `python3 -m shelf.cli <command>`.
 
 - `books`: list the books.
+- `rate BOOK_ID STARS`: rate a book with stars from 1 to 5.
+- `top`: list the best rated books.
 - `members`: list the members.
 - `loans`: list the books that are out.
-- `add-book TITLE AUTHOR`: add a book.
+- `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
+- `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
 - `suspend ID`: suspend a member, who then cannot borrow.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
+- `reference ID`: make a book reference-only.
+- `unreference ID`: make a book lendable.
+- `references`: list the reference books.
 
 ## Tests
 
