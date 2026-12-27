@@ -10,6 +10,8 @@ def print_books(books, out):
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
         if models.is_out(book.id):
             line += " (out)"
+        if book.reference:
+            line += " (reference)"
         print(line, file=out)
 
 
@@ -133,6 +135,40 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def references_command(args, out):
+    books = [book for book in models.BOOKS if book.reference]
+    if not books:
+        print("no reference books", file=out)
+    else:
+        print_books(books, out)
+
+
+def reference_command(args, out):
+    return _set_reference_command(args, out, True)
+
+
+def unreference_command(args, out):
+    return _set_reference_command(args, out, False)
+
+
+def _set_reference_command(args, out, reference):
+    body = {}
+    if args:
+        try:
+            body["id"] = int(args[0])
+        except ValueError:
+            body["id"] = args[0]
+    from shelf import routes
+    status, data = routes.set_book_reference(
+        dict(body, reference=reference), {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    book_id = data["id"]
+    ending = "stays in the library" if reference else "can be lent"
+    print("book %d %s" % (book_id, ending), file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books: books [--sort title|author] [--available]"),
@@ -146,6 +182,9 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "reference": (reference_command, "make a book reference-only: reference ID"),
+    "unreference": (unreference_command, "make a book lendable: unreference ID"),
+    "references": (references_command, "list the reference books"),
 }
 
 

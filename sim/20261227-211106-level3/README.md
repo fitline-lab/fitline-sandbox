@@ -11,6 +11,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /books`: the books, a page at a time. Query values, combined: `q=TEXT` (title or author contains it, ignoring case), `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50).
 - `POST /books`: add a book.
 - `GET /authors`: each author with the number of books.
+- `POST /books/reference`: mark or unmark a book as reference-only.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
@@ -35,6 +36,9 @@ Run `python3 -m shelf.cli <command>`.
 - `suspend ID`: suspend a member, who then cannot borrow.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
+- `reference ID`: make a book reference-only.
+- `unreference ID`: make a book lendable.
+- `references`: list the reference books.
 
 ## Tests
 

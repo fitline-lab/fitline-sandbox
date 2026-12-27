@@ -19,11 +19,15 @@ class Book:
     id: int
     title: str
     author: str
-    isbn: str | None
+    isbn: str | None = None
+    reference: bool = False
 
 
 BOOKS = []
 STORES.append(BOOKS)
+
+REFERENCE_BOOKS = []
+STORES.append(REFERENCE_BOOKS)
 
 
 def normalize_isbn(isbn):
@@ -91,6 +95,21 @@ def authors():
             groups[key] = [book.author, 0]
         groups[key][1] += 1
     return [(name, count) for _, (name, count) in sorted(groups.items())]
+
+
+def set_reference(book, reference):
+    """Mark a book as reference-only, or make it lendable again."""
+    if reference:
+        if book not in REFERENCE_BOOKS:
+            if len(REFERENCE_BOOKS) >= config.MAX_REFERENCE_BOOKS:
+                raise ValueError("too many reference books")
+            REFERENCE_BOOKS.append(book)
+        book.reference = True
+    else:
+        if book in REFERENCE_BOOKS:
+            REFERENCE_BOOKS.remove(book)
+        book.reference = False
+    return book
 
 
 def find_book_by_isbn(isbn):
