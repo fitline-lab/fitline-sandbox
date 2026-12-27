@@ -2,7 +2,7 @@
 
 import sys
 
-from shelf import models
+from shelf import config, models
 
 
 def print_books(books, out):
@@ -31,13 +31,26 @@ def loans_command(args, out):
 
 def add_book_command(args, out):
     words = list(args)
+    isbn = None
+    if "--isbn" in words:
+        index = words.index("--isbn")
+        isbn = words[index + 1] if index + 1 < len(words) else ""
+        words[index:index + 2] = []
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author)
+        book = models.add_book(title, author, isbn)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
     print("added book %d" % book.id, file=out)
+
+
+def isbn_command(args, out):
+    book = models.find_isbn(" ".join(args))
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print_books([book], out)
 
 
 def add_member_command(args, out):
@@ -67,6 +80,39 @@ def email_command(args, out):
         print(str(err), file=out)
         return 1
     print("member %d has email %s" % (member.id, member.email), file=out)
+def overdue_command(args, out):
+    on = args[0] if args else models.today_text()
+    try:
+        on = models.parse_date(on).isoformat()
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    late = models.overdue_loans(on)
+    if not late:
+        print("nothing is overdue", file=out)
+    for loan in late:
+        print("book %d  member %d  due %s  %d days late"
+              % (loan.book_id, loan.member_id, loan.due, models.days_late(loan, on)), file=out)
+
+
+def renew_command(args, out):
+    if not args:
+        print("usage: renew BOOK_ID", file=out)
+        return 1
+    try:
+        book_id = int(args[0])
+    except ValueError:
+        print("book id must be a number", file=out)
+        return 1
+    loan = models.find_loan(book_id)
+    if loan is None:
+        print("the book is not out", file=out)
+        return 1
+    if loan.renewals >= config.MAX_RENEWALS:
+        print("no renewals left", file=out)
+        return 1
+    loan = models.renew(book_id)
+    print("due %s" % loan.due, file=out)
 
 
 # The command table: name -> (function, help).
@@ -74,9 +120,12 @@ COMMANDS = {
     "books": (books_command, "list the books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
+    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
+    "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "email": (email_command, "set a member's address: email MEMBER_ID ADDRESS"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
+    "renew": (renew_command, "renew a loan: renew BOOK_ID"),
 }
 
 
