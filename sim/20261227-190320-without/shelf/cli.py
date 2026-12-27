@@ -5,11 +5,27 @@ import sys
 from shelf import config, models
 
 
+def split_tags(args):
+    """Split the --tag WORD options out of args: (the other words, the tags)."""
+    words, tags = [], []
+    i = 0
+    while i < len(args):
+        if args[i] == "--tag":
+            tags.append(args[i + 1] if i + 1 < len(args) else "")
+            i += 2
+        else:
+            words.append(args[i])
+            i += 1
+    return words, tags
+
+
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
         if models.is_out(book.id):
             line += " (out)"
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
         print(line, file=out)
 
 
@@ -17,7 +33,7 @@ BOOKS_USAGE = "usage: books [--sort title|author] [--available]"
 
 
 def books_command(args, out):
-    sort, available = None, None
+    sort, available, tag = None, None, None
     args = list(args)
     i = 0
     while i < len(args):
@@ -27,6 +43,9 @@ def books_command(args, out):
         elif args[i] == "--available":
             available = True
             i += 1
+        elif args[i] == "--tag" and i + 1 < len(args):
+            tag = args[i + 1].strip().lower()
+            i += 2
         else:
             print(BOOKS_USAGE, file=out)
             return 2
@@ -35,7 +54,14 @@ def books_command(args, out):
     except ValueError as err:
         print(str(err), file=out)
         return 1
+    if tag is not None:
+        books = [b for b in books if tag in b.tags]
     print_books(books, out)
+
+
+def tags_command(args, out):
+    for tag, count in models.tag_counts():
+        print("%s  %d" % (tag, count), file=out)
 
 
 def search_command(args, out):
@@ -94,7 +120,7 @@ def loans_command(args, out):
 
 
 def add_book_command(args, out):
-    words = list(args)
+    words, tags = split_tags(args)
     isbn = None
     if "--isbn" in words:
         index = words.index("--isbn")
@@ -102,7 +128,7 @@ def add_book_command(args, out):
         words[index:index + 2] = []
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, isbn)
+        book = models.add_book(title, author, isbn=isbn, tags=tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -217,12 +243,13 @@ def hold_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books: books [--sort title|author] [--available]"),
+    "books": (books_command, "list the books: books [--sort title|author] [--available] [--tag WORD]"),
+    "tags": (tags_command, "list the tags and how many books have each: tags"),
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
+    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]..."),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "email": (email_command, "set a member's address: email MEMBER_ID ADDRESS"),
