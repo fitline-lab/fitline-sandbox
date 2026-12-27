@@ -11,6 +11,8 @@ def print_books(books, out):
         rating = models.book_rating(book)
         if rating is not None:
             line += " *%.1f" % rating
+        if models.is_out(book.id):
+            line += " (out)"
         if book.reference:
             line += " (reference)"
         if book.tags:
@@ -38,10 +40,24 @@ def split_tag_options(args):
 
 def books_command(args, out):
     words, tags = split_tag_options(args)
-    if tags:
-        books = models.books_with_tag(tags[-1])
-    else:
-        books = list(models.BOOKS)
+    sort, available = None, None
+    i = 0
+    while i < len(words):
+        if words[i] == "--sort":
+            sort = words[i + 1] if i + 1 < len(words) else ""
+            i += 2
+        elif words[i] == "--available":
+            available = "yes"
+            i += 1
+        else:
+            print("unknown option: %s" % words[i], file=out)
+            return 1
+    try:
+        books = models.select_books(sort=sort, available=available,
+                                    tag=tags[-1] if tags else None)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
     print_books(books, out)
 
 
@@ -64,6 +80,23 @@ def top_command(args, out):
         print("no rated books", file=out)
         return 0
     print_books([models.find_book(b["id"]) for b in books], out)
+
+
+def search_command(args, out):
+    text = " ".join(args)
+    if not text:
+        print("search needs words: search WORDS...", file=out)
+        return 1
+    books = models.select_books(text=text)
+    if not books:
+        print("no books found", file=out)
+        return 0
+    print_books(books, out)
+
+
+def authors_command(args, out):
+    for author, count in models.authors():
+        print("%s  %d" % (author, count), file=out)
 
 
 def print_member(member, out):
@@ -215,9 +248,41 @@ def _set_reference_command(args, out, reference):
     print("book %d %s" % (book_id, ending), file=out)
 
 
+def holds_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("no such book", file=out)
+        return 1
+    if models.find_book(book_id) is None:
+        print("no such book", file=out)
+        return 1
+    queue = models.holds_of(book_id)
+    if not queue:
+        print("no holds", file=out)
+    for position, hold in enumerate(queue, 1):
+        print("%d  member %d" % (position, hold.member_id), file=out)
+
+
+def hold_command(args, out):
+    from shelf import routes
+    try:
+        book_id, member_id = int(args[0]), int(args[1])
+    except (IndexError, ValueError):
+        print("book_id and member_id are needed", file=out)
+        return 1
+    status, data = routes.create_hold({"book_id": book_id, "member_id": member_id}, {})
+    if status != 201:
+        print(data["error"], file=out)
+        return 1
+    print("hold %d" % data["position"], file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books, or those with a tag: books [--tag WORD]"),
+    "books": (books_command, "list the books: books [--tag WORD] [--sort title|author] [--available]"),
+    "search": (search_command, "find books by title or author: search WORDS..."),
+    "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "tags": (tags_command, "list the tags in use and how many books have each"),
@@ -235,6 +300,8 @@ COMMANDS = {
     "reference": (reference_command, "make a book reference-only: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "references": (references_command, "list the reference books"),
+    "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
+    "hold": (hold_command, "wait for a book that is out: hold BOOK_ID MEMBER_ID"),
 }
 
 
