@@ -1,6 +1,7 @@
 """Data classes and the in-memory stores."""
 
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
@@ -249,6 +250,19 @@ LOANS = []
 STORES.append(LOANS)
 
 
+@dataclass
+class LoanRecord:
+    """One loan made, kept for the history. returned is None while the book is out."""
+    book_id: int
+    member_id: int
+    lent: str  # YYYY-MM-DD
+    returned: str | None = None  # YYYY-MM-DD
+
+
+HISTORY = []  # in the order the loans were made
+STORES.append(HISTORY)
+
+
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
@@ -259,14 +273,45 @@ def lend(book_id, member_id, on=None):
     lent = today_text() if on is None else parse_date(on).isoformat()
     loan = Loan(book_id, member_id, lent, add_days(lent, config.LOAN_DAYS))
     LOANS.append(loan)
+    HISTORY.append(LoanRecord(book_id, member_id, lent))
     return loan
 
 
-def give_back(book_id):
-    """End the book's loan and return it."""
+def give_back(book_id, on=None):
+    """End the book's loan on the day on (today when None; checked by the caller) and return the loan."""
+    returned = today_text() if on is None else parse_date(on).isoformat()
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    record = next((r for r in reversed(HISTORY)
+                   if r.book_id == book_id and r.returned is None), None)
+    if record is not None:
+        record.returned = returned
     return loan
+
+
+def history(member_id=None, book_id=None):
+    """The loans made, the latest first. Only those of member_id, and of book_id, when given."""
+    records = list(reversed(HISTORY))
+    if member_id is not None:
+        records = [r for r in records if r.member_id == member_id]
+    if book_id is not None:
+        records = [r for r in records if r.book_id == book_id]
+    return records
+
+
+def returns_count():
+    """How many loans have been returned so far."""
+    return sum(1 for r in HISTORY if r.returned is not None)
+
+
+def popular(count):
+    """The (book id, loans) of the count books lent most often, most first, equal ones by book id.
+
+    Only books lent at least once are counted.
+    """
+    lent = Counter(r.book_id for r in HISTORY)
+    ranked = sorted(lent.items(), key=lambda item: (-item[1], item[0]))
+    return ranked[:count]
 
 
 @dataclass
