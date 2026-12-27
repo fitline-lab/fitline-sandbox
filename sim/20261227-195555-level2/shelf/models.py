@@ -8,12 +8,15 @@ from shelf import config
 
 # Every store. reset() empties them all.
 STORES = []
+_next_log_number = 1
 
 
 def reset():
     """Empty every store. Tests call this first."""
+    global _next_log_number
     for store in STORES:
         store.clear()
+    _next_log_number = 1
 
 
 @dataclass
@@ -76,6 +79,7 @@ def add_book(title, author, isbn=None, tags=None):
     tags = clean_tags(tags)
     book = Book(len(BOOKS) + 1, title, author, tags=tags, isbn=isbn)
     BOOKS.append(book)
+    add_log("added book %d" % book.id)
     return book
 
 
@@ -187,6 +191,7 @@ def add_member(name, email=None):
             raise ValueError("the email is taken")
     member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
+    add_log("added member %d" % member.id)
     return member
 
 
@@ -241,6 +246,24 @@ LOANS = []
 STORES.append(LOANS)
 
 
+@dataclass
+class LogEntry:
+    number: int
+    what: str
+
+
+LOGS = []
+STORES.append(LOGS)
+
+
+def add_log(what):
+    """Record an event, retaining only the configured newest entries."""
+    global _next_log_number
+    LOGS.append(LogEntry(_next_log_number, what))
+    _next_log_number += 1
+    del LOGS[:-config.LOG_LIMIT]
+
+
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
@@ -262,6 +285,7 @@ def lend(book_id, member_id, lent=None):
     due = lent + datetime.timedelta(days=config.LOAN_DAYS)
     loan = Loan(book_id, member_id, lent.isoformat(), due.isoformat(), 0)
     LOANS.append(loan)
+    add_log("lent book %d to member %d" % (book_id, member_id))
     return loan
 
 
@@ -269,6 +293,7 @@ def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    add_log("book %d came back" % book_id)
     return loan
 
 
