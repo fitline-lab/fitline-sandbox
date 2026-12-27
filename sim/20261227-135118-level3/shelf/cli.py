@@ -124,6 +124,21 @@ def renew_command(args, out):
     print("due %s" % loan.due.isoformat(), file=out)
 
 
+def history_command(args, out):
+    if not args or not args[0].isdigit() or models.find_member(int(args[0])) is None:
+        print("no such member", file=out)
+        return 1
+    for loan, back in models.history(member_id=int(args[0])):
+        state = "returned %s" % back.isoformat() if back else "still out"
+        print("%s  book %d  %s" % (loan.lent.isoformat(), loan.book_id, state), file=out)
+
+
+def stats_command(args, out):
+    s = models.stats()
+    print("books %d  members %d  loans %d  returns %d"
+          % (s["books"], s["members"], s["loans"], s["returns"]), file=out)
+
+
 def add_book_command(args, out):
     words, tags = list(args), []
     while "--tag" in words:
@@ -199,6 +214,8 @@ COMMANDS = {
     "rename-book": (rename_book_command, "rename a book: rename-book ID TITLE"),
     "fines": (fines_command, "list who owes fines"),
     "pay": (pay_command, "pay a fine: pay MEMBER_ID AMOUNT"),
+    "history": (history_command, "what a member had: history MEMBER_ID"),
+    "stats": (stats_command, "count the library"),
 }
 
 
