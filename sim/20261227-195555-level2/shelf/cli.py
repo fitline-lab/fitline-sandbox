@@ -297,12 +297,12 @@ COMMANDS = {
     ),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
+    "renew": (renew_command, "renew a loan for LOAN_DAYS more: renew BOOK_ID"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
-    "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
-    "renew": (renew_command, "renew a loan for LOAN_DAYS more: renew BOOK_ID"),
 }
 
 
