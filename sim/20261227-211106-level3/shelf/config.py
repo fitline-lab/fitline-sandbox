@@ -21,3 +21,5 @@ MAX_HOLDS = 3  # books one member may wait for at once
 MAX_LOANS = 3  # books one member may have out at once
 LOAN_DAYS = 14
 MAX_RENEWALS = 2
+HISTORY_LIMIT = 50  # loans one history answer lists, the latest first
+POPULAR_COUNT = 3  # books the stats list as popular

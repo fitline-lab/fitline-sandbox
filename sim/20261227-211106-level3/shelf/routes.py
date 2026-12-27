@@ -265,9 +265,14 @@ def create_return(body, query):
     book_id = body.get("book_id")
     if book_id is None:
         return 400, {"error": "book_id is needed"}
+    on = body.get("on")
+    try:
+        day = None if on is None else models.parse_date(on)
+    except ValueError as err:
+        return 400, {"error": str(err)}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
-    loan = models.give_back(book_id)
+    loan = models.give_back(book_id, day)
     answer = loan_json(loan)
     queue = models.holds_of(book_id)
     answer["next_member"] = queue[0].member_id if queue else None
@@ -301,6 +306,40 @@ def list_overdue(body, query):
     return 200, answer
 
 
+def history_json(record):
+    return {
+        "book_id": record.book_id,
+        "member_id": record.member_id,
+        "lent": record.lent,
+        "returned": record.returned,
+    }
+
+
+def list_history(body, query):
+    filters = {}
+    for key in ("member_id", "book_id"):
+        if key in query:
+            try:
+                filters[key] = int(query[key])
+            except ValueError:
+                return 400, {"error": "%s must be a number" % key}
+    return 200, [history_json(r) for r in models.history(**filters)]
+
+
+def get_stats(body, query):
+    popular = []
+    for book_id, count in models.popular():
+        popular.append({"book_id": book_id, "title": models.find_book(book_id).title,
+                        "loans": count})
+    return 200, {
+        "books": len(models.BOOKS),
+        "members": len(models.MEMBERS),
+        "loans": len(models.LOANS),
+        "returns": models.returns_count(),
+        "popular": popular,
+    }
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
@@ -318,6 +357,8 @@ ROUTES = [
     ("POST", "/loans/renew", create_renewal),
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", get_stats),
     ("GET", "/holds", list_holds),
     ("POST", "/holds", create_hold),
     ("POST", "/holds/cancel", cancel_hold),

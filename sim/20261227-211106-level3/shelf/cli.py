@@ -251,6 +251,29 @@ def hold_command(args, out):
     print("hold %d" % data["position"], file=out)
 
 
+def history_command(args, out):
+    if not args:
+        print("usage: history MEMBER_ID", file=out)
+        return 1
+    try:
+        member_id = int(args[0])
+    except ValueError:
+        print("no such member", file=out)
+        return 1
+    if models.find_member(member_id) is None:
+        print("no such member", file=out)
+        return 1
+    for record in models.history(member_id=member_id):
+        end = "still out" if record.returned is None else "returned %s" % record.returned
+        print("%s  book %d  %s" % (record.lent, record.book_id, end), file=out)
+
+
+def stats_command(args, out):
+    status, data = routes.get_stats(None, {})
+    print("books %d  members %d  loans %d  returns %d"
+          % (data["books"], data["members"], data["loans"], data["returns"]), file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books: books [--sort title|author] [--available]"),
@@ -273,6 +296,8 @@ COMMANDS = {
     "references": (references_command, "list the reference books"),
     "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
     "hold": (hold_command, "wait for a book that is out: hold BOOK_ID MEMBER_ID"),
+    "history": (history_command, "list the loans of a member, latest first: history MEMBER_ID"),
+    "stats": (stats_command, "count the books, members, loans and returns: stats"),
 }
 
 

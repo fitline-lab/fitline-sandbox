@@ -295,14 +295,56 @@ def lend(book_id, member_id, on=None):
     due = lent + datetime.timedelta(days=config.LOAN_DAYS)
     loan = Loan(book_id, member_id, lent.isoformat(), due.isoformat())
     LOANS.append(loan)
+    HISTORY.append(LoanRecord(book_id, member_id, lent.isoformat()))
     return loan
 
 
-def give_back(book_id):
-    """End the book's loan and return it."""
+def give_back(book_id, on=None):
+    """End the book's loan and return it. on is the day returned (a date, or today)."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    returned = today() if on is None else on
+    record = next(r for r in reversed(HISTORY)
+                  if r.book_id == book_id and r.returned is None)
+    record.returned = returned.isoformat()
     return loan
+
+
+@dataclass
+class LoanRecord:
+    book_id: int
+    member_id: int
+    lent: str  # YYYY-MM-DD, the day the book was lent
+    returned: str | None = None  # YYYY-MM-DD, the day it came back; None while out
+
+
+# Every loan ever made, in the order made.
+HISTORY = []
+STORES.append(HISTORY)
+
+
+def history(member_id=None, book_id=None):
+    """The loan records that match, latest made first, at most config.HISTORY_LIMIT."""
+    records = [r for r in reversed(HISTORY)
+               if (member_id is None or r.member_id == member_id)
+               and (book_id is None or r.book_id == book_id)]
+    return records[:config.HISTORY_LIMIT]
+
+
+def returns_count():
+    """How many loans have been returned so far."""
+    return sum(1 for r in HISTORY if r.returned is not None)
+
+
+def popular():
+    """(book id, number of loans) for the books lent most often, at most
+    config.POPULAR_COUNT, most first, equal ones by book id. Only books lent at least once.
+    """
+    counts = {}
+    for record in HISTORY:
+        counts[record.book_id] = counts.get(record.book_id, 0) + 1
+    ranked = sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))
+    return ranked[:config.POPULAR_COUNT]
 
 
 def renew(book_id):
