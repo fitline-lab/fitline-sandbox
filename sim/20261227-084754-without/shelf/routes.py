@@ -14,7 +14,21 @@ def get_members(body, query):
     return 200, [{"id": member.id, "name": member.name} for member in models.MEMBERS]
 
 
+def list_books(body, query):
+    """GET /books: one page of books. ?page=1 is the first page."""
+    try:
+        page = int(query.get("page", "1"))
+    except ValueError:
+        return 400, {"error": "page must be a whole number"}
+    if page < 1:
+        return 400, {"error": "page must be 1 or more"}
+    start = (page - 1) * config.PAGE_SIZE
+    books = models.BOOKS[start:start + config.PAGE_SIZE]
+    return 200, [book._asdict() for book in books]
+
+
 # The route table: (method, path, handler). Add new routes at the end.
 ROUTES = [
     ("GET", "/members", get_members),
+    ("GET", "/books", list_books),
 ]
