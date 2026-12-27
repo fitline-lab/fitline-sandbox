@@ -11,6 +11,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /books`: the books, a page at a time. Query: `q=TEXT` (title or author contains it),
   `sort=title|author`, `available=yes|no`, `tag=WORD` (only the books with that tag), `per_page=N` (1 to 50), `page=N`.
 - `POST /books`: add a book, optionally with an ISBN and an optional `"tags"` list.
+- `POST /books/update`: change a book's `title`, `author` and/or `tags` (`{"id", ...}`).
+- `POST /books/remove`: remove a book that is not out (`{"id"}`).
+- `GET /books/removed`: the removed books, the latest removed first.
 - `GET /tags`: each tag in use with the number of books that have it.
 - `GET /authors`: each author with the number of books.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
@@ -48,18 +51,20 @@ Run `python3 -m shelf.cli <command>`.
 - `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]...`: add a book, with an optional ISBN and any number of tags.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
-- `rate BOOK_ID STARS`: rate a book from 1 to 5 stars.
-- `top`: list the best rated books.
-- `email MEMBER_ID ADDRESS`: set a member's email address.
-- `suspend ID`: suspend a member.
-- `unsuspend ID`: let a suspended member borrow again.
-- `suspended`: list the suspended members.
-- `overdue [DATE]`: list the loans due before DATE (today by default).
-- `renew BOOK_ID`: renew a loan, moving its due day later.
-- `holds BOOK_ID`: list the holds on a book, the oldest first.
-- `hold BOOK_ID MEMBER_ID`: put a member on the hold queue of a book.
-- `fines`: list the members who owe money, the most first.
-- `pay MEMBER_ID AMOUNT`: pay toward a member's fine (amount in cents).
+ - `rate BOOK_ID STARS`: rate a book from 1 to 5 stars.
+ - `top`: list the best rated books.
+ - `email MEMBER_ID ADDRESS`: set a member's email address.
+ - `remove-book ID`: remove a book that is not out.
+ - `rename-book ID TITLE...`: change a book's title.
+ - `suspend ID`: suspend a member.
+ - `unsuspend ID`: let a suspended member borrow again.
+ - `suspended`: list the suspended members.
+ - `overdue [DATE]`: list the loans due before DATE (today by default).
+ - `renew BOOK_ID`: renew a loan, moving its due day later.
+ - `holds BOOK_ID`: list the holds on a book, the oldest first.
+ - `hold BOOK_ID MEMBER_ID`: put a member on the hold queue of a book.
+ - `fines`: list the members who owe money, the most first.
+ - `pay MEMBER_ID AMOUNT`: pay toward a member's fine (amount in cents).
 
 ## Tests
 

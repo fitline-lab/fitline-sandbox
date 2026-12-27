@@ -213,6 +213,40 @@ def add_book_command(args, out):
     print("added book %d" % book.id, file=out)
 
 
+def parse_book_id(args):
+    """The book id that the first word of args spells, or None."""
+    try:
+        return int(args[0])
+    except (IndexError, ValueError):
+        return None
+
+
+def remove_book_command(args, out):
+    book_id = parse_book_id(args)
+    try:
+        models.remove_book(book_id)
+    except KeyError:
+        print("no such book", file=out)
+        return 1
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("removed book %d" % book_id, file=out)
+
+
+def rename_book_command(args, out):
+    book_id = parse_book_id(args)
+    try:
+        models.update_book(book_id, {"title": " ".join(args[1:])})
+    except KeyError:
+        print("no such book", file=out)
+        return 1
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("renamed book %d" % book_id, file=out)
+
+
 def isbn_command(args, out):
     book = models.find_isbn(" ".join(args))
     if book is None:
@@ -331,6 +365,8 @@ COMMANDS = {
     "clear-log": (clear_log_command, "clear the library log"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]..."),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
+    "remove-book": (remove_book_command, "remove a book that is not out: remove-book ID"),
+    "rename-book": (rename_book_command, "change a book's title: rename-book ID TITLE..."),
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "rate": (rate_command, "rate a book from 1 to 5 stars: rate BOOK_ID STARS"),
     "top": (top_command, "list the best rated books"),
