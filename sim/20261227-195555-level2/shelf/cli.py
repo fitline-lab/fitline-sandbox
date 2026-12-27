@@ -5,20 +5,26 @@ import sys
 from shelf import models
 
 
-def split_tags(args):
-    """Split the arguments into the plain words and the values of the --tag options."""
-    words, tags = [], []
+def split_options(args):
+    """Split the arguments into (the plain words, the --tag values, the --isbn value).
+
+    A --tag or --isbn with no value gives "" (a value that is then refused).
+    The --isbn value is None when there is no --isbn.
+    """
+    words, tags, isbn = [], [], None
     args = list(args)
     i = 0
     while i < len(args):
         if args[i] == "--tag":
-            # A --tag with no value gives an empty tag, which is refused.
             tags.append(args[i + 1] if i + 1 < len(args) else "")
+            i += 2
+        elif args[i] == "--isbn":
+            isbn = args[i + 1] if i + 1 < len(args) else ""
             i += 2
         else:
             words.append(args[i])
             i += 1
-    return words, tags
+    return words, tags, isbn
 
 
 def print_books(books, out):
@@ -29,7 +35,7 @@ def print_books(books, out):
 
 
 def books_command(args, out):
-    _, tags = split_tags(args)
+    _, tags, _ = split_options(args)
     try:
         wanted = models.clean_tags(tags)
     except ValueError as err:
@@ -56,14 +62,22 @@ def loans_command(args, out):
 
 
 def add_book_command(args, out):
-    words, tags = split_tags(args)
+    words, tags, isbn = split_options(args)
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, tags)
+        book = models.add_book(title, author, isbn, tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
     print("added book %d" % book.id, file=out)
+
+
+def isbn_command(args, out):
+    book = models.find_isbn(args[0] if args else None)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print_books([book], out)
 
 
 def add_member_command(args, out):
@@ -83,8 +97,9 @@ COMMANDS = {
     "tags": (tags_command, "list the tags and how many books have each"),
     "add-book": (
         add_book_command,
-        "add a book: add-book TITLE AUTHOR [--tag WORD ...]",
+        "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]",
     ),
+    "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
 }
 
