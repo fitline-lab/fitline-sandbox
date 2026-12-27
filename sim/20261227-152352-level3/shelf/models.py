@@ -20,6 +20,8 @@ class Book:
     id: int
     title: str
     author: str
+    tags: tuple = ()
+    isbn: str = None
     damage: str = None
     reference: bool = False
 
@@ -28,15 +30,43 @@ BOOKS = []
 STORES.append(BOOKS)
 
 
-def add_book(title, author):
+def add_book(title, author, tags=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
+    tags = clean_tags(tags)
     book = Book(len(BOOKS) + 1, title, author)
+    book.tags = tags
     BOOKS.append(book)
     return book
+
+
+def clean_tags(tags):
+    """The tags as they are kept: lower case, each one once."""
+    if tags is None:
+        return []
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    kept = []
+    for tag in (t.strip().lower() for t in tags):
+        if len(tag.split()) != 1 or len(tag) > config.MAX_TAG_LENGTH:
+            raise ValueError("tags must be a list of words")
+        if tag not in kept:
+            kept.append(tag)
+    if len(kept) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return kept
+
+
+def tag_counts():
+    """(tag, number of books), the most used first, then by name."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
 def find_book(book_id):
@@ -44,6 +74,53 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+RATINGS = []  # (book_id, stars)
+STORES.append(RATINGS)
+
+
+def rate(book_id, stars):
+    """Keep one rating of a book."""
+    if find_book(book_id) is None:
+        raise LookupError("no such book")
+    if type(stars) is not int or not 1 <= stars <= config.MAX_STARS:
+        raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+    RATINGS.append((book_id, stars))
+
+
+def stars_of(book_id):
+    return [stars for book, stars in RATINGS if book == book_id]
+
+
+def rating(book_id):
+    """The average of the book's stars, one decimal; None without any."""
+    given = stars_of(book_id)
+    return round(sum(given) / len(given), 1) if given else None
+
+
+def top_books():
+    """The rated books, the best first."""
+    rated = [b for b in BOOKS if rating(b.id) is not None]
+    return sorted(rated, key=lambda b: (-rating(b.id), b.id))[:config.TOP_COUNT]
+def plain_isbn(text):
+    """An ISBN without its hyphens and spaces."""
+    return text.replace("-", "").replace(" ", "")
+
+
+def find_isbn(isbn):
+    """The book with this ISBN, or None."""
+    return next((b for b in BOOKS if b.isbn == isbn), None)
+
+
+def clean_isbn(isbn):
+    """The ISBN as it is kept."""
+    if not isinstance(isbn, str):
+        raise ValueError("that is not an isbn")
+    isbn = plain_isbn(isbn)
+    if not isbn.isdigit() or len(isbn) not in config.ISBN_LENGTHS:
+        raise ValueError("that is not an isbn")
+    if find_isbn(isbn) is not None:
+        raise ValueError("the isbn is taken")
+    return isbn
 def set_reference(book_id, reference):
     """Say whether a book stays in the library; return the book."""
     book = find_book(book_id)
@@ -124,6 +201,39 @@ def date_loan(loan, day):
 def overdue(day):
     """The loans that were due before day, the oldest first."""
     return sorted((l for l in LOANS if l.due < day), key=lambda l: l.due)
+
+
+HISTORY = []  # [loan, the day it came back or None], the oldest first
+STORES.append(HISTORY)
+
+
+def note_loan(loan):
+    HISTORY.append([loan, None])
+
+
+def note_return(loan, day):
+    for record in HISTORY:
+        if record[0] is loan:
+            record[1] = day
+
+
+def history(member_id=None, book_id=None):
+    """The records of a member, a book or everybody, the newest first."""
+    found = [r for r in reversed(HISTORY)
+             if member_id in (None, r[0].member_id) and book_id in (None, r[0].book_id)]
+    return found[:config.HISTORY_LIMIT]
+
+
+def popular():
+    """(book, times lent) of the books lent most."""
+    counts = [(b, sum(1 for loan, _ in HISTORY if loan.book_id == b.id)) for b in BOOKS]
+    counts = sorted((c for c in counts if c[1]), key=lambda c: (-c[1], c[0].id))
+    return counts[:config.POPULAR_COUNT]
+
+
+def stats():
+    return {"books": len(BOOKS), "members": len(MEMBERS), "loans": len(LOANS),
+            "returns": sum(1 for _, back in HISTORY if back is not None)}
 
 
 def find_loan(book_id):
