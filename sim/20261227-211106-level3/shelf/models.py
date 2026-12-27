@@ -30,16 +30,11 @@ class Book:
 
 BOOKS = []
 STORES.append(BOOKS)
-
 REFERENCE_BOOKS = []
 STORES.append(REFERENCE_BOOKS)
 
 
 def clean_tags(tags):
-    """Return the tags stripped, lower case, without repeats, in the order given.
-
-    Raise ValueError when tags is not a list of words, or when there are too many.
-    """
     if tags is None:
         return []
     if not isinstance(tags, list):
@@ -49,8 +44,7 @@ def clean_tags(tags):
         if not isinstance(tag, str):
             raise ValueError("tags must be a list of words")
         tag = tag.strip().lower()
-        if (not tag or len(tag.split()) != 1
-                or len(tag) > config.MAX_TAG_LENGTH):
+        if not tag or len(tag.split()) != 1 or len(tag) > config.MAX_TAG_LENGTH:
             raise ValueError("tags must be a list of words")
         if tag not in cleaned:
             cleaned.append(tag)
@@ -206,6 +200,7 @@ def rating_count(book):
 class Member:
     id: int
     name: str
+    email: str = None
     suspended: bool = False
 
 
@@ -213,13 +208,26 @@ MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def normalize_email(email):
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    if len(email) > config.MAX_EMAIL_LENGTH or re.fullmatch(r"[^@\s]+@[^@\s]+", email) is None:
+        raise ValueError("that is not an email address")
+    return email
+
+
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    if email is not None:
+        email = normalize_email(email)
+        if any(member.email == email for member in MEMBERS):
+            raise ValueError("the email is taken")
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
     _record_log("added member %d" % member.id)
     return member
@@ -256,12 +264,20 @@ def today():
     return datetime.date.today()
 
 
+def set_member_email(member, email):
+    email = normalize_email(email)
+    if any(other is not member and other.email == email for other in MEMBERS):
+        raise ValueError("the email is taken")
+    member.email = email
+    return member
+
+
 @dataclass
 class Loan:
     book_id: int
     member_id: int
-    lent: str  # YYYY-MM-DD, the day the book was lent
-    due: str  # YYYY-MM-DD, lent plus config.LOAN_DAYS, moved on each renewal
+    lent: str
+    due: str
     renewals: int = 0
 
 
@@ -345,31 +361,21 @@ def give_back(book_id):
 
 
 def renew(book_id):
-    """Move the due day of the book's loan LOAN_DAYS later and return the loan.
-
-    Raise LookupError when the book is not out, ValueError when the loan has
-    no renewals left.
-    """
     loan = find_loan(book_id)
     if loan is None:
         raise LookupError("the book is not out")
     if loan.renewals >= config.MAX_RENEWALS:
         raise ValueError("no renewals left")
-    due = parse_date(loan.due) + datetime.timedelta(days=config.LOAN_DAYS)
-    loan.due = due.isoformat()
+    loan.due = (datetime.date.fromisoformat(loan.due)
+                + datetime.timedelta(days=config.LOAN_DAYS)).isoformat()
     loan.renewals += 1
     return loan
 
 
 def overdue(on):
-    """The loans whose due day is earlier than on, earliest due first.
-
-    Return a list of (loan, days_late) pairs. on is a datetime.date.
-    """
-    late = []
+    answer = []
     for loan in LOANS:
-        due = parse_date(loan.due)
+        due = datetime.date.fromisoformat(loan.due)
         if due < on:
-            late.append((loan, (on - due).days))
-    late.sort(key=lambda pair: parse_date(pair[0].due))
-    return late
+            answer.append((loan, (on - due).days))
+    return sorted(answer, key=lambda item: item[0].due)
