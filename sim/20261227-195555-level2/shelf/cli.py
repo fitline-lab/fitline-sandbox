@@ -2,7 +2,7 @@
 
 import sys
 
-from shelf import models
+from shelf import models, routes
 
 
 def split_options(args):
@@ -269,6 +269,37 @@ def renew_command(args, out):
     print("due %s" % loan.due, file=out)
 
 
+def holds_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        book_id = None
+    if models.find_book(book_id) is None:
+        print("no such book", file=out)
+        return 1
+    waiting = models.holds_for(book_id)
+    if not waiting:
+        print("no holds", file=out)
+        return 0
+    for position, hold in enumerate(waiting, start=1):
+        print("%d  member %d" % (position, hold.member_id), file=out)
+
+
+def hold_command(args, out):
+    # The same checks and messages as POST /holds.
+    body = {}
+    for key, value in zip(("book_id", "member_id"), args[:2]):
+        try:
+            body[key] = int(value)
+        except ValueError:
+            body[key] = None
+    status, data = routes.create_hold(body, {})
+    if status != 201:
+        print(data["error"], file=out)
+        return 1
+    print("hold %d" % data["position"], file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (
@@ -299,6 +330,8 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
+    "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
 }
 
 
