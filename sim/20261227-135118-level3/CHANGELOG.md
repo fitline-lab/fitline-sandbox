@@ -3,8 +3,10 @@
 ## Unreleased
 
 - A loan limit, and members can be suspended.
+- Loans have due dates, renewals and an overdue list.
 - Books can have tags.
 - Books can be searched and sorted.
+- Books can be changed and removed.
 
 ## 0.1.0
 
