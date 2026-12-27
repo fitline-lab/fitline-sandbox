@@ -13,6 +13,7 @@ def book_json(book):
         "title": book.title,
         "author": book.author,
         "tags": list(book.tags),
+        "reference": book.reference,
         "available": models.find_loan(book.id) is None,
     }
 
@@ -35,6 +36,10 @@ def list_books(body, query):
     books = list(models.BOOKS)
     if "tag" in query:
         books = [b for b in books if query["tag"].lower() in b.tags]
+    if query.get("reference", "yes") not in ("yes", "no"):
+        return 400, {"error": "reference must be yes or no"}
+    if "reference" in query:
+        books = [b for b in books if b.reference == (query["reference"] == "yes")]
     size_text = query.get("per_page", str(config.PAGE_SIZE))
     if "per_page" in query and not (size_text.isdigit() and 1 <= int(size_text) <= config.MAX_PAGE_SIZE):
         return 400, {"error": "per_page must be a number from 1 to %d" % config.MAX_PAGE_SIZE}
@@ -56,6 +61,17 @@ def list_books(body, query):
 
 def list_tags(body, query):
     return 200, [{"tag": tag, "books": number} for tag, number in models.tag_counts()]
+def mark_reference(body, query):
+    body = body or {}
+    if body.get("id") is None:
+        return 400, {"error": "id is needed"}
+    try:
+        book = models.set_reference(body["id"], bool(body.get("reference", True)))
+    except LookupError as err:
+        return 404, {"error": err.args[0]}
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, book_json(book)
 
 
 def create_book(body, query):
@@ -98,6 +114,8 @@ def create_loan(body, query):
         return 404, {"error": "no such book"}
     if models.find_member(member_id) is None:
         return 404, {"error": "no such member"}
+    if models.find_book(book_id).reference:
+        return 409, {"error": "the book stays in the library"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
     loan = models.lend(book_id, member_id)
@@ -126,5 +144,6 @@ ROUTES = [
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
     ("GET", "/tags", list_tags),
+    ("POST", "/books/reference", mark_reference),
     ("GET", "/authors", list_authors),
 ]
