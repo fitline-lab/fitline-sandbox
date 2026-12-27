@@ -19,6 +19,8 @@ class Book:
     id: int
     title: str
     author: str
+    damage: str = None
+    reference: bool = False
 
 
 BOOKS = []
@@ -68,6 +70,35 @@ def top_books():
     """The rated books, the best first."""
     rated = [b for b in BOOKS if rating(b.id) is not None]
     return sorted(rated, key=lambda b: (-rating(b.id), b.id))[:config.TOP_COUNT]
+def set_reference(book_id, reference):
+    """Say whether a book stays in the library; return the book."""
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    if reference and not book.reference:
+        if find_loan(book_id) is not None:
+            raise ValueError("the book is out")
+        if sum(1 for b in BOOKS if b.reference) >= config.MAX_REFERENCE_BOOKS:
+            raise ValueError("too many reference books")
+    book.reference = reference
+    return book
+def search_books(books, text):
+    """The books whose title or author has text in it, ignoring case."""
+    text = text.lower()
+    return [b for b in books if text in b.title.lower() or text in b.author.lower()]
+
+
+def sort_books(books, key):
+    """Sort by title or author, ignoring case, then by id."""
+    return sorted(books, key=lambda b: (getattr(b, key).lower(), b.id))
+
+
+def author_counts():
+    """(author, number of books), by name."""
+    counts = {}
+    for book in BOOKS:
+        counts[book.author] = counts.get(book.author, 0) + 1
+    return sorted(counts.items(), key=lambda item: item[0].lower())
 
 
 @dataclass
@@ -123,3 +154,25 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+def clean_damage(damage):
+    """What is wrong with a book, as it is kept."""
+    if not isinstance(damage, str) or not 0 < len(damage.strip()) <= config.MAX_DAMAGE_LENGTH:
+        raise ValueError("damage must be a short text")
+    return damage.strip()
+
+
+def damaged_books():
+    return [b for b in BOOKS if b.damage]
+
+
+def repair(book_id):
+    """The book is whole again; return it."""
+    broken = find_book(book_id)
+    if broken is None:
+        raise LookupError("no such book")
+    if not broken.damage:
+        raise ValueError("the book is not damaged")
+    broken.damage = None
+    return broken
