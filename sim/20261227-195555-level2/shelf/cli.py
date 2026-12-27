@@ -123,6 +123,8 @@ def tags_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.email:
+            line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
         print(line, file=out)
@@ -205,12 +207,75 @@ def isbn_command(args, out):
 
 
 def add_member_command(args, out):
+    words = list(args)
+    email = None
+    if "--email" in words:
+        option = words.index("--email")
+        email = words[option + 1] if option + 1 < len(words) else ""
+        words = words[:option] + words[option + 2:]
     try:
-        member = models.add_member(" ".join(args))
+        member = models.add_member(" ".join(words), email)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
     print("added member %d" % member.id, file=out)
+
+
+def log_command(args, out):
+    kind = args[0] if args else None
+    if len(args) > 1 or (kind is not None and kind not in ("books", "members", "loans")):
+        print("kind must be books, members or loans", file=out)
+        return 1
+    entries = models.LOGS
+    if kind == "books":
+        entries = [e for e in entries if e.what.startswith("added book ")]
+    elif kind == "members":
+        entries = [e for e in entries if e.what.startswith("added member ")]
+    elif kind == "loans":
+        entries = [e for e in entries if e.what.startswith("lent book ") or e.what.startswith("book ")]
+    for entry in reversed(entries):
+        print("%d  %s" % (entry.number, entry.what), file=out)
+
+
+def clear_log_command(args, out):
+    count = len(models.LOGS)
+    models.LOGS.clear()
+    print("cleared %d entries" % count, file=out)
+
+
+def email_command(args, out):
+    try:
+        member = models.find_member(int(args[0]))
+        models.set_member_email(member, args[1])
+    except (ValueError, IndexError, AttributeError) as err:
+        print(str(err) if not isinstance(err, AttributeError) else "no such member", file=out)
+        return 1
+    print("member %d has email %s" % (member.id, member.email), file=out)
+
+
+def overdue_command(args, out):
+    try:
+        on = models.parse_date(args[0]) if args else models.today()
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    late = models.overdue(on)
+    if not late:
+        print("nothing is overdue", file=out)
+    for loan, days in late:
+        print("book %d  member %d  due %s  %d days late" % (loan.book_id, loan.member_id, loan.due, days), file=out)
+
+
+def renew_command(args, out):
+    if len(args) != 1:
+        print("usage: renew BOOK_ID", file=out)
+        return 1
+    try:
+        loan = models.renew(int(args[0]))
+    except (ValueError, LookupError) as err:
+        print(str(err), file=out)
+        return 1
+    print("due %s" % loan.due, file=out)
 
 
 # The command table: name -> (function, help).
@@ -240,6 +305,11 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
+    "log": (log_command, "show the log: log [KIND]"),
+    "clear-log": (clear_log_command, "clear the log"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
+    "renew": (renew_command, "renew a loan: renew BOOK_ID"),
 }
 
 
