@@ -16,6 +16,7 @@ def reset():
     """Empty every store. Tests call this first."""
     for store in STORES:
         store.clear()
+    add_log.next_number = 1
 
 
 def parse_date(text):
@@ -64,6 +65,7 @@ def add_book(title, author, isbn=None):
             raise ValueError("the isbn is taken")
     book = Book(len(BOOKS) + 1, title, author, isbn)
     BOOKS.append(book)
+    add_log("added book %d" % book.id)
     return book
 
 
@@ -117,6 +119,7 @@ def add_member(name, email=None):
         email = clean_email(email)
     member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
+    add_log("added member %d" % member.id)
     return member
 
 
@@ -148,6 +151,38 @@ class Loan:
 LOANS = []
 STORES.append(LOANS)
 
+@dataclass
+class LogEntry:
+    number: int
+    what: str
+
+LOG = []
+STORES.append(LOG)
+
+def add_log(what):
+    number = add_log.next_number
+    add_log.next_number += 1
+    LOG.append(LogEntry(number, what))
+    limit = max(config.LOG_LIMIT, 0)
+    if limit:
+        del LOG[:-limit]
+    else:
+        LOG.clear()
+
+add_log.next_number = 1
+
+def clear_log():
+    count = len(LOG)
+    LOG.clear()
+    return count
+
+def log_kind(entry):
+    if entry.what.startswith("added book"):
+        return "books"
+    if entry.what.startswith("added member"):
+        return "members"
+    return "loans"
+
 
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
@@ -159,6 +194,7 @@ def lend(book_id, member_id, on=None):
     lent = today_text() if on is None else parse_date(on).isoformat()
     loan = Loan(book_id, member_id, lent, add_days(lent, config.LOAN_DAYS))
     LOANS.append(loan)
+    add_log("lent book %d to member %d" % (book_id, member_id))
     return loan
 
 
@@ -166,6 +202,7 @@ def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    add_log("book %d came back" % book_id)
     return loan
 
 

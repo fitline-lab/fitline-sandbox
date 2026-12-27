@@ -92,6 +92,23 @@ def loans_command(args, out):
     for loan in models.LOANS:
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
 
+def log_command(args, out):
+    kind = args[0] if args else None
+    if len(args) > 1 or (kind and kind not in ("books", "members", "loans")):
+        print("kind must be books, members or loans", file=out)
+        return 1
+    entries = reversed(models.LOG)
+    if kind:
+        entries = (e for e in entries if models.log_kind(e) == kind)
+    entries = list(entries)
+    if not entries:
+        print("the log is empty", file=out)
+    for entry in entries:
+        print("%d  %s" % (entry.number, entry.what), file=out)
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % models.clear_log(), file=out)
+
 
 def add_book_command(args, out):
     words = list(args)
@@ -186,6 +203,8 @@ COMMANDS = {
     "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
+    "log": (log_command, "show the library log: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "clear the library log"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),

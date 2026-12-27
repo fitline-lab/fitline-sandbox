@@ -22,6 +22,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans/renew`: renew a loan, moving its due day later.
 - `GET /loans/overdue?on=DATE`: the loans due before DATE (today by default).
 - `POST /returns`: take a book back.
+- `GET /log`: show the library log, optionally filtered by kind.
+- `POST /log/clear`: clear the library log.
 
 ## Commands
 
@@ -32,6 +34,8 @@ Run `python3 -m shelf.cli <command>`.
 - `authors`: list the authors and their number of books.
 - `members`: list the members.
 - `loans`: list the books that are out.
+- `log [books|members|loans]`: show the library log.
+- `clear-log`: clear the library log.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
