@@ -141,7 +141,8 @@ def loan_count(member_id):
 def lend(book_id, member_id, on=None):
     lent = today() if on is None else on
     due = lent + datetime.timedelta(days=config.LOAN_DAYS)
-    loan = Loan(book_id, member_id, lent.isoformat(), due.isoformat())    LOANS.append(loan)
+    loan = Loan(book_id, member_id, lent.isoformat(), due.isoformat())
+    LOANS.append(loan)
     return loan
 
 
