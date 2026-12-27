@@ -18,6 +18,30 @@ def reset():
         store.clear()
 
 
+Loan = namedtuple("Loan", "book_id member_id")
+
+LOANS = []
+STORES.append(LOANS)
+
+
+def borrow(book_id, member_id):
+    """Lend a book, unless it is already out."""
+    if any(loan.book_id == book_id for loan in LOANS):
+        return None
+    loan = Loan(book_id, member_id)
+    LOANS.append(loan)
+    return loan
+
+
+def give_back(book_id):
+    """Return a book, or return None when it is not out."""
+    for loan in LOANS:
+        if loan.book_id == book_id:
+            LOANS.remove(loan)
+            return loan
+    return None
+
+
 Book = namedtuple("Book", ["id", "title", "author"])
 
 BOOKS = []
