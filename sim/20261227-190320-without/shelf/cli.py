@@ -22,6 +22,9 @@ def split_tags(args):
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        rating, _ = models.rating_of(book.id)
+        if rating is not None:
+            line += " *%.1f" % rating
         if models.is_out(book.id):
             line += " (out)"
         if book.tags:
@@ -56,6 +59,34 @@ def books_command(args, out):
         return 1
     if tag is not None:
         books = [b for b in books if tag in b.tags]
+    print_books(books, out)
+
+
+def _number(text):
+    """The text as an int when it is one, else the text itself (the route then refuses it)."""
+    try:
+        return int(text)
+    except ValueError:
+        return text
+
+
+def rate_command(args, out):
+    if len(args) != 2:
+        print("usage: python3 -m shelf.cli rate BOOK_ID STARS", file=out)
+        return 1
+    body = {"id": _number(args[0]), "stars": _number(args[1])}
+    status, data = routes.create_rating(body, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("book %d rated %.1f" % (data["id"], data["rating"]), file=out)
+
+
+def top_command(args, out):
+    books = models.top_books(config.TOP_COUNT)
+    if not books:
+        print("no rated books", file=out)
+        return 0
     print_books(books, out)
 
 
@@ -282,6 +313,8 @@ COMMANDS = {
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]..."),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "rate": (rate_command, "rate a book from 1 to 5 stars: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
     "email": (email_command, "set a member's address: email MEMBER_ID ADDRESS"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a member borrow again: unsuspend ID"),

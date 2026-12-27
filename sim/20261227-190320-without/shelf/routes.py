@@ -8,14 +8,22 @@ from shelf import config, models
 
 
 def book_json(book):
+    rating, count = models.rating_of(book.id)
     return {
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "rating": rating,
+        "ratings": count,
         "available": not models.is_out(book.id),
         "isbn": book.isbn,
         "tags": list(book.tags),
     }
+
+
+def valid_stars(stars):
+    """True for a whole number from 1 to MAX_STARS (a JSON bool or a float is not one)."""
+    return type(stars) is int and 1 <= stars <= config.MAX_STARS
 
 
 def member_json(member):
@@ -63,6 +71,14 @@ def list_books(body, query):
     if "tag" in query:
         tag = query["tag"].strip().lower()
         books = [b for b in books if tag in b.tags]
+    if "min_rating" in query:
+        try:
+            low = int(query["min_rating"])
+        except ValueError:
+            low = 0
+        if not 1 <= low <= config.MAX_STARS:
+            return 400, {"error": "min_rating must be a number from 1 to %d" % config.MAX_STARS}
+        books = [b for b in books if (models.rating_of(b.id)[0] or 0) >= low]
     page = max(int(query.get("page") or "1"), 1)
     start = (page - 1) * size
     return 200, [book_json(b) for b in books[start:start + size]]
@@ -70,6 +86,22 @@ def list_books(body, query):
 
 def list_authors(body, query):
     return 200, [{"author": name, "books": count} for name, count in models.authors()]
+
+
+def create_rating(body, query):
+    body = body or {}
+    stars = body.get("stars")
+    if not valid_stars(stars):
+        return 400, {"error": "stars must be a number from 1 to %d" % config.MAX_STARS}
+    book = models.find_book(body.get("id"))
+    if book is None:
+        return 404, {"error": "no such book"}
+    models.rate(book.id, stars)
+    return 200, book_json(book)
+
+
+def top_books(body, query):
+    return 200, [book_json(b) for b in models.top_books(config.TOP_COUNT)]
 
 
 def create_book(body, query):
@@ -306,6 +338,8 @@ ROUTES = [
     ("GET", "/holds", list_holds),
     ("POST", "/holds", create_hold),
     ("POST", "/holds/cancel", cancel_hold),
+    ("POST", "/books/rate", create_rating),
+    ("GET", "/books/top", top_books),
     ("GET", "/fines", list_fines),
     ("POST", "/payments", create_payment),
     ("GET", "/tags", list_tags),
