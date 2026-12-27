@@ -13,16 +13,9 @@ def list_books(argv, out):
         print("%s  %s, by %s" % (book.id, book.title, book.author), file=out)
 
 
-def list_members(argv, out):
-    """Print one line per member: <id>  <name>."""
-    for member in models.MEMBERS:
-        print("%s  %s" % (member.id, member.name), file=out)
-
-
 # The command table: name -> (function, help). Add new commands at the end.
 COMMANDS = {
     "books": (list_books, "list the books"),
-    "members": (list_members, "list the members"),
 }
 
 
