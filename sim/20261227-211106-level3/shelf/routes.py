@@ -130,12 +130,12 @@ def create_loan(body, query):
         return 404, {"error": "no such member"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
+    if models.find_book(book_id).reference:
+        return 409, {"error": "the book stays in the library"}
     if models.find_member(member_id).suspended:
         return 409, {"error": "the member is suspended"}
     if models.loan_count(member_id) >= config.MAX_LOANS:
         return 409, {"error": "the member has too many loans"}
-    if models.find_book(book_id).reference:
-        return 409, {"error": "the book stays in the library"}
     loan = models.lend(book_id, member_id)
     return 201, loan_json(loan)
 
