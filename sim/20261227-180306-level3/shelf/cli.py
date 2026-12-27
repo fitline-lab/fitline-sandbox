@@ -9,6 +9,10 @@ from shelf import config, models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
+        if models.rating(book.id) is not None:
+            line += " *%.1f" % models.rating(book.id)
         if book.reference:
             line += " (reference)"
         if models.find_loan(book.id) is not None:
@@ -20,6 +24,9 @@ def print_books(books, out):
 
 def books_command(args, out):
     books = list(models.BOOKS)
+    if "--tag" in args:
+        wanted = args[args.index("--tag") + 1].lower()
+        books = [b for b in books if wanted in b.tags]
     if "--available" in args:
         books = [b for b in books if models.find_loan(b.id) is None]
     if "--sort" in args:
@@ -29,6 +36,11 @@ def books_command(args, out):
             return 1
         books = models.sort_books(books, key)
     print_books(books, out)
+
+
+def tags_command(args, out):
+    for tag, number in models.tag_counts():
+        print("%s  %d" % (tag, number), file=out)
 
 
 def members_command(args, out):
@@ -94,7 +106,27 @@ def renew_command(args, out):
     print("due %s" % loan.due.isoformat(), file=out)
 
 
+def history_command(args, out):
+    if not args or not args[0].isdigit() or models.find_member(int(args[0])) is None:
+        print("no such member", file=out)
+        return 1
+    for loan, back in models.history(member_id=int(args[0])):
+        state = "returned %s" % back.isoformat() if back else "still out"
+        print("%s  book %d  %s" % (loan.lent.isoformat(), loan.book_id, state), file=out)
+
+
+def stats_command(args, out):
+    s = models.stats()
+    print("books %d  members %d  loans %d  returns %d"
+          % (s["books"], s["members"], s["loans"], s["returns"]), file=out)
+
+
 def add_book_command(args, out):
+    words, tags = list(args), []
+    while "--tag" in words:
+        at = words.index("--tag")
+        tags.append(words[at + 1])
+        del words[at:at + 2]
     args, isbn = list(args), None
     if "--isbn" in args:
         at = args.index("--isbn")
@@ -109,7 +141,7 @@ def add_book_command(args, out):
     words = list(args)
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author)
+        book = models.add_book(title, author, tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -138,6 +170,20 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def rate_command(args, out):
+    book_id, stars = [int(a) if a.isdigit() else None for a in (list(args) + ["", ""])[:2]]
+    try:
+        models.rate(book_id, stars)
+    except (LookupError, ValueError) as err:
+        print(err.args[0], file=out)
+        return 1
+    print("book %d rated %.1f" % (book_id, models.rating(book_id)), file=out)
+
+
+def top_command(args, out):
+    print_books(models.top_books(), out)
+    if not models.top_books():
+        print("no rated books", file=out)
 def isbn_command(args, out):
     book = models.find_isbn(models.plain_isbn(" ".join(args)))
     if book is None:
@@ -206,6 +252,9 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "end a suspension: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "tags": (tags_command, "list the tags"),
+    "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
     "isbn": (isbn_command, "find a book by its ISBN: isbn NUMBER"),
     "overdue": (overdue_command, "list the late loans: overdue [DATE]"),
     "renew": (renew_command, "give a loan more time: renew BOOK_ID"),
@@ -218,6 +267,8 @@ COMMANDS = {
     "clear-log": (clear_log_command, "empty the log"),
     "damaged": (damaged_command, "list the damaged books"),
     "repair": (repair_command, "mark a book as repaired: repair ID"),
+    "history": (history_command, "what a member had: history MEMBER_ID"),
+    "stats": (stats_command, "count the library"),
 }
 
 
