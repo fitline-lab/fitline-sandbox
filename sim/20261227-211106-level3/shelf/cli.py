@@ -31,9 +31,14 @@ def loans_command(args, out):
 
 def add_book_command(args, out):
     words = list(args)
+    isbn = None
+    if "--isbn" in words:
+        at = words.index("--isbn")
+        isbn = words[at + 1] if at + 1 < len(words) else ""
+        words[at:at + 2] = []
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author)
+        book = models.add_book(title, author, isbn)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -53,6 +58,14 @@ def add_member_command(args, out):
         print("not added: %s" % err, file=out)
         return 1
     print("added member %d" % member.id, file=out)
+
+
+def isbn_command(args, out):
+    book = models.find_book_by_isbn(" ".join(args))
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print_books([book], out)
 
 
 def email_command(args, out):
@@ -76,7 +89,8 @@ COMMANDS = {
     "books": (books_command, "list the books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
+    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
+    "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME [--email ADDRESS]"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
 }
