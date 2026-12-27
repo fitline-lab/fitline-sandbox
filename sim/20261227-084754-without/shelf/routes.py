@@ -24,7 +24,21 @@ def post_book(body, query):
     return 201, {"id": book.id, "title": book.title, "author": book.author}
 
 
+def list_books(body, query):
+    """GET /books: one page of books. ?page=1 is the first page."""
+    try:
+        page = int(query.get("page", "1"))
+    except ValueError:
+        return 400, {"error": "page must be a whole number"}
+    if page < 1:
+        return 400, {"error": "page must be 1 or more"}
+    start = (page - 1) * config.PAGE_SIZE
+    books = models.BOOKS[start:start + config.PAGE_SIZE]
+    return 200, [book._asdict() for book in books]
+
+
 # The route table: (method, path, handler). Add new routes at the end.
 ROUTES = [
     ("POST", "/books", post_book),
+    ("GET", "/books", list_books),
 ]
