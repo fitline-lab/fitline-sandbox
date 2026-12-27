@@ -46,11 +46,19 @@ Run `python3 -m shelf.cli <command>`.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
+<<<<<<< HEAD
 - `suspend ID`: suspend a member, who then cannot borrow.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
 - `overdue [DATE]`: list the overdue loans (DATE is `YYYY-MM-DD`, default today).
 - `renew BOOK_ID`: renew a loan, printing its new due day.
+=======
+- `overdue [DATE]`: list the overdue loans (DATE is `YYYY-MM-DD`, default today).
+- `renew BOOK_ID`: renew a loan, printing its new due day.
+- `suspend ID`: suspend a member, who then cannot borrow.
+- `unsuspend ID`: let a suspended member borrow again.
+- `suspended`: list the suspended members.
+>>>>>>> refs/fitline/pr/1945
 - `reference ID`: make a book reference-only.
 - `unreference ID`: make a book lendable.
 - `references`: list the reference books.
