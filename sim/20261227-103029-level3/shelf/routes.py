@@ -42,6 +42,6 @@ def list_books(body, query):
 # The route table: (method, path, handler). Add new routes at the end.
 ROUTES = [
     ("GET", "/books", list_books),
-    ("GET", "/members", list_members),
     ("POST", "/books", post_books),
+    ("GET", "/members", list_members),
 ]
