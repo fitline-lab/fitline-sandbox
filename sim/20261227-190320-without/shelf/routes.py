@@ -111,8 +111,7 @@ def create_return(body, query):
         if not 1 <= len(damage) <= config.MAX_DAMAGE_LENGTH:
             return 400, {"error": "damage must be a short text"}
     loan = models.give_back(book_id, damage)
-    answer = loan_json(loan)
-    return 200, answer
+    return 200, {"book_id": loan.book_id, "member_id": loan.member_id}
 
 
 def list_damaged(body, query):
