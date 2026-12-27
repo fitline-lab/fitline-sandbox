@@ -213,6 +213,37 @@ def email_command(args, out):
         return 1
     print("member %d has email %s" % (member.id, member.email), file=out)
 
+def overdue_command(args, out):
+    try:
+        on = models.parse_date(args[0]) if args else models.today()
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    late = models.overdue(on)
+    if not late:
+        print("nothing is overdue", file=out)
+        return 0
+    for loan, days in late:
+        print("book %d  member %d  due %s  %d days late"
+              % (loan.book_id, loan.member_id, loan.due, days), file=out)
+
+
+def renew_command(args, out):
+    if len(args) != 1:
+        print("usage: renew BOOK_ID", file=out)
+        return 1
+    try:
+        book_id = int(args[0])
+    except ValueError:
+        print("the book is not out", file=out)
+        return 1
+    try:
+        loan = models.renew(book_id)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("due %s" % loan.due, file=out)
+
 
 # The command table: name -> (function, help).
 COMMANDS = {
@@ -240,6 +271,8 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
+    "renew": (renew_command, "renew a loan for LOAN_DAYS more: renew BOOK_ID"),
 }
 
 
