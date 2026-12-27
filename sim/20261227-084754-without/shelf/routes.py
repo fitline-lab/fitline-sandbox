@@ -47,9 +47,29 @@ def post_return(body, query):
     return 200, loan._asdict()
 
 
+def borrow_book(body, query):
+    """POST /loans: lend a book to a member. 409 when the book is already out."""
+    if not isinstance(body, dict):
+        return 400, {"error": "the body must be a JSON object"}
+    book_id = body.get("book_id")
+    member_id = body.get("member_id")
+    if not _is_whole_number(book_id) or not _is_whole_number(member_id):
+        return 400, {"error": "book_id and member_id must be whole numbers"}
+    loan = models.borrow(book_id, member_id)
+    if loan is None:
+        return 409, {"error": "the book is already out"}
+    return 201, loan._asdict()
+
+
+def _is_whole_number(value):
+    """True for an int, but not for a bool (which is an int in Python)."""
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 # The route table: (method, path, handler). Add new routes at the end.
 ROUTES = [
     ("POST", "/books", post_book),
     ("GET", "/books", list_books),
+    ("POST", "/loans", borrow_book),
     ("POST", "/returns", post_return),
 ]
