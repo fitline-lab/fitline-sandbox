@@ -102,6 +102,45 @@ def tag_counts():
     return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
+def select_books(text=None, sort=None, available=None):
+    """The books that match, in order.
+
+    text: only books whose title or author contains it, ignoring case.
+    sort: "title" or "author", ignoring case, equal ones by id; None keeps id order.
+    available: "yes" for books not lent, "no" for lent ones, None for both.
+    Raise ValueError for a bad sort or available.
+    """
+    if sort not in (None, "title", "author"):
+        raise ValueError("sort must be title or author")
+    if available not in (None, "yes", "no"):
+        raise ValueError("available must be yes or no")
+    books = sorted(BOOKS, key=lambda b: b.id)
+    if text:
+        needle = text.lower()
+        books = [b for b in books
+                 if needle in b.title.lower() or needle in b.author.lower()]
+    if available is not None:
+        want_out = available == "no"
+        books = [b for b in books if is_out(b.id) == want_out]
+    if sort is not None:
+        books = sorted(books, key=lambda b: (getattr(b, sort).lower(), b.id))
+    return books
+
+
+def authors():
+    """(author, number of books) for each author, by name ignoring case.
+
+    The name is spelled as the author's first book (lowest id) spells it.
+    """
+    groups = {}
+    for book in sorted(BOOKS, key=lambda b: b.id):
+        key = book.author.lower()
+        if key not in groups:
+            groups[key] = [book.author, 0]
+        groups[key][1] += 1
+    return [(name, count) for _, (name, count) in sorted(groups.items())]
+
+
 def set_reference(book, reference):
     """Mark a book as reference-only, or make it lendable again."""
     if reference:
@@ -231,6 +270,11 @@ STORES.append(LOANS)
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
+
+
+def is_out(book_id):
+    """True when the book is lent now."""
+    return find_loan(book_id) is not None
 
 
 def loan_count(member_id):
