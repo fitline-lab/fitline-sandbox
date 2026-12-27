@@ -11,11 +11,33 @@ def print_books(books, out):
         rating, _ = models.rating_of(book.id)
         if rating is not None:
             line += " *%.1f" % rating
+        if models.is_out(book.id):
+            line += " (out)"
         print(line, file=out)
 
 
+BOOKS_USAGE = "usage: books [--sort title|author] [--available]"
+
+
 def books_command(args, out):
-    books = list(models.BOOKS)
+    sort, available = None, None
+    args = list(args)
+    i = 0
+    while i < len(args):
+        if args[i] == "--sort" and i + 1 < len(args):
+            sort = args[i + 1]
+            i += 2
+        elif args[i] == "--available":
+            available = True
+            i += 1
+        else:
+            print(BOOKS_USAGE, file=out)
+            return 2
+    try:
+        books = models.find_books(None, sort, available)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
     print_books(books, out)
 
 
@@ -45,6 +67,19 @@ def top_command(args, out):
         print("no rated books", file=out)
         return 0
     print_books(books, out)
+
+
+def search_command(args, out):
+    books = models.find_books(" ".join(args))
+    if not books:
+        print("no books found", file=out)
+        return 0
+    print_books(books, out)
+
+
+def authors_command(args, out):
+    for name, count in models.authors():
+        print("%s  %d" % (name, count), file=out)
 
 
 def members_command(args, out):
@@ -160,7 +195,9 @@ def renew_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books"),
+    "books": (books_command, "list the books: books [--sort title|author] [--available]"),
+    "search": (search_command, "find books by title or author: search WORDS..."),
+    "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),

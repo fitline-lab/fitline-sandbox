@@ -190,6 +190,45 @@ def top_books(count):
     return [book for _, book in rated[:count]]
 
 
+def is_out(book_id):
+    """True when the book is lent now."""
+    return find_loan(book_id) is not None
+
+
+def find_books(text=None, sort=None, available=None):
+    """The books that match, in the order asked for.
+
+    text: only books whose title or author contains it, ignoring case.
+    sort: "title" or "author", ignoring case, equal ones by id. None keeps id order.
+    available: True for the books not lent, False for the lent ones, None for all.
+    """
+    if sort not in (None, "title", "author"):
+        raise ValueError("sort must be title or author")
+    books = list(BOOKS)
+    if text is not None:
+        needle = text.lower()
+        books = [b for b in books if needle in b.title.lower() or needle in b.author.lower()]
+    if available is not None:
+        books = [b for b in books if (not is_out(b.id)) == available]
+    if sort is not None:
+        books.sort(key=lambda b: (getattr(b, sort).lower(), b.id))
+    return books
+
+
+def authors():
+    """Each author once, as (name, number of books), by name ignoring case.
+
+    The name is spelled as the first book of that author spells it.
+    """
+    found = {}
+    for book in BOOKS:
+        key = book.author.lower()
+        if key not in found:
+            found[key] = [book.author, 0]
+        found[key][1] += 1
+    return [tuple(found[key]) for key in sorted(found)]
+
+
 def renew(book_id):
     """Move the due day of the book's loan LOAN_DAYS later and return the loan."""
     loan = find_loan(book_id)

@@ -8,8 +8,10 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, a page at a time.
+- `GET /books`: the books, a page at a time. Query: `q=TEXT` (title or author contains it),
+  `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50), `page=N`.
 - `POST /books`: add a book, optionally with an ISBN.
+- `GET /authors`: each author with the number of books.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members. `?suspended=yes` gives only the suspended ones.
 - `POST /members`: add a member.
@@ -26,7 +28,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books.
+- `books`: list the books. `--sort title|author`, `--available` (only the books not lent).
+- `search WORDS...`: find the books whose title or author contains the words.
+- `authors`: list the authors and their number of books.
 - `members`: list the members.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
