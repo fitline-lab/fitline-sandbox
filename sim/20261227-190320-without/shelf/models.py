@@ -86,6 +86,7 @@ class Member:
     id: int
     name: str
     email: str = None
+    suspended: bool = False
 
 
 MEMBERS = []
@@ -122,6 +123,17 @@ def add_member(name, email=None):
 def find_member(member_id):
     """The member with this id, or None."""
     return next((m for m in MEMBERS if m.id == member_id), None)
+
+
+def set_suspended(member_id, suspended):
+    member = find_member(member_id)
+    if member is not None:
+        member.suspended = bool(suspended)
+    return member
+
+
+def loan_count(member_id):
+    return sum(1 for l in LOANS if l.member_id == member_id)
 
 
 @dataclass
