@@ -16,6 +16,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
 - `GET /authors`: the authors; `GET /books` takes `q`, `sort`, `available` and `per_page`.
+- `GET /books/damaged`, `POST /books/repair`: the damaged books, and their repair.
 
 ## Commands
 
@@ -28,6 +29,8 @@ Run `python3 -m shelf.cli <command>`.
 - `add-member NAME`: add a member.
 - `search WORDS`: find books.
 - `authors`: list the authors.
+- `damaged`: list the damaged books.
+- `repair ID`: mark a book as repaired.
 
 ## Tests
 
