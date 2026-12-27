@@ -30,6 +30,9 @@ Run `python3 -m shelf.cli <command>`.
 - `suspend ID`: suspend a member, who then cannot borrow.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
+- `reference ID`: make a book reference-only.
+- `unreference ID`: make a book lendable.
+- `references`: list the reference books.
 
 ## Tests
 
