@@ -205,6 +205,18 @@ def set_email(body, query):
 def list_loans(body, query):
     return 200, [loan_json(l) for l in models.LOANS]
 
+def list_log(body, query):
+    kind = query.get("kind")
+    if kind is not None and kind not in ("books", "members", "loans"):
+        return 400, {"error": "kind must be books, members or loans"}
+    entries = reversed(models.LOG)
+    if kind:
+        entries = (e for e in entries if models.log_kind(e) == kind)
+    return 200, [{"number": e.number, "what": e.what} for e in entries]
+
+def clear_log(body, query):
+    return 200, {"cleared": models.clear_log()}
+
 
 def create_loan(body, query):
     body = body or {}
@@ -402,6 +414,8 @@ ROUTES = [
     ("POST", "/members/email", set_email),
     ("POST", "/members/suspend", suspend_member),
     ("GET", "/loans", list_loans),
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
     ("POST", "/loans", create_loan),
     ("POST", "/loans/renew", renew_loan),
     ("GET", "/loans/overdue", list_overdue),

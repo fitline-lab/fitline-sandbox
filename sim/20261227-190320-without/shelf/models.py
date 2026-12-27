@@ -21,6 +21,7 @@ def reset():
     global LAST_BOOK_ID
     for store in STORES:
         store.clear()
+    add_log.next_number = 1
     LAST_BOOK_ID = 0
 
 
@@ -107,6 +108,7 @@ def add_book(title, author, isbn=None, tags=None):
     LAST_BOOK_ID += 1
     book = Book(LAST_BOOK_ID, title, author, isbn, words)
     BOOKS.append(book)
+    add_log("added book %d" % book.id)
     return book
 
 
@@ -218,6 +220,7 @@ def add_member(name, email=None):
         email = clean_email(email)
     member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
+    add_log("added member %d" % member.id)
     return member
 
 
@@ -249,6 +252,38 @@ class Loan:
 LOANS = []
 STORES.append(LOANS)
 
+@dataclass
+class LogEntry:
+    number: int
+    what: str
+
+LOG = []
+STORES.append(LOG)
+
+def add_log(what):
+    number = add_log.next_number
+    add_log.next_number += 1
+    LOG.append(LogEntry(number, what))
+    limit = max(config.LOG_LIMIT, 0)
+    if limit:
+        del LOG[:-limit]
+    else:
+        LOG.clear()
+
+add_log.next_number = 1
+
+def clear_log():
+    count = len(LOG)
+    LOG.clear()
+    return count
+
+def log_kind(entry):
+    if entry.what.startswith("added book"):
+        return "books"
+    if entry.what.startswith("added member"):
+        return "members"
+    return "loans"
+
 
 @dataclass
 class LoanRecord:
@@ -273,6 +308,7 @@ def lend(book_id, member_id, on=None):
     lent = today_text() if on is None else parse_date(on).isoformat()
     loan = Loan(book_id, member_id, lent, add_days(lent, config.LOAN_DAYS))
     LOANS.append(loan)
+    add_log("lent book %d to member %d" % (book_id, member_id))
     HISTORY.append(LoanRecord(book_id, member_id, lent))
     return loan
 
@@ -282,6 +318,7 @@ def give_back(book_id, on=None):
     returned = today_text() if on is None else parse_date(on).isoformat()
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    add_log("book %d came back" % book_id)
     record = next((r for r in reversed(HISTORY)
                    if r.book_id == book_id and r.returned is None), None)
     if record is not None:
