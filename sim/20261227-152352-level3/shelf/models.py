@@ -1,4 +1,5 @@
 """Data classes and the in-memory stores."""
+import datetime
 
 from dataclasses import dataclass
 
@@ -19,6 +20,8 @@ class Book:
     id: int
     title: str
     author: str
+    isbn: str = None
+    damage: str = None
     reference: bool = False
 
 
@@ -43,6 +46,26 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+def plain_isbn(text):
+    """An ISBN without its hyphens and spaces."""
+    return text.replace("-", "").replace(" ", "")
+
+
+def find_isbn(isbn):
+    """The book with this ISBN, or None."""
+    return next((b for b in BOOKS if b.isbn == isbn), None)
+
+
+def clean_isbn(isbn):
+    """The ISBN as it is kept."""
+    if not isinstance(isbn, str):
+        raise ValueError("that is not an isbn")
+    isbn = plain_isbn(isbn)
+    if not isbn.isdigit() or len(isbn) not in config.ISBN_LENGTHS:
+        raise ValueError("that is not an isbn")
+    if find_isbn(isbn) is not None:
+        raise ValueError("the isbn is taken")
+    return isbn
 def set_reference(book_id, reference):
     """Say whether a book stays in the library; return the book."""
     book = find_book(book_id)
@@ -105,10 +128,24 @@ def find_member(member_id):
 class Loan:
     book_id: int
     member_id: int
+    lent: datetime.date = None
+    due: datetime.date = None
+    renewals: int = 0
 
 
 LOANS = []
 STORES.append(LOANS)
+
+
+def date_loan(loan, day):
+    """Say when the loan started and when it is due."""
+    loan.lent = day
+    loan.due = day + datetime.timedelta(days=config.LOAN_DAYS)
+
+
+def overdue(day):
+    """The loans that were due before day, the oldest first."""
+    return sorted((l for l in LOANS if l.due < day), key=lambda l: l.due)
 
 
 def find_loan(book_id):
@@ -151,3 +188,23 @@ def log_entries(kind=None):
     if kind not in (None, "books", "members", "loans"):
         raise ValueError("kind must be books, members or loans")
     return [(number, what) for number, of, what in LOG if kind in (None, of)]
+def clean_damage(damage):
+    """What is wrong with a book, as it is kept."""
+    if not isinstance(damage, str) or not 0 < len(damage.strip()) <= config.MAX_DAMAGE_LENGTH:
+        raise ValueError("damage must be a short text")
+    return damage.strip()
+
+
+def damaged_books():
+    return [b for b in BOOKS if b.damage]
+
+
+def repair(book_id):
+    """The book is whole again; return it."""
+    broken = find_book(book_id)
+    if broken is None:
+        raise LookupError("no such book")
+    if not broken.damage:
+        raise ValueError("the book is not damaged")
+    broken.damage = None
+    return broken
