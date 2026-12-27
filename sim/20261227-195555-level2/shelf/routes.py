@@ -15,6 +15,7 @@ def book_json(book):
         "author": book.author,
         "rating": rating,
         "ratings": count,
+        "reference": book.reference,
         "isbn": book.isbn,
     }
 
@@ -43,6 +44,13 @@ def list_books(body, query):
         if not 1 <= minimum <= config.MAX_STARS:
             return 400, {"error": "min_rating must be a number from 1 to %d" % config.MAX_STARS}
         books = [b for b in books if _rated_at_least(b, minimum)]
+    reference = query.get("reference")
+    if reference == "yes":
+        books = [book for book in books if book.reference]
+    elif reference == "no":
+        books = [book for book in books if not book.reference]
+    elif reference is not None:
+        return 400, {"error": "reference must be yes or no"}
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * config.PAGE_SIZE
     return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
@@ -79,6 +87,17 @@ def top_books(body, query):
     return 200, [book_json(b) for b in models.top_rated()]
 
 
+def set_reference(body, query):
+    body = body or {}
+    try:
+        book = models.set_reference(body.get("id"), body.get("reference", True))
+    except ValueError as err:
+        message = str(err)
+        status = 409 if message in ("the book is out", "too many reference books") else 404 if message == "no such book" else 400
+        return status, {"error": message}
+    return 200, book_json(book)
+
+
 def find_book_by_isbn(body, query):
     book = models.find_isbn(query.get("isbn"))
     if book is None:
@@ -113,6 +132,8 @@ def create_loan(body, query):
         return 404, {"error": "no such book"}
     if models.find_member(member_id) is None:
         return 404, {"error": "no such member"}
+    if models.find_book(book_id).reference:
+        return 409, {"error": "the book stays in the library"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
     loan = models.lend(book_id, member_id)
@@ -137,6 +158,7 @@ ROUTES = [
     ("POST", "/books", create_book),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", top_books),
+    ("POST", "/books/reference", set_reference),
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),

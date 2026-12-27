@@ -12,6 +12,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /books`: add a book.
 - `POST /books/rate`: rate a book, `{"id", "stars"}`, stars from 1 to 5.
 - `GET /books/top`: the best rated books.
+- `POST /books/reference`: make a book reference-only or lendable.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
@@ -31,6 +32,9 @@ Run `python3 -m shelf.cli <command>`.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
+- `references`: list the reference books.
+- `reference ID`: make a book reference-only.
+- `unreference ID`: make a reference book lendable.
 
 ## Tests
 
