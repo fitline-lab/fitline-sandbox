@@ -30,6 +30,9 @@ def split_options(args):
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        rating, _ = models.rating_of(book.id)
+        if rating is not None:
+            line += " *%.1f" % rating
         if models.is_out(book.id):
             line += " (out)"
         if book.reference:
@@ -74,6 +77,31 @@ def books_command(args, out):
     print_books(books, out)
 
 
+def _as_number(text):
+    """The number that text spells, or the text itself when it is not one."""
+    try:
+        return int(text)
+    except ValueError:
+        return text
+
+
+def rate_command(args, out):
+    book_id, stars = (list(args) + ["", ""])[:2]
+    status, data = routes.rate_book({"id": _as_number(book_id), "stars": _as_number(stars)}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("book %d rated %.1f" % (data["id"], data["rating"]), file=out)
+
+
+def top_command(args, out):
+    books = models.top_rated()
+    if not books:
+        print("no rated books", file=out)
+        return
+    print_books(books, out)
+
+
 def search_command(args, out):
     books = models.find_books(text=" ".join(args))
     if not books:
@@ -99,6 +127,8 @@ def members_command(args, out):
             line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
+        if member.owes > 0:
+            line += " owes %d" % member.owes
         print(line, file=out)
 
 
@@ -354,6 +384,30 @@ def stats_command(args, out):
           % (data["books"], data["members"], data["loans"], data["returns"]), file=out)
 
 
+def fines_command(args, out):
+    owing = models.debtors()
+    if not owing:
+        print("no fines", file=out)
+        return 0
+    for member in owing:
+        print("%d  %s  %d" % (member.id, member.name, member.owes), file=out)
+
+
+def pay_command(args, out):
+    # The same checks and messages as POST /payments.
+    body = {}
+    for key, value in zip(("member_id", "amount"), args[:2]):
+        try:
+            body[key] = int(value)
+        except ValueError:
+            body[key] = None
+    status, data = routes.create_payment(body, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("member %d owes %d" % (data["id"], data["owes"]), file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "history": (history_command, "list a member's loans, latest first: history MEMBER_ID"),
@@ -362,6 +416,8 @@ COMMANDS = {
         books_command,
         "list the books: books [--sort title|author] [--available] [--tag WORD]",
     ),
+    "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and how many books each has"),
     "members": (members_command, "list the members"),
@@ -390,6 +446,8 @@ COMMANDS = {
     "suspended": (suspended_command, "list the suspended members"),
     "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
     "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
+    "fines": (fines_command, "list the members who owe money, the most first"),
+    "pay": (pay_command, "pay part of a member's fines: pay MEMBER_ID AMOUNT"),
 }
 
 

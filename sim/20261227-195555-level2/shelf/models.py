@@ -210,10 +210,40 @@ class Member:
     name: str
     email: str = None
     suspended: bool = False
+    owes: int = 0  # cents
 
 
 MEMBERS = []
 STORES.append(MEMBERS)
+
+
+def debtors():
+    """The members who owe more than 0, the most first, equal ones by id."""
+    return sorted((m for m in MEMBERS if m.owes > 0), key=lambda m: (-m.owes, m.id))
+
+
+def charge(member_id, amount):
+    """Add amount cents to what the member owes. Nothing for 0."""
+    member = find_member(member_id)
+    if member is not None and amount:
+        member.owes += amount
+
+
+def pay(member_id, amount):
+    """Take amount cents off what the member owes and return the member.
+
+    Raise LookupError when there is no such member, and ValueError when the
+    amount is not a whole number above 0 or is more than the member owes.
+    """
+    member = find_member(member_id)
+    if member is None:
+        raise LookupError("no such member")
+    if not isinstance(amount, int) or isinstance(amount, bool) or amount < 1:
+        raise ValueError("amount must be a whole number above 0")
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= amount
+    return member
 
 
 def normalize_email(email):
@@ -366,6 +396,46 @@ def give_back(book_id, returned=None):
     return loan
 
 
+@dataclass
+class Rating:
+    book_id: int
+    stars: int
+
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def add_rating(book_id, stars):
+    """Rate a book (the caller checks that it exists) and return the rating."""
+    if isinstance(stars, bool) or not isinstance(stars, int) or not 1 <= stars <= config.MAX_STARS:
+        raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+    rating = Rating(book_id, stars)
+    RATINGS.append(rating)
+    return rating
+
+
+def rating_of(book_id):
+    """(rating, count): the average of the stars rounded to one decimal (None
+    without any ratings), and how many ratings the book got."""
+    stars = [r.stars for r in RATINGS if r.book_id == book_id]
+    if not stars:
+        return None, 0
+    return round(sum(stars) / len(stars), 1), len(stars)
+
+
+def top_rated():
+    """The best rated books, the highest rating first, equal ones by id.
+    There are config.TOP_COUNT of them at most."""
+    rated = []
+    for book in BOOKS:
+        rating, _ = rating_of(book.id)
+        if rating is not None:
+            rated.append((-rating, book.id, book))
+    rated.sort(key=lambda item: item[:2])
+    return [book for _, _, book in rated[:config.TOP_COUNT]]
+
+
 def renew(book_id):
     """Move the due day of the book's loan LOAN_DAYS later and return the loan.
 
@@ -381,6 +451,17 @@ def renew(book_id):
     loan.due = due.isoformat()
     loan.renewals += 1
     return loan
+
+
+def fine_for(due, on):
+    """The fine in cents for returning on day on a loan due on day due.
+
+    FINE_PER_DAY for each day after the due day, at most MAX_FINE; 0 when not late.
+    """
+    days = (on - due).days
+    if days <= 0:
+        return 0
+    return min(days * config.FINE_PER_DAY, config.MAX_FINE)
 
 
 def overdue(on):
