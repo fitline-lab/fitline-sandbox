@@ -1,7 +1,6 @@
 """Data classes and the in-memory stores."""
 
 from dataclasses import dataclass
-import re
 
 from shelf import config
 
@@ -20,32 +19,19 @@ class Book:
     id: int
     title: str
     author: str
-    isbn: str | None
 
 
 BOOKS = []
 STORES.append(BOOKS)
 
 
-def normalize_isbn(isbn):
-    if isbn is None:
-        return None
-    isbn = isbn.replace("-", "").replace(" ", "")
-    if not isbn.isdigit() or len(isbn) not in config.ISBN_LENGTHS:
-        raise ValueError("that is not an isbn")
-    return isbn
-
-
-def add_book(title, author, isbn=None):
+def add_book(title, author):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
-    isbn = normalize_isbn(isbn)
-    if isbn is not None and any(b.isbn == isbn for b in BOOKS):
-        raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    book = Book(len(BOOKS) + 1, title, author)
     BOOKS.append(book)
     return book
 
@@ -55,45 +41,24 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
-def find_book_by_isbn(isbn):
-    try:
-        isbn = normalize_isbn(isbn)
-    except ValueError:
-        return None
-    return next((b for b in BOOKS if b.isbn == isbn), None)
-
-
 @dataclass
 class Member:
     id: int
     name: str
-    email: str = None
+    suspended: bool = False
 
 
 MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def normalize_email(email):
-    if not isinstance(email, str):
-        raise ValueError("that is not an email address")
-    email = email.strip().lower()
-    if len(email) > config.MAX_EMAIL_LENGTH or re.fullmatch(r"[^@\s]+@[^@\s]+", email) is None:
-        raise ValueError("that is not an email address")
-    return email
-
-
-def add_member(name, email=None):
+def add_member(name):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    if email is not None:
-        email = normalize_email(email)
-        if any(member.email == email for member in MEMBERS):
-            raise ValueError("the email is taken")
-    member = Member(len(MEMBERS) + 1, name, email)
+    member = Member(len(MEMBERS) + 1, name)
     MEMBERS.append(member)
     return member
 
@@ -103,11 +68,11 @@ def find_member(member_id):
     return next((m for m in MEMBERS if m.id == member_id), None)
 
 
-def set_member_email(member, email):
-    email = normalize_email(email)
-    if any(other is not member and other.email == email for other in MEMBERS):
-        raise ValueError("the email is taken")
-    member.email = email
+def set_suspended(member_id, suspended):
+    """Suspend or unsuspend a member and return it, or None when there is no such member."""
+    member = find_member(member_id)
+    if member is not None:
+        member.suspended = suspended
     return member
 
 
@@ -124,6 +89,11 @@ STORES.append(LOANS)
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
+
+
+def loan_count(member_id):
+    """How many books this member has out now."""
+    return sum(1 for l in LOANS if l.member_id == member_id)
 
 
 def lend(book_id, member_id):
