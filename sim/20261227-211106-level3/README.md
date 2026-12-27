@@ -33,9 +33,12 @@ Run `python3 -m shelf.cli <command>`.
 - `reference ID`: make a book reference-only.
 - `unreference ID`: make a book lendable.
 - `references`: list the reference books.
-- `log [KIND]`: show the library log.
-- `clear-log`: clear the library log.
 
 ## Tests
 
     python3 -m unittest discover -s tests -t .
+
+Log commands:
+
+- `log [KIND]`: show the library log.
+- `clear-log`: clear the library log.
