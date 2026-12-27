@@ -13,6 +13,9 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "tags": list(book.tags),
+        "rating": models.rating(book.id),
+        "ratings": len(models.stars_of(book.id)),
         "isbn": book.isbn,
         "reference": book.reference,
         "available": models.find_loan(book.id) is None,
@@ -26,6 +29,7 @@ def member_json(member):
         "name": member.name,
         "suspended": member.suspended,
         "loans": models.loans_of(member.id),
+        "email": member.email,
     }
 
 
@@ -56,6 +60,13 @@ def parse_day(text):
 
 def list_books(body, query):
     books = list(models.BOOKS)
+    if "tag" in query:
+        books = [b for b in books if query["tag"].lower() in b.tags]
+    if "min_rating" in query:
+        lowest = query["min_rating"]
+        if not (lowest.isdigit() and 1 <= int(lowest) <= config.MAX_STARS):
+            return 400, {"error": "min_rating must be a number from 1 to %d" % config.MAX_STARS}
+        books = [b for b in books if (models.rating(b.id) or 0) >= int(lowest)]
     if query.get("reference", "yes") not in ("yes", "no"):
         return 400, {"error": "reference must be yes or no"}
     if "reference" in query:
@@ -79,6 +90,8 @@ def list_books(body, query):
     return 200, [book_json(b) for b in books[start:start + size]]
 
 
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": number} for tag, number in models.tag_counts()]
 def mark_reference(body, query):
     body = body or {}
     if body.get("id") is None:
@@ -92,6 +105,21 @@ def mark_reference(body, query):
     return 200, book_json(book)
 
 
+def rate_book(body, query):
+    body = body or {}
+    try:
+        models.rate(body.get("id"), body.get("stars"))
+    except LookupError as err:
+        return 404, {"error": err.args[0]}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(models.find_book(body["id"]))
+
+
+def list_top(body, query):
+    return 200, [book_json(b) for b in models.top_books()]
+
+
 def create_book(body, query):
     body = body or {}
     isbn = (body or {}).get("isbn")
@@ -101,7 +129,7 @@ def create_book(body, query):
         except ValueError as err:
             return 400, {"error": str(err)}
     try:
-        book = models.add_book(body.get("title"), body.get("author"))
+        book = models.add_book(body.get("title"), body.get("author"), body.get("tags"))
     except ValueError as err:
         return 400, {"error": str(err)}
     book.isbn = isbn
@@ -128,6 +156,8 @@ def list_members(body, query):
     members = list(models.MEMBERS)
     if query.get("suspended") == "yes":
         members = [m for m in members if m.suspended]
+    if "email" in query:
+        members = [m for m in members if m.email == query["email"].strip().lower()]
     return 200, [member_json(m) for m in members]
 
 
@@ -137,13 +167,30 @@ def list_authors(body, query):
 
 def create_member(body, query):
     body = body or {}
+    email = (body or {}).get("email")
+    if email is not None:
+        try:
+            email = models.clean_email(email)
+        except ValueError as err:
+            return 400, {"error": str(err)}
     try:
         member = models.add_member(body.get("name"))
     except ValueError as err:
         return 400, {"error": str(err)}
+    member.email = email
     return 201, member_json(member)
 
 
+def set_email(body, query):
+    body = body or {}
+    member = models.find_member(body.get("id"))
+    if member is None:
+        return 404, {"error": "no such member"}
+    try:
+        member.email = models.clean_email(body.get("email"), member)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
 def renew_loan(body, query):
     body = body or {}
     loan = models.find_loan(body.get("book_id"))
@@ -256,6 +303,10 @@ ROUTES = [
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
     ("POST", "/members/suspend", suspend_member),
+    ("POST", "/members/email", set_email),
+    ("GET", "/tags", list_tags),
+    ("POST", "/books/rate", rate_book),
+    ("GET", "/books/top", list_top),
     ("GET", "/isbn", show_isbn),
     ("POST", "/loans/renew", renew_loan),
     ("GET", "/loans/overdue", list_overdue),
