@@ -21,6 +21,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /tags`: the tags and how many books have each; `GET /books?tag=` filters.
 - `GET /authors`: the authors; `GET /books` takes `q`, `sort`, `available` and `per_page`.
 - `POST /books/update`, `POST /books/remove`, `GET /books/removed`: change and remove books.
+- `GET /history`: the loans, also ended ones.
+- `GET /stats`: the library's numbers.
 
 ## Commands
 
@@ -40,6 +42,8 @@ Run `python3 -m shelf.cli <command>`.
 - `authors`: list the authors.
 - `remove-book ID`: remove a book.
 - `rename-book ID TITLE`: rename a book.
+- `history MEMBER_ID`: what a member had.
+- `stats`: count the library.
 
 ## Tests
 
