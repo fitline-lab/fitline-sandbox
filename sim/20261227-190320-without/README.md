@@ -9,7 +9,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 ## HTTP
 
 - `GET /books`: the books, a page at a time.
-- `POST /books`: add a book.
+- `POST /books`: add a book, optionally with an ISBN.
+- `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members. `?suspended=yes` gives only the suspended ones.
 - `POST /members`: add a member.
 - `POST /members/suspend`: suspend a member (`{"id", "suspended"}`; `suspended` is true by default, false ends the suspension).
@@ -24,7 +25,8 @@ Run `python3 -m shelf.cli <command>`.
 - `books`: list the books.
 - `members`: list the members.
 - `loans`: list the books that are out.
-- `add-book TITLE AUTHOR`: add a book.
+- `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
+- `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
