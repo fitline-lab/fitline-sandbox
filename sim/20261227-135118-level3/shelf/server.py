@@ -46,12 +46,7 @@ class Handler(BaseHTTPRequestHandler):
         pass  # keep the test output quiet
 
 
-def make_server(host=None, port=None):
-    """Make a server. Port 0 picks a free port."""
-    return ThreadingHTTPServer((host or config.HOST, config.PORT if port is None else port), Handler)
-
-
 if __name__ == "__main__":
-    server = make_server()
+    server = ThreadingHTTPServer((config.HOST, config.PORT), Handler)
     print("shelf listens on http://%s:%d" % server.server_address)
     server.serve_forever()
