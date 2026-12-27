@@ -8,10 +8,15 @@ from shelf import config, models
 
 
 def book_json(book):
+    rating, count = models.rating_of(book.id)
     return {
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "rating": rating,
+        "ratings": count,
+        "tags": list(book.tags),
+        "available": not models.is_out(book.id),
         "reference": book.reference,
         "isbn": book.isbn,
     }
@@ -34,7 +39,36 @@ def loan_json(loan):
 
 
 def list_books(body, query):
-    books = list(models.BOOKS)
+    text = query.get("q")
+    sort = query.get("sort")
+    if sort is not None and sort not in ("title", "author"):
+        return 400, {"error": "sort must be title or author"}
+    available = query.get("available")
+    if available not in (None, "yes", "no"):
+        return 400, {"error": "available must be yes or no"}
+    if available is not None:
+        available = available == "yes"
+    size = config.PAGE_SIZE
+    if "per_page" in query:
+        try:
+            size = int(query["per_page"])
+        except ValueError:
+            size = 0
+        if not 1 <= size <= config.MAX_PAGE_SIZE:
+            message = "per_page must be a number from 1 to %d" % config.MAX_PAGE_SIZE
+            return 400, {"error": message}
+    books = models.find_books(text=text, sort=sort, available=available)
+    if "tag" in query:
+        wanted = query["tag"].strip().lower()
+        books = [b for b in books if wanted in b.tags]
+    if "min_rating" in query:
+        try:
+            minimum = int(query["min_rating"])
+        except ValueError:
+            minimum = 0
+        if not 1 <= minimum <= config.MAX_STARS:
+            return 400, {"error": "min_rating must be a number from 1 to %d" % config.MAX_STARS}
+        books = [b for b in books if _rated_at_least(b, minimum)]
     reference = query.get("reference")
     if reference == "yes":
         books = [book for book in books if book.reference]
@@ -43,17 +77,48 @@ def list_books(body, query):
     elif reference is not None:
         return 400, {"error": "reference must be yes or no"}
     page = max(int(query.get("page", "1")), 1)
-    start = (page - 1) * config.PAGE_SIZE
-    return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+    start = (page - 1) * size
+    return 200, [book_json(b) for b in books[start:start + size]]
+
+
+def _rated_at_least(book, minimum):
+    rating, _ = models.rating_of(book.id)
+    return rating is not None and rating >= minimum
 
 
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
+        book = models.add_book(
+            body.get("title"), body.get("author"), body.get("isbn"), body.get("tags"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
+
+
+def rate_book(body, query):
+    body = body or {}
+    book_id = body.get("id")
+    book = models.find_book(book_id)
+    if book is None:
+        return 404, {"error": "no such book"}
+    try:
+        models.add_rating(book_id, body.get("stars"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def top_books(body, query):
+    return 200, [book_json(b) for b in models.top_rated()]
+
+
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": count} for tag, count in models.tag_counts()]
+
+
+def list_authors(body, query):
+    return 200, [{"author": name, "books": count} for name, count in models.authors()]
 
 
 def set_reference(body, query):
@@ -65,6 +130,7 @@ def set_reference(body, query):
         status = 409 if message in ("the book is out", "too many reference books") else 404 if message == "no such book" else 400
         return status, {"error": message}
     return 200, book_json(book)
+
 
 def find_book_by_isbn(body, query):
     book = models.find_isbn(query.get("isbn"))
@@ -103,10 +169,10 @@ def create_loan(body, query):
     member = models.find_member(member_id)
     if member is None:
         return 404, {"error": "no such member"}
-    if member.suspended:
-        return 409, {"error": "the member is suspended"}
     if models.find_book(book_id).reference:
         return 409, {"error": "the book stays in the library"}
+    if member.suspended:
+        return 409, {"error": "the member is suspended"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
     if models.loans_of(member_id) >= config.MAX_LOANS:
@@ -143,6 +209,10 @@ def create_return(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("POST", "/books/rate", rate_book),
+    ("GET", "/books/top", top_books),
+    ("GET", "/tags", list_tags),
+    ("GET", "/authors", list_authors),
     ("POST", "/books/reference", set_reference),
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
