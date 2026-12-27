@@ -9,6 +9,7 @@ from shelf import config
 
 # Every store. reset() empties them all.
 STORES = []
+_next_log_number = 1
 
 
 def reset():
@@ -29,16 +30,11 @@ class Book:
 
 BOOKS = []
 STORES.append(BOOKS)
-
 REFERENCE_BOOKS = []
 STORES.append(REFERENCE_BOOKS)
 
 
 def clean_tags(tags):
-    """Return the tags stripped, lower case, without repeats, in the order given.
-
-    Raise ValueError when tags is not a list of words, or when there are too many.
-    """
     if tags is None:
         return []
     if not isinstance(tags, list):
@@ -48,8 +44,7 @@ def clean_tags(tags):
         if not isinstance(tag, str):
             raise ValueError("tags must be a list of words")
         tag = tag.strip().lower()
-        if (not tag or len(tag.split()) != 1
-                or len(tag) > config.MAX_TAG_LENGTH):
+        if not tag or len(tag.split()) != 1 or len(tag) > config.MAX_TAG_LENGTH:
             raise ValueError("tags must be a list of words")
         if tag not in cleaned:
             cleaned.append(tag)
@@ -79,6 +74,7 @@ def add_book(title, author, isbn=None, tags=None):
         raise ValueError("the isbn is taken")
     book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=tags)
     BOOKS.append(book)
+    _record_log("added book %d" % book.id)
     return book
 
 
@@ -204,6 +200,7 @@ def rating_count(book):
 class Member:
     id: int
     name: str
+    email: str = None
     suspended: bool = False
     owes: int = 0  # cents of late fines not yet paid
 
@@ -212,14 +209,28 @@ MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def normalize_email(email):
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    if len(email) > config.MAX_EMAIL_LENGTH or re.fullmatch(r"[^@\s]+@[^@\s]+", email) is None:
+        raise ValueError("that is not an email address")
+    return email
+
+
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    if email is not None:
+        email = normalize_email(email)
+        if any(member.email == email for member in MEMBERS):
+            raise ValueError("the email is taken")
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
+    _record_log("added member %d" % member.id)
     return member
 
 
@@ -254,17 +265,67 @@ def today():
     return datetime.date.today()
 
 
+def set_member_email(member, email):
+    email = normalize_email(email)
+    if any(other is not member and other.email == email for other in MEMBERS):
+        raise ValueError("the email is taken")
+    member.email = email
+    return member
+
+
 @dataclass
 class Loan:
     book_id: int
     member_id: int
-    lent: str  # YYYY-MM-DD, the day the book was lent
-    due: str  # YYYY-MM-DD, lent plus config.LOAN_DAYS, moved on each renewal
+    lent: str
+    due: str
     renewals: int = 0
 
 
 LOANS = []
 STORES.append(LOANS)
+
+
+@dataclass
+class LogEntry:
+    number: int
+    what: str
+
+
+LOGS = []
+STORES.append(LOGS)
+
+
+def _record_log(what):
+    """Keep a numbered log entry, trimming it to the configured size."""
+    global _next_log_number
+    LOGS.append(LogEntry(_next_log_number, what))
+    _next_log_number += 1
+    del LOGS[:-config.LOG_LIMIT]
+
+
+def log_entries(kind=None):
+    """Return log entries newest first, optionally limited to a kind."""
+    entries = list(reversed(LOGS))
+    if kind == "books":
+        entries = [entry for entry in entries
+                   if entry.what.startswith("added book ")]
+    elif kind == "members":
+        entries = [entry for entry in entries
+                   if entry.what.startswith("added member ")]
+    elif kind == "loans":
+        entries = [entry for entry in entries
+                   if entry.what.startswith("lent book ")
+                   or entry.what.startswith("book ") and
+                   entry.what.endswith(" came back")]
+    return entries
+
+
+def clear_log():
+    """Empty the log and return the number of entries removed."""
+    count = len(LOGS)
+    LOGS.clear()
+    return count
 
 
 def find_loan(book_id):
@@ -288,6 +349,7 @@ def lend(book_id, member_id, on=None):
     due = lent + datetime.timedelta(days=config.LOAN_DAYS)
     loan = Loan(book_id, member_id, lent.isoformat(), due.isoformat())
     LOANS.append(loan)
+    _record_log("lent book %d to member %d" % (book_id, member_id))
     return loan
 
 
@@ -295,22 +357,18 @@ def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    _record_log("book %d came back" % book_id)
     return loan
 
 
 def renew(book_id):
-    """Move the due day of the book's loan LOAN_DAYS later and return the loan.
-
-    Raise LookupError when the book is not out, ValueError when the loan has
-    no renewals left.
-    """
     loan = find_loan(book_id)
     if loan is None:
         raise LookupError("the book is not out")
     if loan.renewals >= config.MAX_RENEWALS:
         raise ValueError("no renewals left")
-    due = parse_date(loan.due) + datetime.timedelta(days=config.LOAN_DAYS)
-    loan.due = due.isoformat()
+    loan.due = (datetime.date.fromisoformat(loan.due)
+                + datetime.timedelta(days=config.LOAN_DAYS)).isoformat()
     loan.renewals += 1
     return loan
 

@@ -21,10 +21,6 @@ def print_books(books, out):
 
 
 def split_tag_options(args):
-    """Split args into (words, tags) where tags come from `--tag WORD` options.
-
-    A `--tag` with no word after it gives the tag "" (which is not a valid tag).
-    """
     words, tags = [], []
     args = list(args)
     i = 0
@@ -36,6 +32,21 @@ def split_tag_options(args):
             words.append(args[i])
             i += 1
     return words, tags
+
+
+def print_books(books, out):
+    for book in books:
+        line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        rating = models.book_rating(book)
+        if rating is not None:
+            line += " *%.1f" % rating
+        if models.is_out(book.id):
+            line += " (out)"
+        if book.reference:
+            line += " (reference)"
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
+        print(line, file=out)
 
 
 def books_command(args, out):
@@ -103,6 +114,8 @@ def authors_command(args, out):
 
 def print_member(member, out):
     line = "%d  %s" % (member.id, member.name)
+    if member.email:
+        line += " <%s>" % member.email
     if member.suspended:
         line += " (suspended)"
     if member.owes > 0:
@@ -116,7 +129,6 @@ def members_command(args, out):
 
 
 def set_suspended_command(args, out, suspended):
-    """Shared by suspend and unsuspend: args is [ID]."""
     try:
         member_id = int(args[0])
     except (IndexError, ValueError):
@@ -126,10 +138,8 @@ def set_suspended_command(args, out, suspended):
     if member is None:
         print("no such member", file=out)
         return 1
-    if suspended:
-        print("member %d suspended" % member.id, file=out)
-    else:
-        print("member %d can borrow again" % member.id, file=out)
+    print("member %d %s" % (
+        member.id, "suspended" if suspended else "can borrow again"), file=out)
 
 
 def suspend_command(args, out):
@@ -152,16 +162,15 @@ def loans_command(args, out):
 
 
 def add_book_command(args, out):
-    words = list(args)
+    words, tags = split_tag_options(args)
     isbn = None
     if "--isbn" in words:
         at = words.index("--isbn")
         isbn = words[at + 1] if at + 1 < len(words) else ""
         words[at:at + 2] = []
-    words, tags = split_tag_options(words)
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, isbn=isbn, tags=tags)
+        book = models.add_book(title, author, isbn, tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -177,17 +186,18 @@ def isbn_command(args, out):
 
 
 def add_member_command(args, out):
+    args = list(args)
+    email = None
+    if "--email" in args:
+        option = args.index("--email")
+        email = args[option + 1] if option + 1 < len(args) else ""
+        del args[option:option + 2]
     try:
-        member = models.add_member(" ".join(args))
+        member = models.add_member(" ".join(args), email)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
     print("added member %d" % member.id, file=out)
-
-
-def tags_command(args, out):
-    for tag, number in models.tag_counts():
-        print("%s  %d" % (tag, number), file=out)
 
 
 def overdue_command(args, out):
@@ -208,7 +218,7 @@ def renew_command(args, out):
     try:
         book_id = int(args[0])
     except (IndexError, ValueError):
-        print("the book is not out", file=out)  # no book id that is out
+        print("the book is not out", file=out)
         return 1
     try:
         loan = models.renew(book_id)
@@ -216,6 +226,25 @@ def renew_command(args, out):
         print(str(err), file=out)
         return 1
     print("due %s" % loan.due, file=out)
+def email_command(args, out):
+    try:
+        member = models.find_member(int(args[0]))
+    except (IndexError, ValueError):
+        member = None
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    try:
+        models.set_member_email(member, args[1])
+    except (IndexError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("member %d has email %s" % (member.id, member.email), file=out)
+
+
+def tags_command(args, out):
+    for tag, number in models.tag_counts():
+        print("%s  %d" % (tag, number), file=out)
 
 
 def references_command(args, out):
@@ -281,6 +310,23 @@ def _set_reference_command(args, out, reference):
     print("book %d %s" % (book_id, ending), file=out)
 
 
+def log_command(args, out):
+    if len(args) > 1 or (args and args[0] not in ("books", "members", "loans")):
+        print("kind must be books, members or loans", file=out)
+        return 1
+    kind = args[0] if args else None
+    entries = models.log_entries(kind)
+    if not entries:
+        print("the log is empty", file=out)
+        return
+    for entry in entries:
+        print("%d  %s" % (entry.number, entry.what), file=out)
+
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % models.clear_log(), file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command,
@@ -306,6 +352,9 @@ COMMANDS = {
     "references": (references_command, "list the reference books"),
     "fines": (fines_command, "list the members who owe fines, the most first"),
     "pay": (pay_command, "pay part of a member's fines: pay MEMBER_ID AMOUNT, AMOUNT in cents"),
+    "log": (log_command, "show the log: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "clear the log"),
+    "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
 }
 
 

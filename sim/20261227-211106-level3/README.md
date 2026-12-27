@@ -18,8 +18,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
-- `GET /members?suspended=yes`: only the suspended members.
-- `POST /members/suspend`: suspend a member (`{"id", "suspended"}`; `suspended` defaults to true, false lifts it).
+- `POST /members/email`: set a member's email address.
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book (an optional `on` date, default today; due 14 days later).
 - `POST /loans/renew`: renew a loan, moving its due day 14 days later (at most 2 times).
@@ -27,6 +26,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /returns`: take a book back (an optional `on` date, default today); a late return adds a fine to the member's `owes` (cents).
 - `GET /fines`: the members who owe more than 0, the most first.
 - `POST /payments`: pay part of a member's fines (`{"member_id", "amount"}`, amount in cents).
+- `GET /log`: show the library log, optionally filtered by kind.
+- `POST /log/clear`: clear the library log.
 - `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to 5.
 - `GET /books/top`: the best rated books.
 
@@ -55,7 +56,13 @@ Run `python3 -m shelf.cli <command>`.
 - `references`: list the reference books.
 - `fines`: list the members who owe fines, the most first.
 - `pay MEMBER_ID AMOUNT`: pay part of a member's fines (AMOUNT in cents), printing what is left.
+- `email MEMBER_ID ADDRESS`: set a member's email address.
 
 ## Tests
 
     python3 -m unittest discover -s tests -t .
+
+Log commands:
+
+- `log [KIND]`: show the library log.
+- `clear-log`: clear the library log.

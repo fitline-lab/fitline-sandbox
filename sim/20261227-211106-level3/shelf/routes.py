@@ -25,6 +25,7 @@ def member_json(member):
     return {
         "id": member.id,
         "name": member.name,
+        "email": member.email,
         "suspended": member.suspended,
         "loans": models.loan_count(member.id),
         "owes": member.owes,
@@ -42,19 +43,13 @@ def loan_json(loan):
 
 
 def page_size(query):
-    """The per_page value, config.PAGE_SIZE when it is not in the query.
-
-    Return None when it is not a number from 1 to config.MAX_PAGE_SIZE.
-    """
     if "per_page" not in query:
         return config.PAGE_SIZE
     try:
-        number = int(query["per_page"])
+        value = int(query["per_page"])
     except ValueError:
         return None
-    if 1 <= number <= config.MAX_PAGE_SIZE:
-        return number
-    return None
+    return value if 1 <= value <= config.MAX_PAGE_SIZE else None
 
 
 def list_books(body, query):
@@ -86,10 +81,6 @@ def list_books(body, query):
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * size
     return 200, [book_json(b) for b in books[start:start + size]]
-
-
-def list_authors(body, query):
-    return 200, [{"author": name, "books": count} for name, count in models.authors()]
 
 
 def create_book(body, query):
@@ -135,11 +126,26 @@ def find_isbn(body, query):
     return 200, book_json(book)
 
 
+def list_authors(body, query):
+    return 200, [{"author": name, "books": count}
+                 for name, count in models.authors()]
 def list_members(body, query):
     members = list(models.MEMBERS)
+    if "email" in query:
+        email = query["email"].strip().lower()
+        members = [m for m in members if m.email == email]
     if query.get("suspended") == "yes":
         members = [m for m in members if m.suspended]
     return 200, [member_json(m) for m in members]
+
+
+def create_member(body, query):
+    body = body or {}
+    try:
+        member = models.add_member(body.get("name"), body.get("email"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 201, member_json(member)
 
 
 def suspend_member(body, query):
@@ -153,13 +159,16 @@ def suspend_member(body, query):
     return 200, member_json(member)
 
 
-def create_member(body, query):
+def set_member_email(body, query):
     body = body or {}
+    member = models.find_member(body.get("id"))
+    if member is None:
+        return 404, {"error": "no such member"}
     try:
-        member = models.add_member(body.get("name"))
+        member = models.set_member_email(member, body.get("email"))
     except ValueError as err:
         return 400, {"error": str(err)}
-    return 201, member_json(member)
+    return 200, member_json(member)
 
 
 def list_loans(body, query):
@@ -177,12 +186,12 @@ def create_loan(body, query):
         return 404, {"error": "no such member"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
+    if models.find_book(book_id).reference:
+        return 409, {"error": "the book stays in the library"}
     if models.find_member(member_id).suspended:
         return 409, {"error": "the member is suspended"}
     if models.loan_count(member_id) >= config.MAX_LOANS:
         return 409, {"error": "the member has too many loans"}
-    if models.find_book(book_id).reference:
-        return 409, {"error": "the book stays in the library"}
     on = body.get("on")
     try:
         lent = None if on is None else models.parse_date(on)
@@ -190,6 +199,18 @@ def create_loan(body, query):
         return 400, {"error": str(err)}
     loan = models.lend(book_id, member_id, lent)
     return 201, loan_json(loan)
+
+
+def create_return(body, query):
+    body = body or {}
+    book_id = body.get("book_id")
+    if book_id is None:
+        return 400, {"error": "book_id is needed"}
+    if models.find_loan(book_id) is None:
+        return 404, {"error": "the book is not out"}
+    loan = models.give_back(book_id)
+    answer = loan_json(loan)
+    return 200, answer
 
 
 def set_book_reference(body, query):
@@ -228,6 +249,21 @@ def create_return(body, query):
     answer = loan_json(loan)
     answer["fine"] = fine
     return 200, answer
+
+
+def log_json(entry):
+    return {"number": entry.number, "what": entry.what}
+
+
+def list_log(body, query):
+    kind = query.get("kind")
+    if kind is not None and kind not in ("books", "members", "loans"):
+        return 400, {"error": "kind must be books, members or loans"}
+    return 200, [log_json(entry) for entry in models.log_entries(kind)]
+
+
+def clear_log(body, query):
+    return 200, {"cleared": models.clear_log()}
 
 
 def list_fines(body, query):
@@ -275,7 +311,6 @@ def list_overdue(body, query):
         answer.append(item)
     return 200, answer
 
-
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
@@ -288,6 +323,7 @@ ROUTES = [
     ("GET", "/isbn", find_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
+    ("POST", "/members/email", set_member_email),
     ("POST", "/members/suspend", suspend_member),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
@@ -296,4 +332,6 @@ ROUTES = [
     ("POST", "/returns", create_return),
     ("GET", "/fines", list_fines),
     ("POST", "/payments", create_payment),
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
 ]
