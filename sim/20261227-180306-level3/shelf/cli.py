@@ -1,8 +1,9 @@
 """The command line: python3 -m shelf.cli <command>."""
+import datetime
 
 import sys
 
-from shelf import models
+from shelf import config, models
 
 
 def print_books(books, out):
@@ -12,6 +13,8 @@ def print_books(books, out):
             line += " (reference)"
         if models.find_loan(book.id) is not None:
             line += " (out)"
+        if book.damage:
+            line += " (damaged)"
         print(line, file=out)
 
 
@@ -64,7 +67,45 @@ def loans_command(args, out):
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
 
 
+def overdue_command(args, out):
+    try:
+        day = datetime.date.fromisoformat(args[0]) if args else datetime.date.today()
+    except ValueError:
+        print("on must be a date, YYYY-MM-DD", file=out)
+        return 1
+    late = models.overdue(day)
+    for loan in late:
+        print("book %d  member %d  due %s  %d days late"
+              % (loan.book_id, loan.member_id, loan.due.isoformat(), (day - loan.due).days), file=out)
+    if not late:
+        print("nothing is overdue", file=out)
+
+
+def renew_command(args, out):
+    loan = models.find_loan(int(args[0]) if args and args[0].isdigit() else None)
+    if loan is None:
+        print("the book is not out", file=out)
+        return 1
+    if loan.renewals >= config.MAX_RENEWALS:
+        print("no renewals left", file=out)
+        return 1
+    loan.renewals += 1
+    loan.due += datetime.timedelta(days=config.LOAN_DAYS)
+    print("due %s" % loan.due.isoformat(), file=out)
+
+
 def add_book_command(args, out):
+    args, isbn = list(args), None
+    if "--isbn" in args:
+        at = args.index("--isbn")
+        isbn = args[at + 1]
+        del args[at:at + 2]
+    if isbn is not None:
+        try:
+            isbn = models.clean_isbn(isbn)
+        except ValueError as err:
+            print("not added: %s" % err, file=out)
+            return 1
     words = list(args)
     title, author = (words + ["", ""])[:2]
     try:
@@ -72,6 +113,7 @@ def add_book_command(args, out):
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
+    book.isbn = isbn
     print("added book %d" % book.id, file=out)
 
 
@@ -96,6 +138,25 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def isbn_command(args, out):
+    book = models.find_isbn(models.plain_isbn(" ".join(args)))
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print_books([book], out)
+def damaged_command(args, out):
+    print_books(models.damaged_books(), out)
+    if not models.damaged_books():
+        print("no damaged books", file=out)
+
+
+def repair_command(args, out):
+    try:
+        book = models.repair(int(args[0]) if args and args[0].isdigit() else None)
+    except (LookupError, ValueError) as err:
+        print(err.args[0], file=out)
+        return 1
+    print("repaired book %d" % book.id, file=out)
 def change_reference(args, out, reference, said):
     try:
         book = models.set_reference(int(args[0]) if args and args[0].isdigit() else None, reference)
@@ -118,6 +179,21 @@ def references_command(args, out):
     print_books(found, out)
     if not found:
         print("no reference books", file=out)
+def log_command(args, out):
+    try:
+        entries = models.log_entries(args[0] if args else None)
+    except ValueError as err:
+        print(err, file=out)
+        return 1
+    for number, what in entries:
+        print("%d  %s" % (number, what), file=out)
+    if not entries:
+        print("the log is empty", file=out)
+
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % len(models.LOG), file=out)
+    models.LOG.clear()
 
 
 # The command table: name -> (function, help).
@@ -130,11 +206,18 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "end a suspension: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "isbn": (isbn_command, "find a book by its ISBN: isbn NUMBER"),
+    "overdue": (overdue_command, "list the late loans: overdue [DATE]"),
+    "renew": (renew_command, "give a loan more time: renew BOOK_ID"),
     "reference": (reference_command, "keep a book in the library: reference ID"),
     "unreference": (unreference_command, "allow a book to be lent: unreference ID"),
     "references": (references_command, "list the books that stay in the library"),
     "search": (search_command, "find books: search WORDS"),
     "authors": (authors_command, "list the authors"),
+    "log": (log_command, "what happened: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "empty the log"),
+    "damaged": (damaged_command, "list the damaged books"),
+    "repair": (repair_command, "mark a book as repaired: repair ID"),
 }
 
 
