@@ -24,6 +24,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans/renew`: give a loan more time.
 - `POST /books/reference`: keep a book in the library; `GET /books?reference=` filters.
 - `GET /authors`: the authors; `GET /books` takes `q`, `sort`, `available` and `per_page`.
+- `GET /log`, `POST /log/clear`: the library's log.
 - `GET /books/damaged`, `POST /books/repair`: the damaged books, and their repair.
 - `GET /history`: the loans, also ended ones.
 - `GET /stats`: the library's numbers.
@@ -50,6 +51,8 @@ Run `python3 -m shelf.cli <command>`.
 - `references`: list the books that stay in the library.
 - `search WORDS`: find books.
 - `authors`: list the authors.
+- `log [KIND]`: what happened.
+- `clear-log`: empty the log.
 - `damaged`: list the damaged books.
 - `repair ID`: mark a book as repaired.
 - `history MEMBER_ID`: what a member had.
