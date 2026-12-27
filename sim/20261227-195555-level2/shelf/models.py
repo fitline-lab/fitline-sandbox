@@ -1,6 +1,9 @@
 """Data classes and the in-memory stores."""
 
 from dataclasses import dataclass, field
+import datetime
+import re
+from dataclasses import dataclass
 
 from shelf import config
 
@@ -152,6 +155,7 @@ def find_isbn(isbn):
 class Member:
     id: int
     name: str
+    email: str = None
     suspended: bool = False
 
 
@@ -159,14 +163,39 @@ MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def normalize_email(email):
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    if (len(email) > config.MAX_EMAIL_LENGTH or email.count("@") != 1 or
+            any(char.isspace() for char in email)):
+        raise ValueError("that is not an email address")
+    local, domain = email.split("@")
+    if not local or not domain:
+        raise ValueError("that is not an email address")
+    return email
+
+
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    if email is not None:
+        email = normalize_email(email)
+        if any(member.email == email for member in MEMBERS):
+            raise ValueError("the email is taken")
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
+    return member
+
+
+def set_member_email(member, email):
+    email = normalize_email(email)
+    if any(other.id != member.id and other.email == email for other in MEMBERS):
+        raise ValueError("the email is taken")
+    member.email = email
     return member
 
 
@@ -180,11 +209,32 @@ def set_suspended(member, suspended):
     member.suspended = suspended
     return member
 
+DATE_ERROR = "on must be a date, YYYY-MM-DD"
+_DATE_SHAPE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def parse_date(text):
+    """The date for text YYYY-MM-DD. Raise ValueError when it is not one."""
+    if not isinstance(text, str) or not _DATE_SHAPE.fullmatch(text):
+        raise ValueError(DATE_ERROR)
+    try:
+        return datetime.date.fromisoformat(text)
+    except ValueError:
+        raise ValueError(DATE_ERROR) from None
+
+
+def today():
+    """Today's date."""
+    return datetime.date.today()
+
 
 @dataclass
 class Loan:
     book_id: int
     member_id: int
+    lent: str = ""
+    due: str = ""
+    renewals: int = 0
 
 
 LOANS = []
@@ -206,9 +256,11 @@ def loans_of(member_id):
     return sum(1 for l in LOANS if l.member_id == member_id)
 
 
-def lend(book_id, member_id):
-    """Lend a book and return the loan."""
-    loan = Loan(book_id, member_id)
+def lend(book_id, member_id, lent=None):
+    """Lend a book on the date lent (today when None) and return the loan."""
+    lent = lent or today()
+    due = lent + datetime.timedelta(days=config.LOAN_DAYS)
+    loan = Loan(book_id, member_id, lent.isoformat(), due.isoformat(), 0)
     LOANS.append(loan)
     return loan
 
@@ -218,3 +270,34 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+def renew(book_id):
+    """Move the due day of the book's loan LOAN_DAYS later and return the loan.
+
+    Raise LookupError when the book is not out, and ValueError when the loan
+    has no renewals left.
+    """
+    loan = find_loan(book_id)
+    if loan is None:
+        raise LookupError("the book is not out")
+    if loan.renewals >= config.MAX_RENEWALS:
+        raise ValueError("no renewals left")
+    due = parse_date(loan.due) + datetime.timedelta(days=config.LOAN_DAYS)
+    loan.due = due.isoformat()
+    loan.renewals += 1
+    return loan
+
+
+def overdue(on):
+    """The loans whose due day is earlier than on, earliest due first.
+
+    Return a list of (loan, days_late) pairs.
+    """
+    late = []
+    for loan in LOANS:
+        days = (on - parse_date(loan.due)).days
+        if days > 0:
+            late.append((loan, days))
+    late.sort(key=lambda pair: parse_date(pair[0].due))
+    return late
