@@ -19,19 +19,32 @@ class Book:
     id: int
     title: str
     author: str
+    isbn: str | None
 
 
 BOOKS = []
 STORES.append(BOOKS)
 
 
-def add_book(title, author):
+def normalize_isbn(isbn):
+    if isbn is None:
+        return None
+    isbn = isbn.replace("-", "").replace(" ", "")
+    if not isbn.isdigit() or len(isbn) not in config.ISBN_LENGTHS:
+        raise ValueError("that is not an isbn")
+    return isbn
+
+
+def add_book(title, author, isbn=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
-    book = Book(len(BOOKS) + 1, title, author)
+    isbn = normalize_isbn(isbn)
+    if isbn is not None and any(b.isbn == isbn for b in BOOKS):
+        raise ValueError("the isbn is taken")
+    book = Book(len(BOOKS) + 1, title, author, isbn)
     BOOKS.append(book)
     return book
 
@@ -41,11 +54,18 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+def find_book_by_isbn(isbn):
+    try:
+        isbn = normalize_isbn(isbn)
+    except ValueError:
+        return None
+    return next((b for b in BOOKS if b.isbn == isbn), None)
+
+
 @dataclass
 class Member:
     id: int
     name: str
-    suspended: bool = False
 
 
 MEMBERS = []
@@ -68,14 +88,6 @@ def find_member(member_id):
     return next((m for m in MEMBERS if m.id == member_id), None)
 
 
-def set_suspended(member_id, suspended):
-    """Suspend or unsuspend a member and return it, or None when there is no such member."""
-    member = find_member(member_id)
-    if member is not None:
-        member.suspended = suspended
-    return member
-
-
 @dataclass
 class Loan:
     book_id: int
@@ -89,11 +101,6 @@ STORES.append(LOANS)
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
-
-
-def loan_count(member_id):
-    """How many books this member has out now."""
-    return sum(1 for l in LOANS if l.member_id == member_id)
 
 
 def lend(book_id, member_id):
