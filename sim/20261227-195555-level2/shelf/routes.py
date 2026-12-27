@@ -43,6 +43,9 @@ def list_books(body, query):
     available = query.get("available")
     if available not in (None, "yes", "no"):
         return 400, {"error": "available must be yes or no"}
+    reference = query.get("reference")
+    if reference not in (None, "yes", "no"):
+        return 400, {"error": "reference must be yes or no"}
     if available is not None:
         available = available == "yes"
     size = config.PAGE_SIZE
@@ -58,13 +61,8 @@ def list_books(body, query):
     if "tag" in query:
         wanted = query["tag"].strip().lower()
         books = [b for b in books if wanted in b.tags]
-    reference = query.get("reference")
-    if reference == "yes":
-        books = [book for book in books if book.reference]
-    elif reference == "no":
-        books = [book for book in books if not book.reference]
-    elif reference is not None:
-        return 400, {"error": "reference must be yes or no"}
+    if reference is not None:
+        books = [book for book in books if book.reference == (reference == "yes")]
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * size
     return 200, [book_json(b) for b in books[start:start + size]]
@@ -136,10 +134,10 @@ def create_loan(body, query):
     member = models.find_member(member_id)
     if member is None:
         return 404, {"error": "no such member"}
-    if member.suspended:
-        return 409, {"error": "the member is suspended"}
     if models.find_book(book_id).reference:
         return 409, {"error": "the book stays in the library"}
+    if member.suspended:
+        return 409, {"error": "the member is suspended"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
     if models.loans_of(member_id) >= config.MAX_LOANS:
