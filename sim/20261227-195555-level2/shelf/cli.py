@@ -8,6 +8,8 @@ from shelf import models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.reference:
+            line += " (reference)"
         print(line, file=out)
 
 
@@ -58,6 +60,29 @@ def suspended_command(args, out):
             print("%d  %s" % (member.id, member.name), file=out)
 
 
+def references_command(args, out):
+    books = [book for book in models.BOOKS if book.reference]
+    if not books:
+        print("no reference books", file=out)
+    else:
+        print_books(books, out)
+
+
+def change_reference_command(args, out, reference):
+    value = args[0] if args else None
+    try:
+        book_id = int(value) if value is not None else None
+    except ValueError:
+        book_id = None
+    try:
+        book = models.set_reference(book_id, reference)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("book %d %s" % (book.id, "stays in the library" if reference else "can be lent"),
+          file=out)
+
+
 def add_book_command(args, out):
     words = list(args)
     isbn = None
@@ -96,6 +121,11 @@ COMMANDS = {
     "books": (books_command, "list the books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
+    "references": (references_command, "list the reference books"),
+    "reference": (lambda args, out: change_reference_command(args, out, True),
+                  "make a book reference-only: reference ID"),
+    "unreference": (lambda args, out: change_reference_command(args, out, False),
+                    "make a reference book lendable: unreference ID"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
