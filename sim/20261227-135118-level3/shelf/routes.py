@@ -12,6 +12,7 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "tags": list(book.tags),
         "available": models.find_loan(book.id) is None,
     }
 
@@ -32,6 +33,8 @@ def loan_json(loan):
 
 def list_books(body, query):
     books = list(models.BOOKS)
+    if "tag" in query:
+        books = [b for b in books if query["tag"].lower() in b.tags]
     size_text = query.get("per_page", str(config.PAGE_SIZE))
     if "per_page" in query and not (size_text.isdigit() and 1 <= int(size_text) <= config.MAX_PAGE_SIZE):
         return 400, {"error": "per_page must be a number from 1 to %d" % config.MAX_PAGE_SIZE}
@@ -51,10 +54,14 @@ def list_books(body, query):
     return 200, [book_json(b) for b in books[start:start + size]]
 
 
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": number} for tag, number in models.tag_counts()]
+
+
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"))
+        book = models.add_book(body.get("title"), body.get("author"), body.get("tags"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
@@ -118,5 +125,6 @@ ROUTES = [
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("GET", "/tags", list_tags),
     ("GET", "/authors", list_authors),
 ]
