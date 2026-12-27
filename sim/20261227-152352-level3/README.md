@@ -27,6 +27,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /books/damaged`, `POST /books/repair`: the damaged books, and their repair.
 - `GET /history`: the loans, also ended ones.
 - `GET /stats`: the library's numbers.
+- `POST /holds`, `GET /holds`, `POST /holds/cancel`: wait for a book that is out.
 
 ## Commands
 
@@ -54,6 +55,8 @@ Run `python3 -m shelf.cli <command>`.
 - `repair ID`: mark a book as repaired.
 - `history MEMBER_ID`: what a member had.
 - `stats`: count the library.
+- `holds BOOK_ID`: list who waits.
+- `hold BOOK_ID MEMBER_ID`: wait for a book.
 
 ## Tests
 
