@@ -41,6 +41,36 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+def find_books(text=None, sort=None, available=None):
+    """The books that match, in order.
+
+    text: only books whose title or author contains it, ignoring case.
+    sort: "title" or "author", ignoring case, equal ones by id; None keeps id order.
+    available: True for the books that are not lent, False for the lent ones.
+    """
+    books = list(BOOKS)
+    if text:
+        wanted = text.lower()
+        books = [b for b in books
+                 if wanted in b.title.lower() or wanted in b.author.lower()]
+    if available is not None:
+        books = [b for b in books if is_out(b.id) != available]
+    if sort == "title":
+        books.sort(key=lambda b: (b.title.lower(), b.id))
+    elif sort == "author":
+        books.sort(key=lambda b: (b.author.lower(), b.id))
+    return books
+
+
+def authors():
+    """(author, number of books) for each author, by name ignoring case."""
+    names = {}  # lower-case name -> [name as first written, count]
+    for book in BOOKS:
+        entry = names.setdefault(book.author.lower(), [book.author, 0])
+        entry[1] += 1
+    return [(name, count) for _, (name, count) in sorted(names.items())]
+
+
 @dataclass
 class Member:
     id: int
@@ -80,6 +110,11 @@ STORES.append(LOANS)
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
+
+
+def is_out(book_id):
+    """True when the book is lent now."""
+    return find_loan(book_id) is not None
 
 
 def lend(book_id, member_id):
