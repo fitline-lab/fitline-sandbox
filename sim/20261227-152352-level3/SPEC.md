@@ -55,8 +55,8 @@ help and returns 2.
 - `shelf/cli.py`: the command line and its command table, `COMMANDS`.
 - `shelf/config.py`: the settings, one part per area. Code reads a setting when
   it needs it (`config.NAME`), so a test can change it.
-- `README.md` lists the routes and the commands. `CHANGELOG.md` has one line
-  for each change that is not released yet, under `Unreleased`.
+- `README.md` lists the routes and the commands. `CHANGELOG.md` is written when
+  a version is released, not with a change.
 - `tests/`: the tests, with `unittest`. Each change adds its own test file.
 
 Run the tests with `python3 -m unittest discover -s tests -t .`.
