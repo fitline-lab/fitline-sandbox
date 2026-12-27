@@ -19,19 +19,32 @@ class Book:
     id: int
     title: str
     author: str
+    isbn: str | None
 
 
 BOOKS = []
 STORES.append(BOOKS)
 
 
-def add_book(title, author):
+def normalize_isbn(isbn):
+    if isbn is None:
+        return None
+    isbn = isbn.replace("-", "").replace(" ", "")
+    if not isbn.isdigit() or len(isbn) not in config.ISBN_LENGTHS:
+        raise ValueError("that is not an isbn")
+    return isbn
+
+
+def add_book(title, author, isbn=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
-    book = Book(len(BOOKS) + 1, title, author)
+    isbn = normalize_isbn(isbn)
+    if isbn is not None and any(b.isbn == isbn for b in BOOKS):
+        raise ValueError("the isbn is taken")
+    book = Book(len(BOOKS) + 1, title, author, isbn)
     BOOKS.append(book)
     return book
 
@@ -78,6 +91,14 @@ def authors():
             groups[key] = [book.author, 0]
         groups[key][1] += 1
     return [(name, count) for _, (name, count) in sorted(groups.items())]
+
+
+def find_book_by_isbn(isbn):
+    try:
+        isbn = normalize_isbn(isbn)
+    except ValueError:
+        return None
+    return next((b for b in BOOKS if b.isbn == isbn), None)
 
 
 @dataclass
