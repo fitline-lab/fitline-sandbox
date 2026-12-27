@@ -358,6 +358,8 @@ COMMANDS = {
     "repair": (repair_command, "mark a book as repaired: repair ID"),
     "holds": (holds_command, "list who waits: holds BOOK_ID"),
     "hold": (hold_command, "wait for a book: hold BOOK_ID MEMBER_ID"),
+    "fines": (fines_command, "list who owes fines"),
+    "pay": (pay_command, "pay a fine: pay MEMBER_ID AMOUNT"),
     "remove-book": (remove_book_command, "remove a book: remove-book ID"),
     "rename-book": (rename_book_command, "rename a book: rename-book ID TITLE"),
     "history": (history_command, "what a member had: history MEMBER_ID"),

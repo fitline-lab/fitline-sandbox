@@ -367,6 +367,8 @@ def create_return(body, query):
     answer["next_member"] = models.next_holder(book_id)
     models.note_return(loan, came_back)
     answer["fine"] = models.charge_fine(loan, fine_day)
+    answer["fine"] = models.charge_fine(loan, fine_day)
+    models.note_return(loan, came_back)
     return 200, answer
 
 
@@ -412,6 +414,8 @@ ROUTES = [
     ("POST", "/holds", create_hold),
     ("GET", "/holds", list_holds),
     ("POST", "/holds/cancel", cancel_hold),
+    ("POST", "/payments", create_payment),
+    ("GET", "/fines", list_fines),
     ("POST", "/books/update", update_book),
     ("POST", "/books/remove", delete_book),
     ("GET", "/books/removed", list_removed),
