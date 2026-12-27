@@ -26,6 +26,12 @@ def post_members(body, query):
         return 201, models.add_member((body or {}).get("name", ""))._asdict()
     except ValueError as bad_name:
         return 400, {"error": str(bad_name)}
+def post_loans(body, query):
+    wanted = body or {}
+    loan = models.borrow(wanted.get("book_id"), wanted.get("member_id"))
+    if loan is None:
+        return 409, {"error": "the book is already out"}
+    return 201, loan._asdict()
 
 
 # The route table: (method, path, handler). Add new routes at the end.
@@ -34,4 +40,5 @@ ROUTES = [
     ("GET", "/books", get_books),
     ("GET", "/members", get_members),
     ("POST", "/members", post_members),
+    ("POST", "/loans", post_loans),
 ]
