@@ -8,6 +8,8 @@ from shelf import models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.reference:
+            line += " (reference)"
         print(line, file=out)
 
 
@@ -25,6 +27,39 @@ def members_command(args, out):
 def loans_command(args, out):
     for loan in models.LOANS:
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
+
+
+def references_command(args, out):
+    references = [book for book in models.BOOKS if book.reference]
+    if not references:
+        print("no reference books", file=out)
+        return
+    print_books(references, out)
+
+
+def reference_command(args, out):
+    return change_reference(args, out, True)
+
+
+def unreference_command(args, out):
+    return change_reference(args, out, False)
+
+
+def change_reference(args, out, reference):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("id is needed", file=out)
+        return 1
+    try:
+        models.set_reference(book_id, reference)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    if reference:
+        print("book %d stays in the library" % book_id, file=out)
+    else:
+        print("book %d can be lent" % book_id, file=out)
 
 
 def add_book_command(args, out):
@@ -54,6 +89,9 @@ COMMANDS = {
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "reference": (reference_command, "make a book reference: reference ID"),
+    "unreference": (unreference_command, "make a book lendable: unreference ID"),
+    "references": (references_command, "list the reference books"),
 }
 
 
