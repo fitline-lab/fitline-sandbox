@@ -95,6 +95,8 @@ def tags_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.email:
+            line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
         print(line, file=out)
@@ -177,12 +179,39 @@ def isbn_command(args, out):
 
 
 def add_member_command(args, out):
+    words = list(args)
+    email = None
+    if "--email" in words:
+        option = words.index("--email")
+        if option + 1 < len(words):
+            email = words[option + 1]
+        else:
+            email = ""
+        words = words[:option] + words[option + 2:]
     try:
-        member = models.add_member(" ".join(args))
+        member = models.add_member(" ".join(words), email)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
     print("added member %d" % member.id, file=out)
+
+
+def email_command(args, out):
+    try:
+        member_id = int(args[0])
+    except (ValueError, IndexError):
+        print("no such member", file=out)
+        return 1
+    member = models.find_member(member_id)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    try:
+        models.set_member_email(member, args[1] if len(args) > 1 else None)
+    except (ValueError, IndexError) as err:
+        print(str(err), file=out)
+        return 1
+    print("member %d has email %s" % (member.id, member.email), file=out)
 
 
 # The command table: name -> (function, help).
@@ -207,6 +236,7 @@ COMMANDS = {
     ),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
