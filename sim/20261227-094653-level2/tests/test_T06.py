@@ -1,7 +1,6 @@
 import json
 import threading
 import unittest
-import urllib.error
 import urllib.request
 
 from shelf import config, models, routes, server
