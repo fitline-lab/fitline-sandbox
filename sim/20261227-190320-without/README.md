@@ -13,9 +13,10 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /books`: add a book, optionally with an ISBN.
 - `GET /authors`: each author with the number of books.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
-- `GET /members`: the members. `?suspended=yes` gives only the suspended ones.
+- `GET /members`: the members. `?suspended=yes` gives only suspended members.
 - `POST /members`: add a member.
-- `POST /members/suspend`: suspend a member (`{"id", "suspended"}`; `suspended` is true by default, false ends the suspension).
+- `POST /members/email`: set a member's email address.
+- `POST /members/suspend`: suspend a member (`{"id", "suspended"}`).
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
 - `POST /loans/renew`: renew a loan, moving its due day later.
@@ -34,11 +35,12 @@ Run `python3 -m shelf.cli <command>`.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
-- `suspend ID`: suspend a member.
-- `unsuspend ID`: let a suspended member borrow again.
-- `suspended`: list the suspended members.
-- `overdue [DATE]`: list the loans due before DATE (today by default).
-- `renew BOOK_ID`: renew a loan, moving its due day later.
+ - `email MEMBER_ID ADDRESS`: set a member's email address.
+ - `suspend ID`: suspend a member.
+ - `unsuspend ID`: let a suspended member borrow again.
+ - `suspended`: list the suspended members.
+ - `overdue [DATE]`: list the loans due before DATE (today by default).
+ - `renew BOOK_ID`: renew a loan, moving its due day later.
 
 ## Tests
 
