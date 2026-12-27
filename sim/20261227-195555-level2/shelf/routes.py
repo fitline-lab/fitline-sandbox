@@ -229,7 +229,7 @@ def renew_loan(body, query):
 
 def overdue_loans(body, query):
     try:
-        value = (body or {}).get("on") if body is not None else None
+        value = query.get("on") or ((body or {}).get("on") if body is not None else None)
         on = models.parse_date(value or models.today().isoformat())
     except ValueError as err:
         return 400, {"error": str(err)}

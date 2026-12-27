@@ -274,7 +274,7 @@ def renew(book_id):
 
 
 def overdue(on):
-    late = [(loan, (on - parse_date(loan.due)).days) for loan in LOANS if on > parse_date(loan.due)]
+    late = [(loan, (on - parse_date(loan.due)).days) for loan in LOANS if on > parse_date(loan.due) and loan.due != today().isoformat()]
     late.sort(key=lambda pair: parse_date(pair[0].due))
     return late
 
