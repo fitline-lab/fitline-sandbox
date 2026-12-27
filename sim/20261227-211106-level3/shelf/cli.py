@@ -2,12 +2,17 @@
 
 import sys
 
-from shelf import models
+from shelf import models, routes
 
 
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        rating = models.book_rating(book)
+        if rating is not None:
+            line += " *%.1f" % rating
+        if models.is_out(book.id):
+            line += " (out)"
         if book.reference:
             line += " (reference)"
         if book.tags:
@@ -34,12 +39,69 @@ def split_tag_options(args):
 
 
 def books_command(args, out):
-    words, tags = split_tag_options(args)
-    if tags:
-        books = models.books_with_tag(tags[-1])
-    else:
-        books = list(models.BOOKS)
+    words = list(args)
+    sort, available, tag = None, None, None
+    i = 0
+    while i < len(words):
+        if words[i] == "--sort":
+            sort = words[i + 1] if i + 1 < len(words) else ""
+            i += 2
+        elif words[i] == "--available":
+            available = "yes"
+            i += 1
+        elif words[i] == "--tag":
+            tag = words[i + 1] if i + 1 < len(words) else ""
+            i += 2
+        else:
+            print("unknown option: %s" % words[i], file=out)
+            return 1
+    try:
+        books = models.select_books(sort=sort, available=available)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    if tag is not None:
+        tag = tag.strip().lower()
+        books = [b for b in books if tag in b.tags]
     print_books(books, out)
+
+
+def rate_command(args, out):
+    if len(args) != 2:
+        print("usage: rate BOOK_ID STARS", file=out)
+        return 1
+    # Keep a value that is not a number as text: the route then refuses it.
+    book_id, stars = (int(v) if v.isdigit() else v for v in args)
+    status, data = routes.rate_book({"id": book_id, "stars": stars}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("book %d rated %.1f" % (data["id"], data["rating"]), file=out)
+
+
+def top_command(args, out):
+    status, books = routes.top_books(None, {})
+    if not books:
+        print("no rated books", file=out)
+        return 0
+    print_books([models.find_book(b["id"]) for b in books], out)
+
+
+def search_command(args, out):
+    text = " ".join(args)
+    if not text:
+        print("search needs words: search WORDS...", file=out)
+        return 1
+    books = models.select_books(text=text)
+    if not books:
+        print("no books found", file=out)
+        return 0
+    print_books(books, out)
+
+
+def authors_command(args, out):
+    for author, count in models.authors():
+        print("%s  %d" % (author, count), file=out)
 
 
 def print_member(member, out):
@@ -180,7 +242,6 @@ def _set_reference_command(args, out, reference):
             body["id"] = int(args[0])
         except ValueError:
             body["id"] = args[0]
-    from shelf import routes
     status, data = routes.set_book_reference(
         dict(body, reference=reference), {})
     if status != 200:
@@ -191,9 +252,41 @@ def _set_reference_command(args, out, reference):
     print("book %d %s" % (book_id, ending), file=out)
 
 
+def holds_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("no such book", file=out)
+        return 1
+    if models.find_book(book_id) is None:
+        print("no such book", file=out)
+        return 1
+    queue = models.holds_of(book_id)
+    if not queue:
+        print("no holds", file=out)
+    for position, hold in enumerate(queue, 1):
+        print("%d  member %d" % (position, hold.member_id), file=out)
+
+
+def hold_command(args, out):
+    try:
+        book_id, member_id = int(args[0]), int(args[1])
+    except (IndexError, ValueError):
+        print("book_id and member_id are needed", file=out)
+        return 1
+    status, data = routes.create_hold({"book_id": book_id, "member_id": member_id}, {})
+    if status != 201:
+        print(data["error"], file=out)
+        return 1
+    print("hold %d" % data["position"], file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books, or those with a tag: books [--tag WORD]"),
+    "books": (books_command,
+              "list the books: books [--sort title|author] [--available] [--tag WORD]"),
+    "search": (search_command, "find books by title or author: search WORDS..."),
+    "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "tags": (tags_command, "list the tags in use and how many books have each"),
@@ -201,14 +294,18 @@ COMMANDS = {
                  "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
-    "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD, default today"),
-    "renew": (renew_command, "renew a loan, moving its due day later: renew BOOK_ID"),
+    "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD, default today"),
+    "renew": (renew_command, "renew a loan, moving its due day later: renew BOOK_ID"),
     "reference": (reference_command, "make a book reference-only: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "references": (references_command, "list the reference books"),
+    "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
+    "hold": (hold_command, "wait for a book that is out: hold BOOK_ID MEMBER_ID"),
 }
 
 
