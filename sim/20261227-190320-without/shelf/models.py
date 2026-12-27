@@ -20,6 +20,7 @@ class Book:
     title: str
     author: str
     isbn: str | None = None
+    damage: str | None = None
 
 
 BOOKS = []
@@ -105,8 +106,9 @@ def lend(book_id, member_id):
     return loan
 
 
-def give_back(book_id):
-    """End the book's loan and return it."""
+def give_back(book_id, damage=None):
+    """End the book's loan, optionally marking the book damaged."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    find_book(book_id).damage = damage
     return loan
