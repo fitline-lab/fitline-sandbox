@@ -8,24 +8,61 @@ from shelf import config, models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if models.is_out(book.id):
+            line += " (out)"
         print(line, file=out)
 
 
+BOOKS_USAGE = "usage: books [--sort title|author] [--available]"
+
+
 def books_command(args, out):
-    books = list(models.BOOKS)
+    sort, available = None, None
+    args = list(args)
+    i = 0
+    while i < len(args):
+        if args[i] == "--sort" and i + 1 < len(args):
+            sort = args[i + 1]
+            i += 2
+        elif args[i] == "--available":
+            available = True
+            i += 1
+        else:
+            print(BOOKS_USAGE, file=out)
+            return 2
+    try:
+        books = models.find_books(None, sort, available)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
     print_books(books, out)
+
+
+def search_command(args, out):
+    books = models.find_books(" ".join(args))
+    if not books:
+        print("no books found", file=out)
+        return 0
+    print_books(books, out)
+
+
+def authors_command(args, out):
+    for name, count in models.authors():
+        print("%s  %d" % (name, count), file=out)
 
 
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.email:
+            line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
         print(line, file=out)
 
 
 def suspended_command(args, out):
-    for member in sorted(models.MEMBERS, key=lambda m: m.id):
+    for member in models.MEMBERS:
         if member.suspended:
             print("%d  %s" % (member.id, member.name), file=out)
 
@@ -40,10 +77,7 @@ def set_suspended_command(args, out, suspended):
     if member is None:
         print("no such member", file=out)
         return 1
-    if suspended:
-        print("member %d suspended" % member.id, file=out)
-    else:
-        print("member %d can borrow again" % member.id, file=out)
+    print("member %d %s" % (member.id, "suspended" if suspended else "can borrow again"), file=out)
 
 
 def suspend_command(args, out):
@@ -84,14 +118,32 @@ def isbn_command(args, out):
 
 
 def add_member_command(args, out):
+    args = list(args)
+    email = None
+    if "--email" in args:
+        index = args.index("--email")
+        email = args[index + 1] if index + 1 < len(args) else None
+        del args[index:index + 2]
     try:
-        member = models.add_member(" ".join(args))
+        member = models.add_member(" ".join(args), email)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
     print("added member %d" % member.id, file=out)
 
 
+def email_command(args, out):
+    member_id = int(args[0]) if args and args[0].isdigit() else None
+    member = models.find_member(member_id)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    try:
+        member.email = models.clean_email(args[1] if len(args) > 1 else None, member)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("member %d has email %s" % (member.id, member.email), file=out)
 def overdue_command(args, out):
     on = args[0] if args else models.today_text()
     try:
@@ -165,12 +217,15 @@ def hold_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books"),
+    "books": (books_command, "list the books: books [--sort title|author] [--available]"),
+    "search": (search_command, "find books by title or author: search WORDS..."),
+    "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "email": (email_command, "set a member's address: email MEMBER_ID ADDRESS"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
