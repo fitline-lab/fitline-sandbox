@@ -24,6 +24,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /authors`: the authors; `GET /books` takes `q`, `sort`, `available` and `per_page`.
 - `GET /log`, `POST /log/clear`: the library's log.
 - `GET /books/damaged`, `POST /books/repair`: the damaged books, and their repair.
+- `GET /fines`: who owes money.
+- `POST /payments`: pay a fine.
 - `GET /history`: the loans, also ended ones.
 - `GET /stats`: the library's numbers.
 
@@ -50,6 +52,8 @@ Run `python3 -m shelf.cli <command>`.
 - `clear-log`: empty the log.
 - `damaged`: list the damaged books.
 - `repair ID`: mark a book as repaired.
+- `fines`: list who owes fines.
+- `pay MEMBER_ID AMOUNT`: pay a fine.
 - `history MEMBER_ID`: what a member had.
 - `stats`: count the library.
 
