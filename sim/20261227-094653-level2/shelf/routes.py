@@ -18,6 +18,24 @@ def post_loan(body, query):
     return 201, {"book_id": loan.book_id, "member_id": loan.member_id}
 
 
+def create_book(body, query):
+    """Create a book from the request body."""
+    if not isinstance(body, dict):
+        return 400, {"error": "bad request"}
+
+    title = body.get("title")
+    if (
+        not isinstance(title, str)
+        or not title
+        or len(title) > config.MAX_TITLE_LENGTH
+        or "author" not in body
+    ):
+        return 400, {"error": "bad request"}
+
+    book = models.add_book(title, body["author"])
+    return 201, book._asdict()
+
+
 def list_books(body, query):
     """GET /books: one page of books. ?page=N counts from 1."""
     try:
@@ -34,5 +52,6 @@ def list_books(body, query):
 # The route table: (method, path, handler). Add new routes at the end.
 ROUTES = [
     ("GET", "/books", list_books),
+    ("POST", "/books", create_book),
     ("POST", "/loans", post_loan),
 ]
