@@ -29,6 +29,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /holds`, `GET /holds`, `POST /holds/cancel`: wait for a book that is out.
 - `GET /history`: the loans, also ended ones.
 - `GET /stats`: the library's numbers.
+- `GET /fines`: who owes money.
+- `POST /payments`: pay a fine.
 
 ## Commands
 
@@ -60,6 +62,8 @@ Run `python3 -m shelf.cli <command>`.
 - `hold BOOK_ID MEMBER_ID`: wait for a book.
 - `history MEMBER_ID`: what a member had.
 - `stats`: count the library.
+- `fines`: list who owes fines.
+- `pay MEMBER_ID AMOUNT`: pay a fine.
 
 ## Tests
 
