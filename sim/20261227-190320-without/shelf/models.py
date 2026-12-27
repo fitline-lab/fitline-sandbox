@@ -1,7 +1,7 @@
 """Data classes and the in-memory stores."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from shelf import config
@@ -45,14 +45,31 @@ class Book:
     author: str
     isbn: str | None = None
     damage: str | None = None
+    tags: list = field(default_factory=list)
 
 
 BOOKS = []
 STORES.append(BOOKS)
 
 
-def add_book(title, author, isbn=None):
-    """Add a book and return it."""
+def normalize_tags(tags):
+    """Check a book's tags and return them as words: stripped, lower case, each once."""
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    words = []
+    for tag in tags:
+        word = tag.strip().lower()
+        if not word or any(c.isspace() for c in word) or len(word) > config.MAX_TAG_LENGTH:
+            raise ValueError("tags must be a list of words")
+        if word not in words:
+            words.append(word)
+    if len(words) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return words
+
+
+def add_book(title, author, isbn=None, tags=None):
+    """Add a book and return it. tags is a list of words, or None."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
@@ -63,7 +80,8 @@ def add_book(title, author, isbn=None):
             raise ValueError("that is not an isbn")
         if find_isbn(isbn) is not None:
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    words = normalize_tags([] if tags is None else tags)
+    book = Book(len(BOOKS) + 1, title, author, isbn, None, words)
     BOOKS.append(book)
     return book
 
@@ -82,10 +100,26 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+def books_tagged(tag):
+    """The books with this tag, ignoring case."""
+    tag = tag.strip().lower()
+    return [b for b in BOOKS if tag in b.tags]
+
+
+def tag_counts():
+    """Each tag in use with the number of books that have it: (tag, count), most used first."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+
+
 @dataclass
 class Member:
     id: int
     name: str
+    email: str = None
     suspended: bool = False
 
 
@@ -93,13 +127,29 @@ MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def clean_email(email, member=None):
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    local, at, domain = email.partition("@")
+    if (not local or not at or not domain or "@" in domain
+            or any(char.isspace() for char in email)
+            or len(email) > config.MAX_EMAIL_LENGTH):
+        raise ValueError("that is not an email address")
+    if any(m.email == email and m is not member for m in MEMBERS):
+        raise ValueError("the email is taken")
+    return email
+
+
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    if email is not None:
+        email = clean_email(email)
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
     return member
 
@@ -110,7 +160,6 @@ def find_member(member_id):
 
 
 def set_suspended(member_id, suspended):
-    """Suspend or unsuspend a member and return the member, or None if there is none."""
     member = find_member(member_id)
     if member is not None:
         member.suspended = bool(suspended)
@@ -118,7 +167,6 @@ def set_suspended(member_id, suspended):
 
 
 def loan_count(member_id):
-    """How many books the member has out now."""
     return sum(1 for l in LOANS if l.member_id == member_id)
 
 
