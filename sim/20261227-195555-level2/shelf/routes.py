@@ -118,6 +118,31 @@ def create_return(body, query):
     return 200, answer
 
 
+def log_json(entry):
+    return {"number": entry.number, "what": entry.what}
+
+
+def list_log(body, query):
+    kind = query.get("kind")
+    if kind is not None and kind not in ("books", "members", "loans"):
+        return 400, {"error": "kind must be books, members or loans"}
+    entries = models.LOGS
+    if kind == "books":
+        entries = [entry for entry in entries if entry.what.startswith("added book ")]
+    elif kind == "members":
+        entries = [entry for entry in entries if entry.what.startswith("added member ")]
+    elif kind == "loans":
+        entries = [entry for entry in entries
+                   if entry.what.startswith("lent book ") or entry.what.startswith("book ")]
+    return 200, [log_json(entry) for entry in reversed(entries)]
+
+
+def clear_log(body, query):
+    count = len(models.LOGS)
+    models.LOGS.clear()
+    return 200, {"cleared": count}
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
@@ -129,4 +154,6 @@ ROUTES = [
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
 ]

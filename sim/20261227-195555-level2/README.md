@@ -17,6 +17,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
+- `GET /log`: list the newest library log entries.
+- `POST /log/clear`: clear the library log.
 
 ## Commands
 
@@ -31,6 +33,8 @@ Run `python3 -m shelf.cli <command>`.
 - `references`: list the reference books.
 - `reference ID`: make a book reference-only.
 - `unreference ID`: make a reference book lendable.
+- `log [KIND]`: show the library log.
+- `clear-log`: clear the library log.
 
 ## Tests
 
