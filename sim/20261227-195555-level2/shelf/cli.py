@@ -123,6 +123,8 @@ def tags_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.email:
+            line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
         print(line, file=out)
@@ -205,7 +207,7 @@ def overdue_command(args, out):
         print("nothing is overdue", file=out)
         return 0
     for loan, days in late:
-        print("%d due %s (%d days late)" % (loan.book_id, loan.due, days), file=out)
+        print("book %d  member %d  due %s  %d days late" % (loan.book_id, loan.member_id, loan.due, days), file=out)
 
 
 def suspended_command(args, out):
