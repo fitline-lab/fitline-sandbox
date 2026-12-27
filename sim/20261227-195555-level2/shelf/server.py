@@ -10,7 +10,7 @@ from shelf import config, routes
 def dispatch(method, target, body=None):
     """Find the route for method and target and call it. Return (status, data)."""
     url = urlsplit(target)
-    query = dict(parse_qsl(url.query, keep_blank_values=True))
+    query = dict(parse_qsl(url.query))
     for route_method, route_path, handler in routes.ROUTES:
         if route_method == method and route_path == url.path:
             return handler(body, query)
