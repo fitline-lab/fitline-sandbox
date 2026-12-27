@@ -12,6 +12,7 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "available": not models.is_out(book.id),
         "isbn": book.isbn,
     }
 
@@ -36,10 +37,33 @@ def loan_json(loan):
 
 
 def list_books(body, query):
-    books = list(models.BOOKS)
+    sort = query.get("sort")
+    if sort is not None and sort not in ("title", "author"):
+        return 400, {"error": "sort must be title or author"}
+    available = query.get("available")
+    if available not in (None, "yes", "no"):
+        return 400, {"error": "available must be yes or no"}
+    size = config.PAGE_SIZE
+    if "per_page" in query:
+        try:
+            size = int(query["per_page"])
+        except ValueError:
+            size = 0
+        if not 1 <= size <= config.MAX_PAGE_SIZE:
+            message = "per_page must be a number from 1 to %d" % config.MAX_PAGE_SIZE
+            return 400, {"error": message}
+    books = models.find_books(
+        query.get("q"),
+        sort,
+        None if available is None else available == "yes",
+    )
     page = max(int(query.get("page") or "1"), 1)
-    start = (page - 1) * config.PAGE_SIZE
-    return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+    start = (page - 1) * size
+    return 200, [book_json(b) for b in books[start:start + size]]
+
+
+def list_authors(body, query):
+    return 200, [{"author": name, "books": count} for name, count in models.authors()]
 
 
 def create_book(body, query):
@@ -157,6 +181,7 @@ def list_overdue(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("GET", "/authors", list_authors),
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
