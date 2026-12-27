@@ -10,6 +10,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 - `GET /books`: the books, a page at a time. Query: `q=TEXT` (title or author contains it),
   `sort=title|author`, `available=yes|no`, `tag=WORD` (only the books with that tag), `per_page=N` (1 to 50), `page=N`.
+- `GET /books/damaged`: the damaged books.
+- `POST /books/repair`: repair a damaged book.
 - `POST /books`: add a book, optionally with an ISBN and an optional `"tags"` list.
 - `POST /books/update`: change a book's `title`, `author` and/or `tags` (`{"id", ...}`).
 - `POST /books/remove`: remove a book that is not out (`{"id"}`).
@@ -53,6 +55,8 @@ Run `python3 -m shelf.cli <command>`.
 - `clear-log`: clear the library log.
 - `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]...`: add a book, with an optional ISBN and any number of tags.
 - `isbn NUMBER`: find a book by ISBN.
+- `damaged`: list damaged books.
+- `repair ID`: repair a book.
 - `add-member NAME`: add a member.
 - `rate BOOK_ID STARS`: rate a book from 1 to 5 stars.
 - `top`: list the best rated books.

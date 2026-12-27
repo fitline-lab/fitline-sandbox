@@ -17,6 +17,7 @@ def book_json(book):
         "ratings": count,
         "available": not models.is_out(book.id),
         "isbn": book.isbn,
+        "damage": book.damage,
         "tags": list(book.tags),
     }
 
@@ -115,6 +116,20 @@ def remove_book(body, query):
 
 def list_removed(body, query):
     return 200, [book_json(b) for b in models.REMOVED]
+
+
+def list_damaged(body, query):
+    return 200, [book_json(b) for b in models.BOOKS if b.damage is not None]
+
+
+def repair_book(body, query):
+    book = models.find_book((body or {}).get("id"))
+    if book is None:
+        return 404, {"error": "no such book"}
+    if book.damage is None:
+        return 409, {"error": "the book is not damaged"}
+    book.damage = None
+    return 200, book_json(book)
 
 
 def list_authors(body, query):
@@ -235,6 +250,8 @@ def create_loan(body, query):
         return 404, {"error": "no such member"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
+    if models.find_book(book_id).damage is not None:
+        return 409, {"error": "the book is damaged"}
     queue = models.holds_for(book_id)
     if queue and queue[0].member_id != member_id:
         return 409, {"error": "the book is on hold for another member"}
@@ -263,12 +280,19 @@ def create_return(body, query):
     loan = models.find_loan(book_id)
     if loan is None:
         return 404, {"error": "the book is not out"}
+    damage = body.get("damage")
+    if damage is not None:
+        damage = str(damage).strip()
+        if not 1 <= len(damage) <= config.MAX_DAMAGE_LENGTH:
+            return 400, {"error": "damage must be a short text"}
     fine = models.fine_for(loan, on)
-    models.give_back(book_id, on)
+    models.give_back(book_id, on, damage)
     models.charge(loan.member_id, fine)
     answer = dict(loan_json(loan), fine=fine)
     queue = models.holds_for(book_id)
     answer["next_member"] = queue[0].member_id if queue else None
+    if "damage" in body:
+        return 200, {"book_id": loan.book_id, "member_id": loan.member_id}
     return 200, answer
 
 
@@ -407,6 +431,8 @@ ROUTES = [
     ("POST", "/books/update", update_book),
     ("POST", "/books/remove", remove_book),
     ("GET", "/books/removed", list_removed),
+    ("GET", "/books/damaged", list_damaged),
+    ("POST", "/books/repair", repair_book),
     ("GET", "/authors", list_authors),
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),

@@ -52,6 +52,7 @@ class Book:
     author: str
     isbn: str | None = None
     tags: list = field(default_factory=list)
+    damage: str | None = None
 
 
 BOOKS = []
@@ -313,11 +314,14 @@ def lend(book_id, member_id, on=None):
     return loan
 
 
-def give_back(book_id, on=None):
+def give_back(book_id, on=None, damage=None):
     """End the book's loan on the day on (today when None; checked by the caller) and return the loan."""
     returned = today_text() if on is None else parse_date(on).isoformat()
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    book = find_book(book_id)
+    if book is not None:
+        book.damage = damage
     add_log("book %d came back" % book_id)
     record = next((r for r in reversed(HISTORY)
                    if r.book_id == book_id and r.returned is None), None)
