@@ -15,6 +15,7 @@ def book_json(book):
         "author": book.author,
         "rating": rating,
         "ratings": count,
+        "isbn": book.isbn,
     }
 
 
@@ -55,7 +56,7 @@ def _rated_at_least(book, minimum):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"))
+        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
@@ -76,6 +77,13 @@ def rate_book(body, query):
 
 def top_books(body, query):
     return 200, [book_json(b) for b in models.top_rated()]
+
+
+def find_book_by_isbn(body, query):
+    book = models.find_isbn(query.get("isbn"))
+    if book is None:
+        return 404, {"error": "no such book"}
+    return 200, book_json(book)
 
 
 def list_members(body, query):
@@ -129,6 +137,7 @@ ROUTES = [
     ("POST", "/books", create_book),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", top_books),
+    ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
     ("GET", "/loans", list_loans),
