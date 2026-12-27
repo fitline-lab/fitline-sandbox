@@ -47,6 +47,9 @@ def list_books(body, query):
     available = query.get("available")
     if available not in (None, "yes", "no"):
         return 400, {"error": "available must be yes or no"}
+    reference = query.get("reference")
+    if reference not in (None, "yes", "no"):
+        return 400, {"error": "reference must be yes or no"}
     if available is not None:
         available = available == "yes"
     size = config.PAGE_SIZE
@@ -62,13 +65,8 @@ def list_books(body, query):
     if "tag" in query:
         wanted = query["tag"].strip().lower()
         books = [b for b in books if wanted in b.tags]
-    reference = query.get("reference")
-    if reference == "yes":
-        books = [book for book in books if book.reference]
-    elif reference == "no":
-        books = [book for book in books if not book.reference]
-    elif reference is not None:
-        return 400, {"error": "reference must be yes or no"}
+    if reference is not None:
+        books = [book for book in books if book.reference == (reference == "yes")]
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * size
     return 200, [book_json(b) for b in books[start:start + size]]
@@ -159,10 +157,10 @@ def create_loan(body, query):
     member = models.find_member(member_id)
     if member is None:
         return 404, {"error": "no such member"}
-    if models.find_book(book_id).reference:
-        return 409, {"error": "the book stays in the library"}
     if member.suspended:
         return 409, {"error": "the member is suspended"}
+    if models.find_book(book_id).reference:
+        return 409, {"error": "the book stays in the library"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
     if models.loans_of(member_id) >= config.MAX_LOANS:
@@ -194,6 +192,30 @@ def create_return(body, query):
     answer = loan_json(loan)
     return 200, answer
 
+
+def log_json(entry):
+    return {"number": entry.number, "what": entry.what}
+
+
+def list_log(body, query):
+    kind = query.get("kind")
+    if kind is not None and kind not in ("books", "members", "loans"):
+        return 400, {"error": "kind must be books, members or loans"}
+    entries = models.LOGS
+    if kind == "books":
+        entries = [entry for entry in entries if entry.what.startswith("added book ")]
+    elif kind == "members":
+        entries = [entry for entry in entries if entry.what.startswith("added member ")]
+    elif kind == "loans":
+        entries = [entry for entry in entries
+                   if entry.what.startswith("lent book ") or entry.what.startswith("book ")]
+    return 200, [log_json(entry) for entry in reversed(entries)]
+
+
+def clear_log(body, query):
+    count = len(models.LOGS)
+    models.LOGS.clear()
+    return 200, {"cleared": count}
 
 def create_renewal(body, query):
     body = body or {}
@@ -238,5 +260,7 @@ ROUTES = [
     ("POST", "/loans/renew", create_renewal),
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
     ("POST", "/members/suspend", suspend_member),
 ]

@@ -196,6 +196,30 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def log_command(args, out):
+    kind = args[0] if args else None
+    if len(args) > 1 or (kind is not None and kind not in ("books", "members", "loans")):
+        print("kind must be books, members or loans", file=out)
+        return 1
+    entries = models.LOGS
+    if kind == "books":
+        entries = [entry for entry in entries if entry.what.startswith("added book ")]
+    elif kind == "members":
+        entries = [entry for entry in entries if entry.what.startswith("added member ")]
+    elif kind == "loans":
+        entries = [entry for entry in entries
+                   if entry.what.startswith("lent book ") or entry.what.startswith("book ")]
+    if not entries:
+        print("the log is empty", file=out)
+    else:
+        for entry in reversed(entries):
+            print("%d  %s" % (entry.number, entry.what), file=out)
+
+
+def clear_log_command(args, out):
+    count = len(models.LOGS)
+    models.LOGS.clear()
+    print("cleared %d entries" % count, file=out)
 def email_command(args, out):
     try:
         member_id = int(args[0])
@@ -269,6 +293,8 @@ COMMANDS = {
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
     "renew": (renew_command, "renew a loan for LOAN_DAYS more: renew BOOK_ID"),
+    "log": (log_command, "show the log: log [KIND]"),
+    "clear-log": (clear_log_command, "clear the log"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a member borrow again: unsuspend ID"),
