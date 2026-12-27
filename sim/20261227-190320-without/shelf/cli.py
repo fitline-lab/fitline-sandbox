@@ -22,14 +22,40 @@ def split_tags(args):
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if models.is_out(book.id):
+            line += " (out)"
         if book.tags:
             line += " [%s]" % ", ".join(book.tags)
         print(line, file=out)
 
 
+BOOKS_USAGE = "usage: books [--sort title|author] [--available]"
+
+
 def books_command(args, out):
-    _, tags = split_tags(args)
-    books = models.books_tagged(tags[0]) if tags else list(models.BOOKS)
+    sort, available, tag = None, None, None
+    args = list(args)
+    i = 0
+    while i < len(args):
+        if args[i] == "--sort" and i + 1 < len(args):
+            sort = args[i + 1]
+            i += 2
+        elif args[i] == "--available":
+            available = True
+            i += 1
+        elif args[i] == "--tag" and i + 1 < len(args):
+            tag = args[i + 1].strip().lower()
+            i += 2
+        else:
+            print(BOOKS_USAGE, file=out)
+            return 2
+    try:
+        books = models.find_books(None, sort, available)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    if tag is not None:
+        books = [b for b in books if tag in b.tags]
     print_books(books, out)
 
 
@@ -38,10 +64,55 @@ def tags_command(args, out):
         print("%s  %d" % (tag, count), file=out)
 
 
+def search_command(args, out):
+    books = models.find_books(" ".join(args))
+    if not books:
+        print("no books found", file=out)
+        return 0
+    print_books(books, out)
+
+
+def authors_command(args, out):
+    for name, count in models.authors():
+        print("%s  %d" % (name, count), file=out)
+
+
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.suspended:
+            line += " (suspended)"
         print(line, file=out)
+
+
+def suspended_command(args, out):
+    for member in sorted(models.MEMBERS, key=lambda m: m.id):
+        if member.suspended:
+            print("%d  %s" % (member.id, member.name), file=out)
+
+
+def set_suspended_command(args, out, suspended):
+    try:
+        member_id = int(args[0])
+    except (IndexError, ValueError):
+        print("no such member", file=out)
+        return 1
+    member = models.set_suspended(member_id, suspended)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    if suspended:
+        print("member %d suspended" % member.id, file=out)
+    else:
+        print("member %d can borrow again" % member.id, file=out)
+
+
+def suspend_command(args, out):
+    return set_suspended_command(args, out, True)
+
+
+def unsuspend_command(args, out):
+    return set_suspended_command(args, out, False)
 
 
 def loans_command(args, out):
@@ -119,13 +190,18 @@ def renew_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books, or those with a tag: books [--tag WORD]"),
+    "books": (books_command, "list the books: books [--sort title|author] [--available] [--tag WORD]"),
     "tags": (tags_command, "list the tags and how many books have each: tags"),
+    "search": (search_command, "find books by title or author: search WORDS..."),
+    "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]..."),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "suspend": (suspend_command, "suspend a member: suspend ID"),
+    "unsuspend": (unsuspend_command, "let a member borrow again: unsuspend ID"),
+    "suspended": (suspended_command, "list the suspended members"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
     "renew": (renew_command, "renew a loan: renew BOOK_ID"),
 }

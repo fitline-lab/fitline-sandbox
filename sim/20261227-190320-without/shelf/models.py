@@ -118,6 +118,7 @@ def tag_counts():
 class Member:
     id: int
     name: str
+    suspended: bool = False
 
 
 MEMBERS = []
@@ -138,6 +139,19 @@ def add_member(name):
 def find_member(member_id):
     """The member with this id, or None."""
     return next((m for m in MEMBERS if m.id == member_id), None)
+
+
+def set_suspended(member_id, suspended):
+    """Suspend or unsuspend a member and return the member, or None if there is none."""
+    member = find_member(member_id)
+    if member is not None:
+        member.suspended = bool(suspended)
+    return member
+
+
+def loan_count(member_id):
+    """How many books the member has out now."""
+    return sum(1 for l in LOANS if l.member_id == member_id)
 
 
 @dataclass
@@ -171,6 +185,45 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+def is_out(book_id):
+    """True when the book is lent now."""
+    return find_loan(book_id) is not None
+
+
+def find_books(text=None, sort=None, available=None):
+    """The books that match, in the order asked for.
+
+    text: only books whose title or author contains it, ignoring case.
+    sort: "title" or "author", ignoring case, equal ones by id. None keeps id order.
+    available: True for the books not lent, False for the lent ones, None for all.
+    """
+    if sort not in (None, "title", "author"):
+        raise ValueError("sort must be title or author")
+    books = list(BOOKS)
+    if text is not None:
+        needle = text.lower()
+        books = [b for b in books if needle in b.title.lower() or needle in b.author.lower()]
+    if available is not None:
+        books = [b for b in books if (not is_out(b.id)) == available]
+    if sort is not None:
+        books.sort(key=lambda b: (getattr(b, sort).lower(), b.id))
+    return books
+
+
+def authors():
+    """Each author once, as (name, number of books), by name ignoring case.
+
+    The name is spelled as the first book of that author spells it.
+    """
+    found = {}
+    for book in BOOKS:
+        key = book.author.lower()
+        if key not in found:
+            found[key] = [book.author, 0]
+        found[key][1] += 1
+    return [tuple(found[key]) for key in sorted(found)]
 
 
 def renew(book_id):
