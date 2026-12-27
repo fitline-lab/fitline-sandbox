@@ -19,6 +19,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /members`: the members.
 - `POST /members`: add a member.
 - `POST /members/email`: set a member's email address.
+- `GET /members?suspended=yes`: only the suspended members.
+- `POST /members/suspend`: suspend a member (`{"id", "suspended"}`; `suspended` defaults to true, false lifts it).
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book (an optional `on` date, default today; due 14 days later).
 - `POST /loans/renew`: renew a loan, moving its due day 14 days later (at most 2 times).
@@ -28,6 +30,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /payments`: pay part of a member's fines (`{"member_id", "amount"}`, amount in cents).
 - `GET /log`: show the library log, optionally filtered by kind.
 - `POST /log/clear`: clear the library log.
+- `GET /holds?book_id=N`: the queue of holds on a book, oldest first.
+- `POST /holds`: wait for a book that is out (`{"book_id", "member_id"}`).
+- `POST /holds/cancel`: give up a hold (`{"book_id", "member_id"}`).
 - `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to 5.
 - `GET /books/top`: the best rated books.
 
@@ -57,6 +62,8 @@ Run `python3 -m shelf.cli <command>`.
 - `fines`: list the members who owe fines, the most first.
 - `pay MEMBER_ID AMOUNT`: pay part of a member's fines (AMOUNT in cents), printing what is left.
 - `email MEMBER_ID ADDRESS`: set a member's email address.
+- `holds BOOK_ID`: list the holds on a book, in queue order.
+- `hold BOOK_ID MEMBER_ID`: wait for a book that is out.
 
 ## Tests
 
