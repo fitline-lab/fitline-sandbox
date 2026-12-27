@@ -26,6 +26,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /holds`: wait for a book that is out (`{"book_id", "member_id"}`); the answer gives the place in the queue (1 is next).
 - `GET /holds?book_id=N`: the queue of holds on a book, the oldest first.
 - `POST /holds/cancel`: give up a hold (`{"book_id", "member_id"}`).
+- `GET /fines`: the members who owe money, the most first.
+- `POST /payments`: pay toward what a member owes (`member_id`, `amount` in cents).
 
 ## Commands
 
@@ -40,14 +42,16 @@ Run `python3 -m shelf.cli <command>`.
 - `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]...`: add a book, with an optional ISBN and any number of tags.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
- - `email MEMBER_ID ADDRESS`: set a member's email address.
- - `suspend ID`: suspend a member.
- - `unsuspend ID`: let a suspended member borrow again.
- - `suspended`: list the suspended members.
- - `overdue [DATE]`: list the loans due before DATE (today by default).
- - `renew BOOK_ID`: renew a loan, moving its due day later.
- - `holds BOOK_ID`: list the holds on a book, the oldest first.
- - `hold BOOK_ID MEMBER_ID`: put a member on the hold queue of a book.
+- `email MEMBER_ID ADDRESS`: set a member's email address.
+- `suspend ID`: suspend a member.
+- `unsuspend ID`: let a suspended member borrow again.
+- `suspended`: list the suspended members.
+- `overdue [DATE]`: list the loans due before DATE (today by default).
+- `renew BOOK_ID`: renew a loan, moving its due day later.
+- `holds BOOK_ID`: list the holds on a book, the oldest first.
+- `hold BOOK_ID MEMBER_ID`: put a member on the hold queue of a book.
+- `fines`: list the members who owe money, the most first.
+- `pay MEMBER_ID AMOUNT`: pay toward a member's fine (amount in cents).
 
 ## Tests
 
