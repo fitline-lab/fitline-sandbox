@@ -5,6 +5,28 @@ import sys
 from shelf import models
 
 
+def split_options(args):
+    """Split the arguments into (the plain words, the --tag values, the --isbn value).
+
+    A --tag or --isbn with no value gives "" (a value that is then refused).
+    The --isbn value is None when there is no --isbn.
+    """
+    words, tags, isbn = [], [], None
+    args = list(args)
+    i = 0
+    while i < len(args):
+        if args[i] == "--tag":
+            tags.append(args[i + 1] if i + 1 < len(args) else "")
+            i += 2
+        elif args[i] == "--isbn":
+            isbn = args[i + 1] if i + 1 < len(args) else ""
+            i += 2
+        else:
+            words.append(args[i])
+            i += 1
+    return words, tags, isbn
+
+
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
@@ -12,11 +34,14 @@ def print_books(books, out):
             line += " (out)"
         if book.reference:
             line += " (reference)"
+        # The tags come last, so the line ends with them.
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
         print(line, file=out)
 
 
 def books_command(args, out):
-    sort, available = None, None
+    sort, available, tags = None, None, []
     index = 0
     while index < len(args):
         arg = args[index]
@@ -31,11 +56,22 @@ def books_command(args, out):
                 return 1
         elif arg == "--available":
             available = True
+        elif arg == "--tag":
+            index += 1
+            tags.append(args[index] if index < len(args) else "")
         else:
             print("unknown option: %s" % arg, file=out)
             return 1
         index += 1
-    print_books(models.find_books(sort=sort, available=available), out)
+    try:
+        wanted = models.clean_tags(tags)
+    except ValueError as err:
+        print("not listed: %s" % err, file=out)
+        return 1
+    books = models.find_books(sort=sort, available=available)
+    if wanted:
+        books = [b for b in books if all(t in b.tags for t in wanted)]
+    print_books(books, out)
 
 
 def search_command(args, out):
@@ -51,9 +87,16 @@ def authors_command(args, out):
         print("%s  %d" % (name, count), file=out)
 
 
+def tags_command(args, out):
+    for tag, count in models.tag_counts():
+        print("%s  %d" % (tag, count), file=out)
+
+
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.suspended:
+            line += " (suspended)"
         print(line, file=out)
 
 
@@ -85,16 +128,40 @@ def change_reference_command(args, out, reference):
           file=out)
 
 
+def _change_suspension(args, out, suspended):
+    try:
+        member = models.find_member(int(args[0]))
+    except (IndexError, ValueError):
+        member = None
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    models.set_suspended(member, suspended)
+    if suspended:
+        print("member %d suspended" % member.id, file=out)
+    else:
+        print("member %d can borrow again" % member.id, file=out)
+
+
+def suspend_command(args, out):
+    return _change_suspension(args, out, True)
+
+
+def unsuspend_command(args, out):
+    return _change_suspension(args, out, False)
+
+
+def suspended_command(args, out):
+    for member in sorted(models.MEMBERS, key=lambda m: m.id):
+        if member.suspended:
+            print("%d  %s" % (member.id, member.name), file=out)
+
+
 def add_book_command(args, out):
-    words = list(args)
-    isbn = None
-    if "--isbn" in words:
-        index = words.index("--isbn")
-        isbn = words[index + 1] if index + 1 < len(words) else ""
-        words = words[:index]
+    words, tags, isbn = split_options(args)
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, isbn)
+        book = models.add_book(title, author, isbn, tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -120,19 +187,29 @@ def add_member_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books: books [--sort title|author] [--available]"),
+    "books": (
+        books_command,
+        "list the books: books [--sort title|author] [--available] [--tag WORD]",
+    ),
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and how many books each has"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
+    "tags": (tags_command, "list the tags and how many books have each"),
     "references": (references_command, "list the reference books"),
     "reference": (lambda args, out: change_reference_command(args, out, True),
                   "make a book reference-only: reference ID"),
     "unreference": (lambda args, out: change_reference_command(args, out, False),
                     "make a reference book lendable: unreference ID"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
+    "add-book": (
+        add_book_command,
+        "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]",
+    ),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "suspend": (suspend_command, "suspend a member: suspend ID"),
+    "unsuspend": (unsuspend_command, "let a member borrow again: unsuspend ID"),
+    "suspended": (suspended_command, "list the suspended members"),
 }
 
 
