@@ -26,6 +26,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans/renew`: renew a loan, moving its due day later.
 - `GET /loans/overdue?on=DATE`: the loans due before DATE (today by default).
 - `POST /returns`: take a book back.
+- `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to 5.
+- `GET /books/top`: the best rated books (`config.TOP_COUNT` of them).
 - `GET /fines`: the members who owe money, the most first.
 - `POST /payments`: pay toward what a member owes (`member_id`, `amount` in cents).
 
@@ -42,6 +44,8 @@ Run `python3 -m shelf.cli <command>`.
 - `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]...`: add a book, with an optional ISBN and any number of tags.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
+ - `rate BOOK_ID STARS`: rate a book from 1 to 5 stars.
+ - `top`: list the best rated books.
  - `email MEMBER_ID ADDRESS`: set a member's email address.
  - `remove-book ID`: remove a book that is not out.
  - `rename-book ID TITLE...`: change a book's title.
