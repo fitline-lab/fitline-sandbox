@@ -94,3 +94,39 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+@dataclass
+class Rating:
+    book_id: int
+    stars: int
+
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def rate(book_id, stars):
+    """Record one rating of a book and return it. The caller checks the book and the stars."""
+    rating = Rating(book_id, stars)
+    RATINGS.append(rating)
+    return rating
+
+
+def rating_of(book_id):
+    """The average of the book's stars rounded to one decimal (None without any), and how many ratings."""
+    stars = [r.stars for r in RATINGS if r.book_id == book_id]
+    if not stars:
+        return None, 0
+    return round(sum(stars) / len(stars), 1), len(stars)
+
+
+def top_books(count):
+    """The count best rated books, the highest rating first, equal ones by id. Unrated books are left out."""
+    rated = []
+    for book in BOOKS:
+        rating, _ = rating_of(book.id)
+        if rating is not None:
+            rated.append((rating, book))
+    rated.sort(key=lambda pair: (-pair[0], pair[1].id))
+    return [book for _, book in rated[:count]]

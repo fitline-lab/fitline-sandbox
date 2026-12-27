@@ -2,17 +2,48 @@
 
 import sys
 
-from shelf import models
+from shelf import config, models, routes
 
 
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        rating, _ = models.rating_of(book.id)
+        if rating is not None:
+            line += " *%.1f" % rating
         print(line, file=out)
 
 
 def books_command(args, out):
     books = list(models.BOOKS)
+    print_books(books, out)
+
+
+def _number(text):
+    """The text as an int when it is one, else the text itself (the route then refuses it)."""
+    try:
+        return int(text)
+    except ValueError:
+        return text
+
+
+def rate_command(args, out):
+    if len(args) != 2:
+        print("usage: python3 -m shelf.cli rate BOOK_ID STARS", file=out)
+        return 1
+    body = {"id": _number(args[0]), "stars": _number(args[1])}
+    status, data = routes.create_rating(body, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("book %d rated %.1f" % (data["id"], data["rating"]), file=out)
+
+
+def top_command(args, out):
+    books = models.top_books(config.TOP_COUNT)
+    if not books:
+        print("no rated books", file=out)
+        return 0
     print_books(books, out)
 
 
@@ -54,6 +85,8 @@ COMMANDS = {
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "rate": (rate_command, "rate a book from 1 to 5 stars: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
 }
 
 
