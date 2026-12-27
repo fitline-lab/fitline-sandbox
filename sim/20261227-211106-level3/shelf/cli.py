@@ -2,56 +2,42 @@
 
 import sys
 
-from shelf import models
+from shelf import models, routes
 
 
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
-        if models.is_out(book.id):
-            line += " (out)"
-        if book.reference:
-            line += " (reference)"
+        rating = models.book_rating(book)
+        if rating is not None:
+            line += " *%.1f" % rating
         print(line, file=out)
 
 
 def books_command(args, out):
-    words = list(args)
-    sort, available = None, None
-    i = 0
-    while i < len(words):
-        if words[i] == "--sort":
-            sort = words[i + 1] if i + 1 < len(words) else ""
-            i += 2
-        elif words[i] == "--available":
-            available = "yes"
-            i += 1
-        else:
-            print("unknown option: %s" % words[i], file=out)
-            return 1
-    try:
-        books = models.select_books(sort=sort, available=available)
-    except ValueError as err:
-        print(str(err), file=out)
-        return 1
+    books = list(models.BOOKS)
     print_books(books, out)
 
 
-def search_command(args, out):
-    text = " ".join(args)
-    if not text:
-        print("search needs words: search WORDS...", file=out)
+def rate_command(args, out):
+    if len(args) != 2:
+        print("usage: rate BOOK_ID STARS", file=out)
         return 1
-    books = models.select_books(text=text)
+    # Keep a value that is not a number as text: the route then refuses it.
+    book_id, stars = (int(v) if v.isdigit() else v for v in args)
+    status, data = routes.rate_book({"id": book_id, "stars": stars}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("book %d rated %.1f" % (data["id"], data["rating"]), file=out)
+
+
+def top_command(args, out):
+    status, books = routes.top_books(None, {})
     if not books:
-        print("no books found", file=out)
+        print("no rated books", file=out)
         return 0
-    print_books(books, out)
-
-
-def authors_command(args, out):
-    for author, count in models.authors():
-        print("%s  %d" % (author, count), file=out)
+    print_books([models.find_book(b["id"]) for b in books], out)
 
 
 def print_member(member, out):
@@ -135,56 +121,19 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
-def references_command(args, out):
-    books = [book for book in models.BOOKS if book.reference]
-    if not books:
-        print("no reference books", file=out)
-    else:
-        print_books(books, out)
-
-
-def reference_command(args, out):
-    return _set_reference_command(args, out, True)
-
-
-def unreference_command(args, out):
-    return _set_reference_command(args, out, False)
-
-
-def _set_reference_command(args, out, reference):
-    body = {}
-    if args:
-        try:
-            body["id"] = int(args[0])
-        except ValueError:
-            body["id"] = args[0]
-    from shelf import routes
-    status, data = routes.set_book_reference(
-        dict(body, reference=reference), {})
-    if status != 200:
-        print(data["error"], file=out)
-        return 1
-    book_id = data["id"]
-    ending = "stays in the library" if reference else "can be lent"
-    print("book %d %s" % (book_id, ending), file=out)
-
-
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books: books [--sort title|author] [--available]"),
-    "search": (search_command, "find books by title or author: search WORDS..."),
-    "authors": (authors_command, "list the authors and their number of books"),
+    "books": (books_command, "list the books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
-    "reference": (reference_command, "make a book reference-only: reference ID"),
-    "unreference": (unreference_command, "make a book lendable: unreference ID"),
-    "references": (references_command, "list the reference books"),
 }
 
 

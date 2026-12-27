@@ -6,14 +6,13 @@ PORT = 8080
 
 # Books
 PAGE_SIZE = 20
-MAX_PAGE_SIZE = 50
 MAX_TITLE_LENGTH = 200
-MAX_REFERENCE_BOOKS = 20
+MAX_STARS = 5
+TOP_COUNT = 3
 ISBN_LENGTHS = (10, 13)
 
 # Members
 MAX_NAME_LENGTH = 100
-MAX_EMAIL_LENGTH = 100
 
 # Loans
 MAX_LOANS = 3  # books one member may have out at once
