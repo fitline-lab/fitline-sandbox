@@ -233,7 +233,7 @@ def overdue_loans(body, query):
         on = models.parse_date(value or models.today().isoformat())
     except ValueError as err:
         return 400, {"error": str(err)}
-    return 200, [{**loan_json(loan), "days": days} for loan, days in models.overdue(on)]
+    return 200, [{**loan_json(loan), "days_late": days} for loan, days in models.overdue(on)]
 
 
 def create_return(body, query):
