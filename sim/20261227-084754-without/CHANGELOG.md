@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Return books through `POST /returns`.
 - Add books through `POST /books`.
 - Add the `members` command.
 

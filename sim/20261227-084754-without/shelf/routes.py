@@ -39,6 +39,16 @@ def list_books(body, query):
     return 200, [book._asdict() for book in books]
 
 
+def post_return(body, query):
+    """Return a book that is currently on loan."""
+    if not isinstance(body, dict) or not isinstance(body.get("book_id"), int):
+        return 400, {"error": "bad request"}
+    loan = models.give_back(body["book_id"])
+    if loan is None:
+        return 404, {"error": "not found"}
+    return 200, loan._asdict()
+
+
 def borrow_book(body, query):
     """POST /loans: lend a book to a member. 409 when the book is already out."""
     if not isinstance(body, dict):
@@ -64,4 +74,5 @@ ROUTES = [
     ("GET", "/members", get_members),
     ("GET", "/books", list_books),
     ("POST", "/loans", borrow_book),
+    ("POST", "/returns", post_return),
 ]
