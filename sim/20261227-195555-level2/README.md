@@ -30,7 +30,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /holds?book_id=N`: the queue of holds on a book, first in line first.
 - `POST /holds`: put a member on hold for a book that is out (`{"book_id", "member_id"}`).
 - `POST /holds/cancel`: cancel a member's hold on a book (`{"book_id", "member_id"}`).
-- `POST /returns`: take a book back.
+- `POST /returns`: take a book back (optional `"on"`, the day of the return, `YYYY-MM-DD`; the answer has a `"fine"` in cents for a late return).
+- `GET /fines`: the members who owe money, the most first.
+- `POST /payments`: take part of a member's fine off (`{"member_id", "amount"}`, a whole number of cents).
 - `GET /log`: list the newest library log entries.
 - `POST /log/clear`: clear the library log.
 
@@ -64,6 +66,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
+- `fines`: list the members who owe money, the most first.
+- `pay MEMBER_ID AMOUNT`: take part of a member's fine off (AMOUNT in cents).
 
 ## Tests
 

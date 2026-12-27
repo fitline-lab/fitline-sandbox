@@ -127,6 +127,8 @@ def members_command(args, out):
             line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
+        if member.owes > 0:
+            line += " owes %d" % member.owes
         print(line, file=out)
 
 
@@ -359,6 +361,30 @@ def hold_command(args, out):
     print("hold %d" % data["position"], file=out)
 
 
+def fines_command(args, out):
+    owing = models.debtors()
+    if not owing:
+        print("no fines", file=out)
+        return 0
+    for member in owing:
+        print("%d  %s  %d" % (member.id, member.name, member.owes), file=out)
+
+
+def pay_command(args, out):
+    # The same checks and messages as POST /payments.
+    body = {}
+    for key, value in zip(("member_id", "amount"), args[:2]):
+        try:
+            body[key] = int(value)
+        except ValueError:
+            body[key] = None
+    status, data = routes.create_payment(body, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("member %d owes %d" % (data["id"], data["owes"]), file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (
@@ -395,6 +421,8 @@ COMMANDS = {
     "suspended": (suspended_command, "list the suspended members"),
     "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
     "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
+    "fines": (fines_command, "list the members who owe money, the most first"),
+    "pay": (pay_command, "pay part of a member's fines: pay MEMBER_ID AMOUNT"),
 }
 
 

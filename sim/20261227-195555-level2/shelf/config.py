@@ -26,3 +26,6 @@ MAX_HOLDS = 3
 LOAN_DAYS = 14
 MAX_RENEWALS = 2
 MAX_LOANS = 3
+# Money is in whole cents.
+FINE_PER_DAY = 25
+MAX_FINE = 1000
