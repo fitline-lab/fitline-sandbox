@@ -19,6 +19,18 @@ def books_command(args, out):
     print_books(books, out)
 
 
+def search_command(args, out):
+    text = " ".join(args)
+    if not text:
+        print("search needs words: search WORDS...", file=out)
+        return 1
+    status, data = routes.search_books({"q": text}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print_books(data, out)
+
+
 def rate_command(args, out):
     if len(args) != 2:
         print("usage: rate BOOK_ID STARS", file=out)
@@ -37,7 +49,19 @@ def top_command(args, out):
     if not books:
         print("no rated books", file=out)
         return 0
-    print_books([models.find_book(b["id"]) for b in books], out)
+    print_books(books, out)
+
+
+def authors_command(args, out):
+    for author, count in models.authors():
+        print("%s  %d" % (author, count), file=out)
+
+
+def print_member(member, out):
+    line = "%d  %s" % (member.id, member.name)
+    if member.suspended:
+        line += " (suspended)"
+    print(line, file=out)
 
 
 def members_command(args, out):

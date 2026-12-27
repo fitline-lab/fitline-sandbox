@@ -184,6 +184,12 @@ def is_out(book_id):
     return find_loan(book_id) is not None
 
 
+
+def loan_count(member_id):
+    """How many books this member has out now."""
+    return sum(1 for l in LOANS if l.member_id == member_id)
+
+
 def lend(book_id, member_id):
     """Lend a book and return the loan."""
     loan = Loan(book_id, member_id)
