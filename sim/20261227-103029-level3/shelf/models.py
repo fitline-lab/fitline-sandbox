@@ -16,3 +16,25 @@ def reset():
     """Empty every store. Tests call this first."""
     for store in STORES:
         store.clear()
+
+
+Loan = namedtuple("Loan", "book_id member_id")
+LOANS = []
+STORES.append(LOANS)
+
+
+def borrow(book_id, member_id):
+    """Lend a book, unless it is already out."""
+    if any(loan.book_id == book_id for loan in LOANS):
+        return None
+    loan = Loan(book_id, member_id)
+    LOANS.append(loan)
+    return loan
+
+
+def give_back(book_id):
+    """Return a book, or None when it is not currently out."""
+    for index, loan in enumerate(LOANS):
+        if loan.book_id == book_id:
+            return LOANS.pop(index)
+    return None
