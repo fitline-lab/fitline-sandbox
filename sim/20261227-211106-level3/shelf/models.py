@@ -19,12 +19,16 @@ class Book:
     id: int
     title: str
     author: str
-    isbn: str | None
+    isbn: str | None = None
+    reference: bool = False
     tags: list = field(default_factory=list)
 
 
 BOOKS = []
 STORES.append(BOOKS)
+
+REFERENCE_BOOKS = []
+STORES.append(REFERENCE_BOOKS)
 
 
 def clean_tags(tags):
@@ -70,7 +74,7 @@ def add_book(title, author, isbn=None, tags=None):
     isbn = normalize_isbn(isbn)
     if isbn is not None and any(b.isbn == isbn for b in BOOKS):
         raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn, tags)
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=tags)
     BOOKS.append(book)
     return book
 
@@ -93,6 +97,21 @@ def tag_counts():
         for tag in book.tags:
             counts[tag] = counts.get(tag, 0) + 1
     return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+
+
+def set_reference(book, reference):
+    """Mark a book as reference-only, or make it lendable again."""
+    if reference:
+        if book not in REFERENCE_BOOKS:
+            if len(REFERENCE_BOOKS) >= config.MAX_REFERENCE_BOOKS:
+                raise ValueError("too many reference books")
+            REFERENCE_BOOKS.append(book)
+        book.reference = True
+    else:
+        if book in REFERENCE_BOOKS:
+            REFERENCE_BOOKS.remove(book)
+        book.reference = False
+    return book
 
 
 def find_book_by_isbn(isbn):

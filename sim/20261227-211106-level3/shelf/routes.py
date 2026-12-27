@@ -12,6 +12,7 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "reference": book.reference,
         "isbn": book.isbn,
         "tags": list(book.tags),
     }
@@ -36,6 +37,11 @@ def list_books(body, query):
         books = models.books_with_tag(query["tag"])
     else:
         books = list(models.BOOKS)
+    reference = query.get("reference")
+    if reference is not None:
+        if reference not in ("yes", "no"):
+            return 400, {"error": "reference must be yes or no"}
+        books = [b for b in books if b.reference == (reference == "yes")]
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * config.PAGE_SIZE
     return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
@@ -91,8 +97,28 @@ def create_loan(body, query):
         return 404, {"error": "no such member"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
+    if models.find_book(book_id).reference:
+        return 409, {"error": "the book stays in the library"}
     loan = models.lend(book_id, member_id)
     return 201, loan_json(loan)
+
+
+def set_book_reference(body, query):
+    body = body or {}
+    book_id = body.get("id")
+    if book_id is None:
+        return 400, {"error": "id is needed"}
+    book = models.find_book(book_id)
+    if book is None:
+        return 404, {"error": "no such book"}
+    reference = body.get("reference", True)
+    if reference and models.find_loan(book_id) is not None:
+        return 409, {"error": "the book is out"}
+    try:
+        models.set_reference(book, reference)
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, book_json(book)
 
 
 def create_return(body, query):
@@ -112,6 +138,7 @@ ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
     ("GET", "/tags", list_tags),
+    ("POST", "/books/reference", set_book_reference),
     ("GET", "/isbn", find_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
