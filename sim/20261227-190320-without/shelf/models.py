@@ -186,6 +186,7 @@ class Member:
     name: str
     email: str = None
     suspended: bool = False
+    owes: int = 0  # cents
 
 
 MEMBERS = []
@@ -324,3 +325,31 @@ def overdue_loans(on):
 def days_late(loan, on):
     """How many days after its due day the loan is on the day on."""
     return (parse_date(on) - parse_date(loan.due)).days
+
+
+def fine_for(loan, on):
+    """The fine in cents for giving the loan back on the day on: FINE_PER_DAY for each
+    day late, at most MAX_FINE, and 0 when it is not late."""
+    late = days_late(loan, on)
+    if late <= 0:
+        return 0
+    return min(late * config.FINE_PER_DAY, config.MAX_FINE)
+
+
+def charge(member_id, cents):
+    """Add cents to what the member owes and return the member."""
+    member = find_member(member_id)
+    member.owes += cents
+    return member
+
+
+def pay(member, cents):
+    """Take cents off what the member owes and return the member."""
+    member.owes -= cents
+    return member
+
+
+def owing_members():
+    """The members who owe more than 0, the most first, equal ones by id."""
+    owing = [m for m in MEMBERS if m.owes > 0]
+    return sorted(owing, key=lambda m: (-m.owes, m.id))
