@@ -8,8 +8,10 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, a page at a time. Query values: `q=TEXT` (title or author contains it), `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50), `tag=WORD` (only the books with that tag), `reference=yes|no`.
+- `GET /books`: the books, a page at a time. Query values: `q=TEXT` (title or author contains it), `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50), `tag=WORD` (only the books with that tag), `reference=yes|no`, `min_rating=N` (only the books rated N or more).
 - `POST /books`: add a book, with an optional `"isbn"` and an optional `"tags"` list of words.
+- `POST /books/rate`: rate a book, `{"id", "stars"}`, stars from 1 to 5.
+- `GET /books/top`: the best rated books.
 - `POST /books/update`: change a book's `title`, `author` and/or `tags` (`{"id", ...}`).
 - `POST /books/remove`: remove a book (`{"id"}`). A lent book cannot be removed.
 - `GET /books/removed`: the removed books, the latest removed first (the last KEEP_REMOVED only).
@@ -41,6 +43,8 @@ Run `python3 -m shelf.cli <command>`.
 - `authors`: list the authors and how many books each has.
 - `members`: list the members.
 - `loans`: list the books that are out.
+- `rate BOOK_ID STARS`: rate a book, stars from 1 to 5.
+- `top`: list the best rated books.
 - `tags`: list each tag in use with the number of books that have it.
 - `holds BOOK_ID`: list the holds on a book, first in line first.
 - `hold BOOK_ID MEMBER_ID`: put a member on hold for a book.

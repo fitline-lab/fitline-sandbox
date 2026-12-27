@@ -30,6 +30,9 @@ def split_options(args):
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        rating, _ = models.rating_of(book.id)
+        if rating is not None:
+            line += " *%.1f" % rating
         if models.is_out(book.id):
             line += " (out)"
         if book.reference:
@@ -71,6 +74,31 @@ def books_command(args, out):
     books = models.find_books(sort=sort, available=available)
     if wanted:
         books = [b for b in books if all(t in b.tags for t in wanted)]
+    print_books(books, out)
+
+
+def _as_number(text):
+    """The number that text spells, or the text itself when it is not one."""
+    try:
+        return int(text)
+    except ValueError:
+        return text
+
+
+def rate_command(args, out):
+    book_id, stars = (list(args) + ["", ""])[:2]
+    status, data = routes.rate_book({"id": _as_number(book_id), "stars": _as_number(stars)}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("book %d rated %.1f" % (data["id"], data["rating"]), file=out)
+
+
+def top_command(args, out):
+    books = models.top_rated()
+    if not books:
+        print("no rated books", file=out)
+        return
     print_books(books, out)
 
 
@@ -337,6 +365,8 @@ COMMANDS = {
         books_command,
         "list the books: books [--sort title|author] [--available] [--tag WORD]",
     ),
+    "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and how many books each has"),
     "members": (members_command, "list the members"),
