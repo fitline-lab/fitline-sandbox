@@ -361,6 +361,29 @@ def hold_command(args, out):
     print("hold %d" % data["position"], file=out)
 
 
+def history_command(args, out):
+    try:
+        member_id = int(args[0])
+    except (IndexError, ValueError):
+        member_id = None
+    if models.find_member(member_id) is None:
+        print("no such member", file=out)
+        return 1
+    entries = models.history(member_id=member_id)
+    if not entries:
+        print("no loans", file=out)
+        return 0
+    for entry in entries:
+        state = "still out" if entry.returned is None else "returned %s" % entry.returned
+        print("%s  book %d  %s" % (entry.lent, entry.book_id, state), file=out)
+
+
+def stats_command(args, out):
+    _, data = routes.show_stats(None, {})
+    print("books %d  members %d  loans %d  returns %d"
+          % (data["books"], data["members"], data["loans"], data["returns"]), file=out)
+
+
 def fines_command(args, out):
     owing = models.debtors()
     if not owing:
@@ -387,6 +410,8 @@ def pay_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
+    "history": (history_command, "list a member's loans, latest first: history MEMBER_ID"),
+    "stats": (stats_command, "show the counts of books, members, loans and returns"),
     "books": (
         books_command,
         "list the books: books [--sort title|author] [--available] [--tag WORD]",

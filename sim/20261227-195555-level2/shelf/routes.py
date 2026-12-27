@@ -259,7 +259,7 @@ def create_return(body, query):
         return 404, {"error": "the book is not out"}
     loan = models.find_loan(book_id)
     fine = models.fine_for(models.parse_date(loan.due), on)
-    models.give_back(book_id)
+    models.give_back(book_id, on)
     models.charge(loan.member_id, fine)
     answer = loan_json(loan)
     answer["fine"] = fine
@@ -390,6 +390,42 @@ def cancel_hold(body, query):
     return 200, {"book_id": book_id, "member_id": member_id}
 
 
+def history_json(entry):
+    return {
+        "book_id": entry.book_id,
+        "member_id": entry.member_id,
+        "lent": entry.lent,
+        "returned": entry.returned,
+    }
+
+
+def list_history(body, query):
+    filters = {}
+    for key in ("member_id", "book_id"):
+        if key in query:
+            value = _int_or_none(query[key])
+            if value is None:
+                return 200, []
+            filters[key] = value
+    return 200, [history_json(h) for h in models.history(**filters)]
+
+
+def show_stats(body, query):
+    top = []
+    for book_id, count in models.popular():
+        book = models.find_book(book_id)
+        if book is None:
+            book = next((b for b in models.REMOVED_BOOKS if b.id == book_id), None)
+        top.append({"book_id": book_id, "title": book.title if book else None, "loans": count})
+    return 200, {
+        "books": len(models.BOOKS),
+        "members": len(models.MEMBERS),
+        "loans": len(models.LOANS),
+        "returns": models.returns_count(),
+        "popular": top,
+    }
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
@@ -417,6 +453,8 @@ ROUTES = [
     ("GET", "/holds", list_holds),
     ("POST", "/holds", create_hold),
     ("POST", "/holds/cancel", cancel_hold),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", show_stats),
     ("GET", "/fines", list_fines),
     ("POST", "/payments", create_payment),
 ]
