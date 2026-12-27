@@ -22,6 +22,8 @@ def print_member(member, out):
     line = "%d  %s" % (member.id, member.name)
     if member.suspended:
         line += " (suspended)"
+    if member.owes > 0:
+        line += " owes %d" % member.owes
     print(line, file=out)
 
 
@@ -143,6 +145,35 @@ def unreference_command(args, out):
     return _set_reference_command(args, out, False)
 
 
+def fines_command(args, out):
+    owing = models.members_owing()
+    if not owing:
+        print("no fines", file=out)
+    for member in owing:
+        print("%d  %s  %d" % (member.id, member.name, member.owes), file=out)
+
+
+def _number_or_text(text):
+    """The number that text spells, or text itself when it is not one."""
+    try:
+        return int(text)
+    except (TypeError, ValueError):
+        return text
+
+
+def pay_command(args, out):
+    from shelf import routes
+    body = {
+        "member_id": _number_or_text(args[0]) if len(args) > 0 else None,
+        "amount": _number_or_text(args[1]) if len(args) > 1 else None,
+    }
+    status, data = routes.create_payment(body, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("member %d owes %d" % (data["id"], data["owes"]), file=out)
+
+
 def _set_reference_command(args, out, reference):
     body = {}
     if args:
@@ -177,6 +208,8 @@ COMMANDS = {
     "reference": (reference_command, "make a book reference-only: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "references": (references_command, "list the reference books"),
+    "fines": (fines_command, "list the members who owe fines, the most first"),
+    "pay": (pay_command, "pay part of a member's fines: pay MEMBER_ID AMOUNT, AMOUNT in cents"),
 }
 
 

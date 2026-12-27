@@ -88,6 +88,7 @@ class Member:
     id: int
     name: str
     suspended: bool = False
+    owes: int = 0  # cents of late fines not yet paid
 
 
 MEMBERS = []
@@ -204,3 +205,34 @@ def overdue(on):
             late.append((loan, (on - due).days))
     late.sort(key=lambda pair: parse_date(pair[0].due))
     return late
+
+
+def fine_for(loan, on):
+    """The fine in cents for returning this loan on the day on (a datetime.date).
+
+    FINE_PER_DAY for each day after the due day, at most MAX_FINE; 0 when not late.
+    """
+    days = (on - parse_date(loan.due)).days
+    if days <= 0:
+        return 0
+    return min(days * config.FINE_PER_DAY, config.MAX_FINE)
+
+
+def members_owing():
+    """The members who owe more than 0, the most first, equal ones by id."""
+    owing = [m for m in MEMBERS if m.owes > 0]
+    owing.sort(key=lambda m: (-m.owes, m.id))
+    return owing
+
+
+def pay(member, amount):
+    """Take amount cents off what the member owes and return the member.
+
+    Raise ValueError when amount is not a whole number above 0, or more than is owed.
+    """
+    if isinstance(amount, bool) or not isinstance(amount, int) or amount < 1:
+        raise ValueError("amount must be a whole number above 0")
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= amount
+    return member
