@@ -54,10 +54,22 @@ def list_members(body, query):
     return 200, [{"id": member.id, "name": member.name} for member in models.MEMBERS]
 
 
+def return_book(body, query):
+    """POST /returns: take a book back. 404 when it is not out."""
+    book_id = body.get("book_id") if isinstance(body, dict) else None
+    if not isinstance(book_id, int) or isinstance(book_id, bool):
+        return 400, {"error": "book_id must be a whole number"}
+    loan = models.give_back(book_id)
+    if loan is None:
+        return 404, {"error": "the book is not out"}
+    return 200, {"book_id": loan.book_id, "member_id": loan.member_id}
+
+
 # The route table: (method, path, handler). Add new routes at the end.
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
     ("POST", "/loans", post_loan),
     ("GET", "/members", list_members),
+    ("POST", "/returns", return_book),
 ]
