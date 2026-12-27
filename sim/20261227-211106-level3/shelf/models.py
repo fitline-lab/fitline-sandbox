@@ -1,6 +1,7 @@
 """Data classes and the in-memory stores."""
 
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
 
 from shelf import config
 
@@ -39,6 +40,42 @@ def add_book(title, author):
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
+
+
+@dataclass
+class Rating:
+    book_id: int
+    stars: int
+
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def stars_ok(stars):
+    """True when stars is a whole number from 1 to MAX_STARS."""
+    return type(stars) is int and 1 <= stars <= config.MAX_STARS
+
+
+def rate_book(book_id, stars):
+    """Record one rating of a book and return it."""
+    rating = Rating(book_id, stars)
+    RATINGS.append(rating)
+    return rating
+
+
+def book_rating(book):
+    """The average of the book's stars rounded to one decimal, or None."""
+    stars = [r.stars for r in RATINGS if r.book_id == book.id]
+    if not stars:
+        return None
+    average = Decimal(sum(stars)) / Decimal(len(stars))
+    return float(average.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
+def rating_count(book):
+    """How many ratings the book got."""
+    return sum(1 for r in RATINGS if r.book_id == book.id)
 
 
 @dataclass
