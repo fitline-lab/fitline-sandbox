@@ -16,6 +16,7 @@ def book_json(book):
         "isbn": book.isbn,
         "rating": models.book_rating(book),
         "ratings": models.rating_count(book),
+        "tags": list(book.tags),
     }
 
 
@@ -50,6 +51,8 @@ def list_books(body, query):
             return 400, {"error": message}
         books = [b for b in books
                  if models.book_rating(b) is not None and models.book_rating(b) >= minimum]
+    elif query.get("tag") is not None:
+        books = models.books_with_tag(query["tag"])
     reference = query.get("reference")
     if reference is not None:
         if reference not in ("yes", "no"):
@@ -63,7 +66,8 @@ def list_books(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
+        book = models.add_book(body.get("title"), body.get("author"),
+                               isbn=body.get("isbn"), tags=body.get("tags"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
@@ -89,6 +93,10 @@ def top_books(body, query):
             rated.append((rating, book))
     rated.sort(key=lambda pair: (-pair[0], pair[1].id))
     return 200, [book_json(book) for _, book in rated[:config.TOP_COUNT]]
+
+
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": n} for tag, n in models.tag_counts()]
 
 
 def find_isbn(body, query):
@@ -233,6 +241,7 @@ ROUTES = [
     ("POST", "/books", create_book),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", top_books),
+    ("GET", "/tags", list_tags),
     ("POST", "/books/reference", set_book_reference),
     ("GET", "/isbn", find_isbn),
     ("GET", "/members", list_members),

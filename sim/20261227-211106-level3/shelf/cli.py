@@ -13,11 +13,35 @@ def print_books(books, out):
             line += " *%.1f" % rating
         if book.reference:
             line += " (reference)"
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
         print(line, file=out)
 
 
+def split_tag_options(args):
+    """Split args into (words, tags) where tags come from `--tag WORD` options.
+
+    A `--tag` with no word after it gives the tag "" (which is not a valid tag).
+    """
+    words, tags = [], []
+    args = list(args)
+    i = 0
+    while i < len(args):
+        if args[i] == "--tag":
+            tags.append(args[i + 1] if i + 1 < len(args) else "")
+            i += 2
+        else:
+            words.append(args[i])
+            i += 1
+    return words, tags
+
+
 def books_command(args, out):
-    books = list(models.BOOKS)
+    words, tags = split_tag_options(args)
+    if tags:
+        books = models.books_with_tag(tags[-1])
+    else:
+        books = list(models.BOOKS)
     print_books(books, out)
 
 
@@ -97,9 +121,10 @@ def add_book_command(args, out):
         at = words.index("--isbn")
         isbn = words[at + 1] if at + 1 < len(words) else ""
         words[at:at + 2] = []
+    words, tags = split_tag_options(words)
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, isbn)
+        book = models.add_book(title, author, isbn=isbn, tags=tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -149,6 +174,11 @@ def renew_command(args, out):
         print(str(err), file=out)
         return 1
     print("due %s" % loan.due, file=out)
+
+
+def tags_command(args, out):
+    for tag, number in models.tag_counts():
+        print("%s  %d" % (tag, number), file=out)
 
 
 def references_command(args, out):
@@ -204,10 +234,12 @@ def clear_log_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books"),
+    "books": (books_command, "list the books, or those with a tag: books [--tag WORD]"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
+    "tags": (tags_command, "list the tags in use and how many books have each"),
+    "add-book": (add_book_command,
+                 "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
