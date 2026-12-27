@@ -26,6 +26,7 @@ def member_json(member):
     return {
         "id": member.id,
         "name": member.name,
+        "email": member.email,
         "suspended": member.suspended,
         "loans": models.loans_of(member.id),
     }
@@ -35,6 +36,9 @@ def loan_json(loan):
     return {
         "book_id": loan.book_id,
         "member_id": loan.member_id,
+        "lent": loan.lent,
+        "due": loan.due,
+        "renewals": loan.renewals,
     }
 
 
@@ -149,7 +153,7 @@ def list_members(body, query):
 def create_member(body, query):
     body = body or {}
     try:
-        member = models.add_member(body.get("name"))
+        member = models.add_member(body.get("name"), body.get("email"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, member_json(member)
@@ -193,6 +197,26 @@ def suspend_member(body, query):
     return 200, member_json(member)
 
 
+def renew_loan(body, query):
+    body = body or {}
+    if body.get("book_id") is None:
+        return 400, {"error": "book_id is needed"}
+    try:
+        return 200, loan_json(models.renew(body["book_id"]))
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 409, {"error": str(err)}
+
+
+def overdue_loans(body, query):
+    try:
+        on = models.parse_date((body or {}).get("on", models.today().isoformat()))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, [{**loan_json(loan), "days": days} for loan, days in models.overdue(on)]
+
+
 def create_return(body, query):
     body = body or {}
     book_id = body.get("book_id")
@@ -219,6 +243,8 @@ ROUTES = [
     ("POST", "/members", create_member),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
+    ("POST", "/loans/renew", renew_loan),
+    ("GET", "/loans/overdue", overdue_loans),
     ("POST", "/returns", create_return),
     ("POST", "/members/suspend", suspend_member),
 ]

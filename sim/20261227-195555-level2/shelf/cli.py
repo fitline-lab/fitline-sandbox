@@ -179,6 +179,35 @@ def unsuspend_command(args, out):
     return _change_suspension(args, out, False)
 
 
+def renew_command(args, out):
+    if len(args) != 1:
+        print("usage: renew BOOK_ID", file=out)
+        return 1
+    try:
+        loan = models.renew(int(args[0]))
+    except (ValueError, LookupError) as err:
+        print(str(err), file=out)
+        return 1
+    print("due %s" % loan.due, file=out)
+
+
+def overdue_command(args, out):
+    if len(args) > 1:
+        print("usage: overdue [DATE]", file=out)
+        return 1
+    try:
+        on = models.parse_date(args[0]) if args else models.today()
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    late = models.overdue(on)
+    if not late:
+        print("nothing is overdue", file=out)
+        return 0
+    for loan, days in late:
+        print("%d due %s (%d days late)" % (loan.book_id, loan.due, days), file=out)
+
+
 def suspended_command(args, out):
     for member in sorted(models.MEMBERS, key=lambda m: m.id):
         if member.suspended:
@@ -221,6 +250,8 @@ COMMANDS = {
     ),
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
     "top": (top_command, "list the best rated books"),
+    "renew": (renew_command, "renew a loan: renew BOOK_ID"),
+    "overdue": (overdue_command, "list overdue loans: overdue [DATE]"),
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and how many books each has"),
     "members": (members_command, "list the members"),
