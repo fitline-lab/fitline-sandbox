@@ -14,6 +14,17 @@ def list_members(body, query):
     return 200, [{"id": member.id, "name": member.name} for member in models.MEMBERS]
 
 
+def create_member(body, query):
+    """Create a member from the request body."""
+    if not isinstance(body, dict):
+        return 400, {"error": "invalid member name"}
+    name = body.get("name")
+    if not isinstance(name, str) or not name or len(name) > config.MAX_NAME_LENGTH:
+        return 400, {"error": "invalid member name"}
+    member = models.add_member(name)
+    return 201, {"id": member.id, "name": member.name}
+
+
 def post_books(body, query):
     """Add a book when its title and author are valid."""
     if not isinstance(body, dict):
@@ -44,4 +55,5 @@ ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", post_books),
     ("GET", "/members", list_members),
+    ("POST", "/members", create_member),
 ]
