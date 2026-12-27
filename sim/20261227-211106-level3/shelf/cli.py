@@ -211,8 +211,6 @@ def renew_command(args, out):
         print(str(err), file=out)
         return 1
     print("due %s" % loan.due, file=out)
-
-
 def email_command(args, out):
     try:
         member = models.find_member(int(args[0]))
