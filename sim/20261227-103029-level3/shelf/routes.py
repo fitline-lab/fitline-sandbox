@@ -21,6 +21,19 @@ def create_member(body, query):
     return 201, {"id": member.id, "name": member.name}
 
 
+def post_books(body, query):
+    """Add a book when its title and author are valid."""
+    if not isinstance(body, dict):
+        return 400, {"error": "bad body"}
+    title = body.get("title")
+    author = body.get("author")
+    if not isinstance(title, str) or not title or len(title) > config.MAX_TITLE_LENGTH:
+        return 400, {"error": "bad title"}
+    if not isinstance(author, str) or not author:
+        return 400, {"error": "bad author"}
+    return 201, models.add_book(title, author)._asdict()
+
+
 def list_books(body, query):
     """GET /books: one page of books. ?page=2 gives the second page."""
     try:
@@ -36,5 +49,6 @@ def list_books(body, query):
 # The route table: (method, path, handler). Add new routes at the end.
 ROUTES = [
     ("GET", "/books", list_books),
+    ("POST", "/books", post_books),
     ("POST", "/members", create_member),
 ]

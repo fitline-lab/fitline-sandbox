@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Add POST /members to create library members.
+- Added POST /books to create books.
 
 ## 0.1.0
 
