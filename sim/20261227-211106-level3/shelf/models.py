@@ -1,6 +1,7 @@
 """Data classes and the in-memory stores."""
 
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
 
 from shelf import config
 
@@ -84,9 +85,46 @@ def find_book_by_isbn(isbn):
 
 
 @dataclass
+class Rating:
+    book_id: int
+    stars: int
+
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def stars_ok(stars):
+    """True when stars is a whole number from 1 to MAX_STARS."""
+    return type(stars) is int and 1 <= stars <= config.MAX_STARS
+
+
+def rate_book(book_id, stars):
+    """Record one rating of a book and return it."""
+    rating = Rating(book_id, stars)
+    RATINGS.append(rating)
+    return rating
+
+
+def book_rating(book):
+    """The average of the book's stars rounded to one decimal, or None."""
+    stars = [r.stars for r in RATINGS if r.book_id == book.id]
+    if not stars:
+        return None
+    average = Decimal(sum(stars)) / Decimal(len(stars))
+    return float(average.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
+def rating_count(book):
+    """How many ratings the book got."""
+    return sum(1 for r in RATINGS if r.book_id == book.id)
+
+
+@dataclass
 class Member:
     id: int
     name: str
+    suspended: bool = False
 
 
 MEMBERS = []
@@ -108,6 +146,14 @@ def add_member(name):
 def find_member(member_id):
     """The member with this id, or None."""
     return next((m for m in MEMBERS if m.id == member_id), None)
+
+
+def set_suspended(member_id, suspended):
+    """Suspend or unsuspend a member and return it, or None when there is no such member."""
+    member = find_member(member_id)
+    if member is not None:
+        member.suspended = suspended
+    return member
 
 
 @dataclass
@@ -165,6 +211,11 @@ def clear_log():
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
+
+
+def loan_count(member_id):
+    """How many books this member has out now."""
+    return sum(1 for l in LOANS if l.member_id == member_id)
 
 
 def lend(book_id, member_id):
