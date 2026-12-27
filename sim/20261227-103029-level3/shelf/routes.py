@@ -10,6 +10,10 @@ from shelf import config, models
 # Two handlers never share a line other than a blank one (see models.py).
 
 
+def list_members(body, query):
+    return 200, [{"id": member.id, "name": member.name} for member in models.MEMBERS]
+
+
 def create_member(body, query):
     """Create a member from the request body."""
     if not isinstance(body, dict):
@@ -60,6 +64,7 @@ def post_loan(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", post_books),
+    ("GET", "/members", list_members),
     ("POST", "/members", create_member),
     ("POST", "/loans", post_loan),
 ]
