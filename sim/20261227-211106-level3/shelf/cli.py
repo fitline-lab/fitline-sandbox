@@ -57,14 +57,28 @@ def loans_command(args, out):
 
 
 def add_book_command(args, out):
-    words, tags = split_tag_options(args)
+    words = list(args)
+    isbn = None
+    if "--isbn" in words:
+        at = words.index("--isbn")
+        isbn = words[at + 1] if at + 1 < len(words) else ""
+        words[at:at + 2] = []
+    words, tags = split_tag_options(words)
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, tags)
+        book = models.add_book(title, author, isbn=isbn, tags=tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
     print("added book %d" % book.id, file=out)
+
+
+def isbn_command(args, out):
+    book = models.find_book_by_isbn(" ".join(args))
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print_books([book], out)
 
 
 def add_member_command(args, out):
@@ -83,7 +97,8 @@ COMMANDS = {
     "loans": (loans_command, "list the books that are out"),
     "tags": (tags_command, "list the tags in use and how many books have each"),
     "add-book": (add_book_command,
-                 "add a book: add-book TITLE AUTHOR [--tag WORD ...]"),
+                 "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]"),
+    "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
 }
 

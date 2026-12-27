@@ -9,9 +9,10 @@ A small home library: books, members and loans. See `SPEC.md`.
 ## HTTP
 
 - `GET /books`: the books, a page at a time.
-- `POST /books`: add a book, with optional `tags` (a list of words).
+- `POST /books`: add a book, with optional `isbn` and `tags` (a list of words).
 - `GET /books?tag=WORD`: the books with that tag.
 - `GET /tags`: the tags in use, with how many books have each.
+- `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
 - `GET /loans`: the books that are out.
@@ -26,7 +27,8 @@ Run `python3 -m shelf.cli <command>`.
 - `members`: list the members.
 - `loans`: list the books that are out.
 - `tags`: list the tags in use and how many books have each.
-- `add-book TITLE AUTHOR [--tag WORD ...]`: add a book.
+- `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]`: add a book.
+- `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
 
 ## Tests
