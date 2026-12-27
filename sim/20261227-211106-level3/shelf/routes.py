@@ -14,6 +14,8 @@ def book_json(book):
         "author": book.author,
         "reference": book.reference,
         "isbn": book.isbn,
+        "rating": models.book_rating(book),
+        "ratings": models.rating_count(book),
     }
 
 
@@ -30,11 +32,24 @@ def loan_json(loan):
     return {
         "book_id": loan.book_id,
         "member_id": loan.member_id,
+        "lent": loan.lent,
+        "due": loan.due,
+        "renewals": loan.renewals,
     }
 
 
 def list_books(body, query):
     books = list(models.BOOKS)
+    if "min_rating" in query:
+        try:
+            minimum = int(query["min_rating"])
+        except ValueError:
+            minimum = None
+        if minimum is None or not models.stars_ok(minimum):
+            message = "min_rating must be a number from 1 to %d" % config.MAX_STARS
+            return 400, {"error": message}
+        books = [b for b in books
+                 if models.book_rating(b) is not None and models.book_rating(b) >= minimum]
     reference = query.get("reference")
     if reference is not None:
         if reference not in ("yes", "no"):
@@ -52,6 +67,28 @@ def create_book(body, query):
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
+
+
+def rate_book(body, query):
+    body = body or {}
+    book_id, stars = body.get("id"), body.get("stars")
+    if not models.stars_ok(stars):
+        return 400, {"error": "stars must be a number from 1 to %d" % config.MAX_STARS}
+    book = models.find_book(book_id) if type(book_id) is int else None
+    if book is None:
+        return 404, {"error": "no such book"}
+    models.rate_book(book_id, stars)
+    return 200, book_json(book)
+
+
+def top_books(body, query):
+    rated = []
+    for book in models.BOOKS:
+        rating = models.book_rating(book)
+        if rating is not None:
+            rated.append((rating, book))
+    rated.sort(key=lambda pair: (-pair[0], pair[1].id))
+    return 200, [book_json(book) for _, book in rated[:config.TOP_COUNT]]
 
 
 def find_isbn(body, query):
@@ -112,7 +149,12 @@ def create_loan(body, query):
         return 409, {"error": "the member is suspended"}
     if models.loan_count(member_id) >= config.MAX_LOANS:
         return 409, {"error": "the member has too many loans"}
-    loan = models.lend(book_id, member_id)
+    on = body.get("on")
+    try:
+        lent = None if on is None else models.parse_date(on)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    loan = models.lend(book_id, member_id, lent)
     models.remove_hold(book_id, member_id)
     return 201, loan_json(loan)
 
@@ -205,10 +247,39 @@ def create_return(body, query):
     return 200, answer
 
 
+def create_renewal(body, query):
+    body = body or {}
+    book_id = body.get("book_id")
+    if book_id is None:
+        return 400, {"error": "book_id is needed"}
+    try:
+        loan = models.renew(book_id)
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, loan_json(loan)
+
+
+def list_overdue(body, query):
+    try:
+        on = models.parse_date(query["on"]) if "on" in query else models.today()
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    answer = []
+    for loan, days_late in models.overdue(on):
+        item = loan_json(loan)
+        item["days_late"] = days_late
+        answer.append(item)
+    return 200, answer
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("POST", "/books/rate", rate_book),
+    ("GET", "/books/top", top_books),
     ("POST", "/books/reference", set_book_reference),
     ("GET", "/isbn", find_isbn),
     ("GET", "/members", list_members),
@@ -216,6 +287,8 @@ ROUTES = [
     ("POST", "/members/suspend", suspend_member),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
+    ("POST", "/loans/renew", create_renewal),
+    ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
     ("GET", "/holds", list_holds),
     ("POST", "/holds", create_hold),
