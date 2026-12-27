@@ -10,17 +10,12 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 - `GET /books`: the books, a page at a time.
 - `POST /books`: add a book.
-- `GET /books/damaged`: list damaged books.
-- `POST /books/repair`: repair a book.
+- `POST /books/reference`: mark or unmark a book as reference-only.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
-- `GET /members?suspended=yes`: only the suspended members.
-- `POST /members/suspend`: suspend a member (`{"id", "suspended"}`; `suspended` defaults to true, false lifts it).
 - `GET /loans`: the books that are out.
-- `POST /loans`: lend a book (an optional `on` date, default today; due 14 days later).
-- `POST /loans/renew`: renew a loan, moving its due day 14 days later (at most 2 times).
-- `GET /loans/overdue`: the loans past their due day, `?on=DATE` (default today).
+- `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
 
 ## Commands
@@ -28,18 +23,14 @@ A small home library: books, members and loans. See `SPEC.md`.
 Run `python3 -m shelf.cli <command>`.
 
 - `books`: list the books.
-- `damaged`: list damaged books.
-- `repair ID`: repair a book.
 - `members`: list the members.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
-- `suspend ID`: suspend a member, who then cannot borrow.
-- `unsuspend ID`: let a suspended member borrow again.
-- `suspended`: list the suspended members.
-- `overdue [DATE]`: list the overdue loans (DATE is `YYYY-MM-DD`, default today).
-- `renew BOOK_ID`: renew a loan, printing its new due day.
+- `reference ID`: make a book reference-only.
+- `unreference ID`: make a book lendable.
+- `references`: list the reference books.
 
 ## Tests
 
