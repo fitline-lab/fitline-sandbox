@@ -133,6 +133,36 @@ def _set_reference_command(args, out, reference):
     print("book %d %s" % (book_id, ending), file=out)
 
 
+def holds_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("no such book", file=out)
+        return 1
+    if models.find_book(book_id) is None:
+        print("no such book", file=out)
+        return 1
+    queue = models.holds_of(book_id)
+    if not queue:
+        print("no holds", file=out)
+    for position, hold in enumerate(queue, 1):
+        print("%d  member %d" % (position, hold.member_id), file=out)
+
+
+def hold_command(args, out):
+    from shelf import routes
+    try:
+        book_id, member_id = int(args[0]), int(args[1])
+    except (IndexError, ValueError):
+        print("book_id and member_id are needed", file=out)
+        return 1
+    status, data = routes.create_hold({"book_id": book_id, "member_id": member_id}, {})
+    if status != 201:
+        print(data["error"], file=out)
+        return 1
+    print("hold %d" % data["position"], file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
@@ -147,6 +177,8 @@ COMMANDS = {
     "reference": (reference_command, "make a book reference-only: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "references": (references_command, "list the reference books"),
+    "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
+    "hold": (hold_command, "wait for a book that is out: hold BOOK_ID MEMBER_ID"),
 }
 
 

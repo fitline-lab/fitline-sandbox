@@ -117,6 +117,55 @@ def set_suspended(member_id, suspended):
 
 
 @dataclass
+class Hold:
+    book_id: int
+    member_id: int
+
+
+# Holds, in the order they were made: for each book, the queue, oldest first.
+HOLDS = []
+STORES.append(HOLDS)
+
+
+def holds_of(book_id):
+    """The queue of holds on this book, oldest first."""
+    return [h for h in HOLDS if h.book_id == book_id]
+
+
+def find_hold(book_id, member_id):
+    """The hold of this member on this book, or None."""
+    return next((h for h in HOLDS if h.book_id == book_id and h.member_id == member_id), None)
+
+
+def hold_count(member_id):
+    """How many holds this member has now."""
+    return sum(1 for h in HOLDS if h.member_id == member_id)
+
+
+def hold_position(book_id, member_id):
+    """The place of this member in the queue of the book (1 is next), or None."""
+    for position, hold in enumerate(holds_of(book_id), 1):
+        if hold.member_id == member_id:
+            return position
+    return None
+
+
+def add_hold(book_id, member_id):
+    """Put a member in the queue for a book and return the hold."""
+    hold = Hold(book_id, member_id)
+    HOLDS.append(hold)
+    return hold
+
+
+def remove_hold(book_id, member_id):
+    """End a hold and return it, or None when there is none."""
+    hold = find_hold(book_id, member_id)
+    if hold is not None:
+        HOLDS.remove(hold)
+    return hold
+
+
+@dataclass
 class Loan:
     book_id: int
     member_id: int
