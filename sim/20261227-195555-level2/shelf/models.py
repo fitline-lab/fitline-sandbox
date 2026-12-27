@@ -19,10 +19,14 @@ class Book:
     id: int
     title: str
     author: str
+    reference: bool = False
 
 
 BOOKS = []
 STORES.append(BOOKS)
+
+REFERENCE_BOOKS = []
+STORES.append(REFERENCE_BOOKS)
 
 
 def add_book(title, author):
@@ -39,6 +43,28 @@ def add_book(title, author):
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
+
+
+def set_reference(book_id, reference=True):
+    """Make a book reference-only, or make it lendable again."""
+    if book_id is None:
+        raise ValueError("id is needed")
+    book = find_book(book_id)
+    if book is None:
+        raise ValueError("no such book")
+    if reference:
+        if find_loan(book_id) is not None:
+            raise ValueError("the book is out")
+        if not book.reference and len(REFERENCE_BOOKS) >= config.MAX_REFERENCE_BOOKS:
+            raise ValueError("too many reference books")
+        if not book.reference:
+            REFERENCE_BOOKS.append(book)
+        book.reference = True
+    else:
+        if book.reference:
+            REFERENCE_BOOKS.remove(book)
+        book.reference = False
+    return book
 
 
 @dataclass
