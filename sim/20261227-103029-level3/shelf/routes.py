@@ -21,6 +21,10 @@ def create_member(body, query):
     return 201, {"id": member.id, "name": member.name}
 
 
+def list_members(body, query):
+    return 200, [{"id": member.id, "name": member.name} for member in models.MEMBERS]
+
+
 def post_books(body, query):
     """Add a book when its title and author are valid."""
     if not isinstance(body, dict):
@@ -63,6 +67,10 @@ def post_returns(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", post_books),
+<<<<<<< HEAD
     ("POST", "/members", create_member),
     ("POST", "/returns", post_returns),
+=======
+    ("GET", "/members", list_members),
+>>>>>>> refs/fitline/pr/1848
 ]
