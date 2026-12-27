@@ -67,10 +67,7 @@ def post_returns(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", post_books),
-<<<<<<< HEAD
+    ("GET", "/members", list_members),
     ("POST", "/members", create_member),
     ("POST", "/returns", post_returns),
-=======
-    ("GET", "/members", list_members),
->>>>>>> refs/fitline/pr/1848
 ]
