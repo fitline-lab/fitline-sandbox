@@ -50,6 +50,16 @@ def list_books(body, query):
     return 200, [book._asdict() for book in models.BOOKS[start:start + config.PAGE_SIZE]]
 
 
+def post_loan(body, query):
+    """POST /loans: lend a book to a member. 409 when the book is already out."""
+    if not isinstance(body, dict) or type(body.get("book_id")) is not int or type(body.get("member_id")) is not int:
+        return 400, {"error": "body must be {\"book_id\": number, \"member_id\": number}"}
+    loan = models.borrow(body["book_id"], body["member_id"])
+    if loan is None:
+        return 409, {"error": "the book is already out"}
+    return 201, loan._asdict()
+
+
 def post_returns(body, query):
     """Return a book and report the ended loan."""
     if not isinstance(body, dict):
@@ -69,5 +79,6 @@ ROUTES = [
     ("POST", "/books", post_books),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
+    ("POST", "/loans", post_loan),
     ("POST", "/returns", post_returns),
 ]
