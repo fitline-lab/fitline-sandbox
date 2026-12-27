@@ -9,7 +9,10 @@ A small home library: books, members and loans. See `SPEC.md`.
 ## HTTP
 
 - `GET /books`: the books, a page at a time.
-- `POST /books`: add a book.
+- `POST /books`: add a book, with optional `isbn` and `tags` (a list of words).
+- `GET /books?tag=WORD`: the books with that tag.
+- `GET /books?reference=yes|no`: only the reference books, or only the others.
+- `GET /tags`: the tags in use, with how many books have each.
 - `POST /books/reference`: mark or unmark a book as reference-only.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members.
@@ -23,22 +26,27 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /returns`: take a book back (an optional `on` date, default today); a late return adds a fine to the member's `owes` (cents).
 - `GET /fines`: the members who owe more than 0, the most first.
 - `POST /payments`: pay part of a member's fines (`{"member_id", "amount"}`, amount in cents).
+- `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to 5.
+- `GET /books/top`: the best rated books.
 
 ## Commands
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books.
+- `books [--tag WORD]`: list the books, or only those with the tag.
+- `rate BOOK_ID STARS`: rate a book with stars from 1 to 5.
+- `top`: list the best rated books.
 - `members`: list the members.
 - `loans`: list the books that are out.
-- `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
+- `tags`: list the tags in use and how many books have each.
+- `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]`: add a book.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
-- `overdue [DATE]`: list the overdue loans (DATE is `YYYY-MM-DD`, default today).
-- `renew BOOK_ID`: renew a loan, printing its new due day.
 - `suspend ID`: suspend a member, who then cannot borrow.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
+- `overdue [DATE]`: list the overdue loans (DATE is `YYYY-MM-DD`, default today).
+- `renew BOOK_ID`: renew a loan, printing its new due day.
 - `reference ID`: make a book reference-only.
 - `unreference ID`: make a book lendable.
 - `references`: list the reference books.
