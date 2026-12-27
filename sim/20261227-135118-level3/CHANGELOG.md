@@ -8,6 +8,8 @@
 - Books can be searched and sorted.
 - Books can be changed and removed.
 - Members can put a book on hold.
+- Late returns cost a fine.
+- A loan history and statistics.
 
 ## 0.1.0
 

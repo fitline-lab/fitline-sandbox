@@ -134,6 +134,7 @@ def author_counts():
 class Member:
     id: int
     name: str
+    owes: int = 0
     suspended: bool = False
 
 
@@ -229,6 +230,39 @@ def overdue(day):
     return sorted((l for l in LOANS if l.due < day), key=lambda l: l.due)
 
 
+HISTORY = []  # [loan, the day it came back or None], the oldest first
+STORES.append(HISTORY)
+
+
+def note_loan(loan):
+    HISTORY.append([loan, None])
+
+
+def note_return(loan, day):
+    for record in HISTORY:
+        if record[0] is loan:
+            record[1] = day
+
+
+def history(member_id=None, book_id=None):
+    """The records of a member, a book or everybody, the newest first."""
+    found = [r for r in reversed(HISTORY)
+             if member_id in (None, r[0].member_id) and book_id in (None, r[0].book_id)]
+    return found[:config.HISTORY_LIMIT]
+
+
+def popular():
+    """(book, times lent) of the books lent most."""
+    counts = [(b, sum(1 for loan, _ in HISTORY if loan.book_id == b.id)) for b in BOOKS]
+    counts = sorted((c for c in counts if c[1]), key=lambda c: (-c[1], c[0].id))
+    return counts[:config.POPULAR_COUNT]
+
+
+def stats():
+    return {"books": len(BOOKS), "members": len(MEMBERS), "loans": len(LOANS),
+            "returns": sum(1 for _, back in HISTORY if back is not None)}
+
+
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
@@ -246,3 +280,25 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+def charge_fine(loan, day):
+    """Add the fine of a loan returned on day to its member; return it."""
+    days = max((day - loan.due).days, 0)
+    fine = min(days * config.FINE_PER_DAY, config.MAX_FINE)
+    find_member(loan.member_id).owes += fine
+    return fine
+
+
+def pay(member, amount):
+    """Take a payment of a member's fines."""
+    if type(amount) is not int or amount <= 0:
+        raise ValueError("amount must be a whole number above 0")
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= amount
+
+
+def debtors():
+    """The members who owe money, the most first."""
+    return sorted((m for m in MEMBERS if m.owes > 0), key=lambda m: (-m.owes, m.id))
