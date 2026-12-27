@@ -9,6 +9,8 @@ from shelf import config, models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if models.rating(book.id) is not None:
+            line += " *%.1f" % models.rating(book.id)
         if book.reference:
             line += " (reference)"
         if models.find_loan(book.id) is not None:
@@ -113,6 +115,20 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def rate_command(args, out):
+    book_id, stars = [int(a) if a.isdigit() else None for a in (list(args) + ["", ""])[:2]]
+    try:
+        models.rate(book_id, stars)
+    except (LookupError, ValueError) as err:
+        print(err.args[0], file=out)
+        return 1
+    print("book %d rated %.1f" % (book_id, models.rating(book_id)), file=out)
+
+
+def top_command(args, out):
+    print_books(models.top_books(), out)
+    if not models.top_books():
+        print("no rated books", file=out)
 def isbn_command(args, out):
     book = models.find_isbn(models.plain_isbn(" ".join(args)))
     if book is None:
@@ -178,6 +194,8 @@ COMMANDS = {
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
     "isbn": (isbn_command, "find a book by its ISBN: isbn NUMBER"),
     "overdue": (overdue_command, "list the late loans: overdue [DATE]"),
     "renew": (renew_command, "give a loan more time: renew BOOK_ID"),
