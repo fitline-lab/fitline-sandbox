@@ -258,11 +258,6 @@ def find_member(member_id):
     return next((m for m in MEMBERS if m.id == member_id), None)
 
 
-def set_suspended(member, suspended):
-    """Suspend the member, or end the suspension. Return the member."""
-    member.suspended = suspended
-    return member
-
 DATE_ERROR = "on must be a date, YYYY-MM-DD"
 _DATE_SHAPE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
@@ -280,6 +275,12 @@ def parse_date(text):
 def today():
     """Today's date."""
     return datetime.date.today()
+
+
+def set_suspended(member, suspended):
+    """Suspend the member, or end the suspension. Return the member."""
+    member.suspended = suspended
+    return member
 
 
 @dataclass
