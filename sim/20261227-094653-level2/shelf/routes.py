@@ -28,7 +28,21 @@ def create_book(body, query):
     return 201, book._asdict()
 
 
+def list_books(body, query):
+    """GET /books: one page of books. ?page=N counts from 1."""
+    try:
+        page = int(query.get("page", "1"))
+    except ValueError:
+        return 400, {"error": "page must be a whole number"}
+    if page < 1:
+        return 400, {"error": "page must be 1 or more"}
+    start = (page - 1) * config.PAGE_SIZE
+    chunk = models.BOOKS[start:start + config.PAGE_SIZE]
+    return 200, [{"id": b.id, "title": b.title, "author": b.author} for b in chunk]
+
+
 # The route table: (method, path, handler). Add new routes at the end.
 ROUTES = [
+    ("GET", "/books", list_books),
     ("POST", "/books", create_book),
 ]
