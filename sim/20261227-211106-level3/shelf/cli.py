@@ -2,12 +2,15 @@
 
 import sys
 
-from shelf import models
+from shelf import models, routes
 
 
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        rating = models.book_rating(book)
+        if rating is not None:
+            line += " *%.1f" % rating
         if book.reference:
             line += " (reference)"
         print(line, file=out)
@@ -18,10 +21,68 @@ def books_command(args, out):
     print_books(books, out)
 
 
+def rate_command(args, out):
+    if len(args) != 2:
+        print("usage: rate BOOK_ID STARS", file=out)
+        return 1
+    # Keep a value that is not a number as text: the route then refuses it.
+    book_id, stars = (int(v) if v.isdigit() else v for v in args)
+    status, data = routes.rate_book({"id": book_id, "stars": stars}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("book %d rated %.1f" % (data["id"], data["rating"]), file=out)
+
+
+def top_command(args, out):
+    status, books = routes.top_books(None, {})
+    if not books:
+        print("no rated books", file=out)
+        return 0
+    print_books([models.find_book(b["id"]) for b in books], out)
+
+
+def print_member(member, out):
+    line = "%d  %s" % (member.id, member.name)
+    if member.suspended:
+        line += " (suspended)"
+    print(line, file=out)
+
+
 def members_command(args, out):
     for member in models.MEMBERS:
-        line = "%d  %s" % (member.id, member.name)
-        print(line, file=out)
+        print_member(member, out)
+
+
+def set_suspended_command(args, out, suspended):
+    """Shared by suspend and unsuspend: args is [ID]."""
+    try:
+        member_id = int(args[0])
+    except (IndexError, ValueError):
+        print("no such member", file=out)
+        return 1
+    member = models.set_suspended(member_id, suspended)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    if suspended:
+        print("member %d suspended" % member.id, file=out)
+    else:
+        print("member %d can borrow again" % member.id, file=out)
+
+
+def suspend_command(args, out):
+    return set_suspended_command(args, out, True)
+
+
+def unsuspend_command(args, out):
+    return set_suspended_command(args, out, False)
+
+
+def suspended_command(args, out):
+    for member in models.MEMBERS:
+        if member.suspended:
+            print("%d  %s" % (member.id, member.name), file=out)
 
 
 def loans_command(args, out):
@@ -60,34 +121,6 @@ def add_member_command(args, out):
         print("not added: %s" % err, file=out)
         return 1
     print("added member %d" % member.id, file=out)
-
-
-def overdue_command(args, out):
-    try:
-        on = models.parse_date(args[0]) if args else models.today()
-    except ValueError as err:
-        print(str(err), file=out)
-        return 1
-    late = models.overdue(on)
-    if not late:
-        print("nothing is overdue", file=out)
-    for loan, days_late in late:
-        print("book %d  member %d  due %s  %d days late"
-              % (loan.book_id, loan.member_id, loan.due, days_late), file=out)
-
-
-def renew_command(args, out):
-    try:
-        book_id = int(args[0])
-    except (IndexError, ValueError):
-        print("the book is not out", file=out)  # no book id that is out
-        return 1
-    try:
-        loan = models.renew(book_id)
-    except (LookupError, ValueError) as err:
-        print(str(err), file=out)
-        return 1
-    print("due %s" % loan.due, file=out)
 
 
 def references_command(args, out):
@@ -132,8 +165,11 @@ COMMANDS = {
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
-    "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD, default today"),
-    "renew": (renew_command, "renew a loan, moving its due day later: renew BOOK_ID"),
+    "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
+    "suspend": (suspend_command, "suspend a member: suspend ID"),
+    "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
+    "suspended": (suspended_command, "list the suspended members"),
     "reference": (reference_command, "make a book reference-only: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "references": (references_command, "list the reference books"),
