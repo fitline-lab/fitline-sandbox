@@ -8,14 +8,14 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, a page at a time. Query values, combined: `q=TEXT` (title or author contains it, ignoring case), `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50).
+- `GET /books`: the books, a page at a time. Query values, combined: `q=TEXT` (title or author contains it, ignoring case), `sort=title|author`, `available=yes|no`, `tag=WORD` (only books with that tag, ignoring case), `min_rating=N` (1 to 5), `reference=yes|no`, `per_page=N` (1 to 50), `page=N`.
 - `POST /books`: add a book, with optional `isbn` and `tags` (a list of words).
-- `GET /books?tag=WORD`: the books with that tag.
-- `GET /books?reference=yes|no`: only the reference books, or only the others.
 - `GET /tags`: the tags in use, with how many books have each.
 - `GET /authors`: each author with the number of books.
 - `POST /books/reference`: mark or unmark a book as reference-only.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
+- `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to 5.
+- `GET /books/top`: the best rated books.
 - `GET /members`: the members.
 - `POST /members`: add a member.
 - `POST /members/email`: set a member's email address.
@@ -33,8 +33,6 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /holds?book_id=N`: the queue of holds on a book, oldest first.
 - `POST /holds`: wait for a book that is out (`{"book_id", "member_id"}`).
 - `POST /holds/cancel`: give up a hold (`{"book_id", "member_id"}`).
-- `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to 5.
-- `GET /books/top`: the best rated books.
 
 ## Commands
 

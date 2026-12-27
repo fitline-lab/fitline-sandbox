@@ -60,6 +60,9 @@ def books_command(args, out):
         elif words[i] == "--available":
             available = "yes"
             i += 1
+        elif words[i] == "--tag":
+            tag = words[i + 1] if i + 1 < len(words) else ""
+            i += 2
         else:
             print("unknown option: %s" % words[i], file=out)
             return 1
@@ -299,7 +302,6 @@ def _set_reference_command(args, out, reference):
             body["id"] = int(args[0])
         except ValueError:
             body["id"] = args[0]
-    from shelf import routes
     status, data = routes.set_book_reference(
         dict(body, reference=reference), {})
     if status != 200:
@@ -344,7 +346,6 @@ def holds_command(args, out):
 
 
 def hold_command(args, out):
-    from shelf import routes
     try:
         book_id, member_id = int(args[0]), int(args[1])
     except (IndexError, ValueError):
