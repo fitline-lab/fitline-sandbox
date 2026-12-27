@@ -1,6 +1,6 @@
 """Data classes and the in-memory stores."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from shelf import config
 
@@ -19,11 +19,39 @@ class Book:
     id: int
     title: str
     author: str
+    tags: list = field(default_factory=list)
+    reference: bool = False
     isbn: str = None
 
 
 BOOKS = []
 STORES.append(BOOKS)
+
+REFERENCE_BOOKS = []
+STORES.append(REFERENCE_BOOKS)
+
+
+def clean_tags(tags):
+    """Check and normalise a list of tags and return it.
+
+    None means no tags. Each tag is stripped and made lower case, and a tag
+    given twice is kept once, in the order first given.
+    """
+    if tags is None:
+        return []
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    found = []
+    for given in tags:
+        tag = given.strip().lower()
+        # One word: not empty, and no white space inside.
+        if len(tag.split()) != 1 or len(tag) > config.MAX_TAG_LENGTH:
+            raise ValueError("tags must be a list of words")
+        if tag not in found:
+            found.append(tag)
+    if len(found) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return found
 
 
 def normalize_isbn(isbn):
@@ -32,7 +60,7 @@ def normalize_isbn(isbn):
     return str(isbn).replace("-", "").replace(" ", "")
 
 
-def add_book(title, author, isbn=None):
+def add_book(title, author, isbn=None, tags=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
@@ -43,7 +71,8 @@ def add_book(title, author, isbn=None):
         raise ValueError("that is not an isbn")
     if isbn is not None and find_isbn(isbn) is not None:
         raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    tags = clean_tags(tags)
+    book = Book(len(BOOKS) + 1, title, author, tags=tags, isbn=isbn)
     BOOKS.append(book)
     return book
 
@@ -51,6 +80,15 @@ def add_book(title, author, isbn=None):
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
+
+
+def tag_counts():
+    """(tag, number of books with it) for each tag in use, most used first, then by name."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
 def find_books(text=None, sort=None, available=None):
@@ -81,6 +119,28 @@ def authors():
         entry = names.setdefault(book.author.lower(), [book.author, 0])
         entry[1] += 1
     return [(name, count) for _, (name, count) in sorted(names.items())]
+
+
+def set_reference(book_id, reference=True):
+    """Make a book reference-only, or make it lendable again."""
+    if book_id is None:
+        raise ValueError("id is needed")
+    book = find_book(book_id)
+    if book is None:
+        raise ValueError("no such book")
+    if reference:
+        if find_loan(book_id) is not None:
+            raise ValueError("the book is out")
+        if not book.reference and len(REFERENCE_BOOKS) >= config.MAX_REFERENCE_BOOKS:
+            raise ValueError("too many reference books")
+        if not book.reference:
+            REFERENCE_BOOKS.append(book)
+        book.reference = True
+    else:
+        if book.reference:
+            REFERENCE_BOOKS.remove(book)
+        book.reference = False
+    return book
 
 
 def find_isbn(isbn):
@@ -146,43 +206,3 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
-
-
-@dataclass
-class Rating:
-    book_id: int
-    stars: int
-
-
-RATINGS = []
-STORES.append(RATINGS)
-
-
-def add_rating(book_id, stars):
-    """Rate a book (the caller checks that it exists) and return the rating."""
-    if isinstance(stars, bool) or not isinstance(stars, int) or not 1 <= stars <= config.MAX_STARS:
-        raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
-    rating = Rating(book_id, stars)
-    RATINGS.append(rating)
-    return rating
-
-
-def rating_of(book_id):
-    """(rating, count): the average of the stars rounded to one decimal (None
-    without any ratings), and how many ratings the book got."""
-    stars = [r.stars for r in RATINGS if r.book_id == book_id]
-    if not stars:
-        return None, 0
-    return round(sum(stars) / len(stars), 1), len(stars)
-
-
-def top_rated():
-    """The best rated books, the highest rating first, equal ones by id.
-    There are config.TOP_COUNT of them at most."""
-    rated = []
-    for book in BOOKS:
-        rating, _ = rating_of(book.id)
-        if rating is not None:
-            rated.append((-rating, book.id, book))
-    rated.sort(key=lambda item: item[:2])
-    return [book for _, _, book in rated[:config.TOP_COUNT]]

@@ -12,7 +12,9 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "tags": list(book.tags),
         "available": not models.is_out(book.id),
+        "reference": book.reference,
         "isbn": book.isbn,
     }
 
@@ -21,8 +23,6 @@ def member_json(member):
     return {
         "id": member.id,
         "name": member.name,
-        "suspended": member.suspended,
-        "loans": models.loans_of(member.id),
     }
 
 
@@ -53,6 +53,16 @@ def list_books(body, query):
             message = "per_page must be a number from 1 to %d" % config.MAX_PAGE_SIZE
             return 400, {"error": message}
     books = models.find_books(text=text, sort=sort, available=available)
+    if "tag" in query:
+        wanted = query["tag"].strip().lower()
+        books = [b for b in books if wanted in b.tags]
+    reference = query.get("reference")
+    if reference == "yes":
+        books = [book for book in books if book.reference]
+    elif reference == "no":
+        books = [book for book in books if not book.reference]
+    elif reference is not None:
+        return 400, {"error": "reference must be yes or no"}
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * size
     return 200, [book_json(b) for b in books[start:start + size]]
@@ -61,14 +71,30 @@ def list_books(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
+        book = models.add_book(
+            body.get("title"), body.get("author"), body.get("isbn"), body.get("tags"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
 
 
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": count} for tag, count in models.tag_counts()]
+
+
 def list_authors(body, query):
     return 200, [{"author": name, "books": count} for name, count in models.authors()]
+
+
+def set_reference(body, query):
+    body = body or {}
+    try:
+        book = models.set_reference(body.get("id"), body.get("reference", True))
+    except ValueError as err:
+        message = str(err)
+        status = 409 if message in ("the book is out", "too many reference books") else 404 if message == "no such book" else 400
+        return status, {"error": message}
+    return 200, book_json(book)
 
 
 def find_book_by_isbn(body, query):
@@ -80,8 +106,6 @@ def find_book_by_isbn(body, query):
 
 def list_members(body, query):
     members = list(models.MEMBERS)
-    if query.get("suspended") == "yes":
-        members = [m for m in members if m.suspended]
     return 200, [member_json(m) for m in members]
 
 
@@ -105,29 +129,14 @@ def create_loan(body, query):
         return 400, {"error": "book_id and member_id are needed"}
     if models.find_book(book_id) is None:
         return 404, {"error": "no such book"}
-    member = models.find_member(member_id)
-    if member is None:
+    if models.find_member(member_id) is None:
         return 404, {"error": "no such member"}
-    if member.suspended:
-        return 409, {"error": "the member is suspended"}
+    if models.find_book(book_id).reference:
+        return 409, {"error": "the book stays in the library"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
-    if models.loans_of(member_id) >= config.MAX_LOANS:
-        return 409, {"error": "the member has too many loans"}
     loan = models.lend(book_id, member_id)
     return 201, loan_json(loan)
-
-
-def suspend_member(body, query):
-    body = body or {}
-    member_id = body.get("id")
-    if member_id is None:
-        return 400, {"error": "id is needed"}
-    member = models.find_member(member_id)
-    if member is None:
-        return 404, {"error": "no such member"}
-    models.set_suspended(member, bool(body.get("suspended", True)))
-    return 200, member_json(member)
 
 
 def create_return(body, query):
@@ -146,12 +155,13 @@ def create_return(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("GET", "/tags", list_tags),
     ("GET", "/authors", list_authors),
+    ("POST", "/books/reference", set_reference),
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
-    ("POST", "/members/suspend", suspend_member),
 ]
