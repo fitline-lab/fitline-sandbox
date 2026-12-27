@@ -7,22 +7,8 @@ from shelf import models
 # Commands. Add new command functions just above the command table.
 
 
-def members_command(argv, out):
-    """Print one line per member: the id, two spaces, the name."""
-    for member in models.MEMBERS:
-        print("%s  %s" % (member.id, member.name), file=out)
-
-
-def books(args, out):
-    """Print the books."""
-    for book in models.BOOKS:
-        print("%s  %s, by %s" % (book.id, book.title, book.author), file=out)
-
-
 # The command table: name -> (function, help). Add new commands at the end.
 COMMANDS = {
-    "members": (members_command, "list the members"),
-    "books": (books, "list the books"),
 }
 
 
