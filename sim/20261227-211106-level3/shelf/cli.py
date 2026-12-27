@@ -123,6 +123,34 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def overdue_command(args, out):
+    try:
+        on = models.parse_date(args[0]) if args else models.today()
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    late = models.overdue(on)
+    if not late:
+        print("nothing is overdue", file=out)
+    for loan, days_late in late:
+        print("book %d  member %d  due %s  %d days late"
+              % (loan.book_id, loan.member_id, loan.due, days_late), file=out)
+
+
+def renew_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("the book is not out", file=out)  # no book id that is out
+        return 1
+    try:
+        loan = models.renew(book_id)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("due %s" % loan.due, file=out)
+
+
 def references_command(args, out):
     books = [book for book in models.BOOKS if book.reference]
     if not books:
@@ -170,6 +198,8 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD, default today"),
+    "renew": (renew_command, "renew a loan, moving its due day later: renew BOOK_ID"),
     "reference": (reference_command, "make a book reference-only: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "references": (references_command, "list the reference books"),
