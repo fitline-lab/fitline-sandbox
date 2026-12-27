@@ -10,6 +10,8 @@ def print_books(books, out):
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
         if book.tags:
             line += " [%s]" % ", ".join(book.tags)
+        if models.find_loan(book.id) is not None:
+            line += " (out)"
         print(line, file=out)
 
 
@@ -18,6 +20,14 @@ def books_command(args, out):
     if "--tag" in args:
         wanted = args[args.index("--tag") + 1].lower()
         books = [b for b in books if wanted in b.tags]
+    if "--available" in args:
+        books = [b for b in books if models.find_loan(b.id) is None]
+    if "--sort" in args:
+        key = args[args.index("--sort") + 1]
+        if key not in ("title", "author"):
+            print("sort must be title or author", file=out)
+            return 1
+        books = models.sort_books(books, key)
     print_books(books, out)
 
 
@@ -52,6 +62,18 @@ def add_book_command(args, out):
     print("added book %d" % book.id, file=out)
 
 
+def search_command(args, out):
+    found = models.search_books(models.BOOKS, " ".join(args))
+    print_books(found, out)
+    if not found:
+        print("no books found", file=out)
+
+
+def authors_command(args, out):
+    for author, number in models.author_counts():
+        print("%s  %d" % (author, number), file=out)
+
+
 def add_member_command(args, out):
     try:
         member = models.add_member(" ".join(args))
@@ -69,6 +91,8 @@ COMMANDS = {
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "tags": (tags_command, "list the tags"),
+    "search": (search_command, "find books: search WORDS"),
+    "authors": (authors_command, "list the authors"),
 }
 
 
