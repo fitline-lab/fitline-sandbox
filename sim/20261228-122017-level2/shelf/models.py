@@ -163,17 +163,19 @@ STORES.append(BOOKS)
 
 
 def clean_tags(tags):
-    if not isinstance(tags, (list, tuple)) or len(tags) > config.MAX_TAGS:
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
         raise ValueError("tags must be a list of words")
     result = []
     for tag in tags:
         if not isinstance(tag, str):
             raise ValueError("tags must be a list of words")
         tag = tag.strip().lower()
-        if not tag or len(tag) > config.MAX_TAG_LENGTH or not re.fullmatch(r"[A-Za-z0-9-]+", tag):
+        if not tag or len(tag) > config.MAX_TAG_LENGTH or any(c.isspace() for c in tag):
             raise ValueError("tags must be a list of words")
         if tag not in result:
             result.append(tag)
+    if len(result) > config.MAX_TAGS:
+        raise ValueError("too many tags")
     return result
 
 

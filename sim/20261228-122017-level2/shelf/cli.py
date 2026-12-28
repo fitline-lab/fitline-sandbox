@@ -173,7 +173,7 @@ def add_book_command(args, out):
     while "--tag" in words:
         index = words.index("--tag")
         if index + 1 >= len(words):
-            print("not added: bad tag", file=out)
+            print("not added: tags must be a list of words", file=out
             return 1
         tags.append(words[index + 1])
         del words[index:index + 2]
@@ -297,7 +297,7 @@ def renew_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books: books [--sort title|author] [--available]"),
+    "books": (books_command, "list the books: books [--tag WORD] [--sort title|author] [--available]"),
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
     "tags": (lambda args, out: ([(print("%s  %d" % x, file=out)) for x in models.tag_counts()] and 0), "list tags"),
@@ -307,7 +307,7 @@ COMMANDS = {
     "loans": (loans_command, "list the books that are out"),
     "log": (log_command, "list the log, newest first: log [books|members|loans]"),
     "clear-log": (clear_log_command, "empty the log"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
+    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--tag WORD]... [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME [--email ADDRESS]"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
