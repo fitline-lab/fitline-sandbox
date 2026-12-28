@@ -1,7 +1,7 @@
 """Data classes and the in-memory stores."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from shelf import config
@@ -22,6 +22,19 @@ class Book:
     title: str
     author: str
     isbn: str | None = None
+    stars: list = field(default_factory=list)
+
+    @property
+    def rating(self):
+        """The average of the stars, to one decimal; None without any."""
+        if not self.stars:
+            return None
+        return round(sum(self.stars) / len(self.stars), 1)
+
+    @property
+    def ratings(self):
+        """How many ratings the book got."""
+        return len(self.stars)
 
 
 BOOKS = []
@@ -45,7 +58,7 @@ def add_book(title, author, isbn=None):
         raise ValueError("that is not an isbn")
     if isbn is not None and find_isbn(isbn) is not None:
         raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn)
     BOOKS.append(book)
     return book
 
@@ -53,6 +66,22 @@ def add_book(title, author, isbn=None):
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
+
+
+def is_stars(value):
+    """True when value is a whole number from 1 to config.MAX_STARS."""
+    return type(value) is int and 1 <= value <= config.MAX_STARS
+
+
+def rated_books():
+    """The books that have a rating, best first; equal ratings by id."""
+    rated = [b for b in BOOKS if b.rating is not None]
+    return sorted(rated, key=lambda b: (-b.rating, b.id))
+
+
+def top_books():
+    """The config.TOP_COUNT best rated books."""
+    return rated_books()[:config.TOP_COUNT]
 
 
 # The fields a book can be sorted by.
@@ -99,6 +128,7 @@ def find_isbn(isbn):
 class Member:
     id: int
     name: str
+    owes: int = 0  # cents
     email: str = None
     suspended: bool = False
 
@@ -137,7 +167,7 @@ def add_member(name, email=None):
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
     email = _check_email(email)
-    member = Member(len(MEMBERS) + 1, name, email)
+    member = Member(len(MEMBERS) + 1, name, email=email)
     MEMBERS.append(member)
     return member
 
@@ -294,3 +324,55 @@ def counts():
     """The numbers of books, members, books out now and returns so far, as a tuple."""
     returns = sum(1 for r in HISTORY if r.returned is not None)
     return len(BOOKS), len(MEMBERS), len(LOANS), returns
+
+
+def fine_for(loan, on):
+    """The fine in cents for returning loan on day on: FINE_PER_DAY for each day after
+    the due day, at most MAX_FINE, and 0 when not late."""
+    late = (on - loan.due).days
+    if late <= 0:
+        return 0
+    return min(late * config.FINE_PER_DAY, config.MAX_FINE)
+
+
+def return_book(book_id, on=None):
+    """Take the book back on the day on (today by default). Add its fine to the
+    member's debt and return (loan, fine).
+
+    Raise LookupError when the book is not out.
+    """
+    on = date.today() if on is None else on
+    loan = find_loan(book_id)
+    if loan is None:
+        raise LookupError("the book is not out")
+    fine = fine_for(loan, on)
+    give_back(book_id, on)
+    member = find_member(loan.member_id)
+    member.owes += fine
+    return loan, fine
+
+
+def fines():
+    """The members who owe more than 0, the most first, equal ones by id."""
+    owing = [m for m in MEMBERS if m.owes > 0]
+    owing.sort(key=lambda m: (-m.owes, m.id))
+    return owing
+
+
+def pay(member_id, amount):
+    """Take amount cents off the member's debt and return the member.
+
+    Raise LookupError for no such member, and ValueError when amount is not a
+    whole number above 0 or is more than the member owes.
+    """
+    member = find_member(member_id)
+    if member is None:
+        raise LookupError("no such member")
+    if isinstance(amount, float) and amount.is_integer():
+        amount = int(amount)
+    if isinstance(amount, bool) or not isinstance(amount, int) or amount < 1:
+        raise ValueError("amount must be a whole number above 0")
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= amount
+    return member
