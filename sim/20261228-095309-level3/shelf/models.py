@@ -19,6 +19,7 @@ class Book:
     id: int
     title: str
     author: str
+    damage: str = None
     reference: bool = False
 
 
@@ -126,3 +127,25 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+def clean_damage(damage):
+    """What is wrong with a book, as it is kept."""
+    if not isinstance(damage, str) or not 0 < len(damage.strip()) <= config.MAX_DAMAGE_LENGTH:
+        raise ValueError("damage must be a short text")
+    return damage.strip()
+
+
+def damaged_books():
+    return [b for b in BOOKS if b.damage]
+
+
+def repair(book_id):
+    """The book is whole again; return it."""
+    broken = find_book(book_id)
+    if broken is None:
+        raise LookupError("no such book")
+    if not broken.damage:
+        raise ValueError("the book is not damaged")
+    broken.damage = None
+    return broken
