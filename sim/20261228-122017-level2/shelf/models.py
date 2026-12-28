@@ -286,6 +286,7 @@ class Member:
     name: str
     email: str = None
     suspended: bool = False
+    owes: int = 0  # cents of late fines not paid yet
 
 
 MEMBERS = []
@@ -434,19 +435,69 @@ def set_lent(loan, on):
     return loan
 
 
-def give_back(book_id, damage=None, on=None):
-    """End the book's loan on the day `on` (YYYY-MM-DD, default today) and return it.
+def give_back(book_id, on=None, damage=None):
+    """End the book's loan on the day `on` (a date, default today).
 
-    Optionally mark the book's damage. Raise ValueError, and leave the loan
-    out, when `on` is not a date.
+    Add the late fine to the member's debt, record the day returned, and
+    optionally mark the book damaged. Return (loan, fine) in cents.
+    Raise LookupError when the book is not out, and ValueError when `on` is
+    not a date. Nothing changes when either is raised.
     """
-    returned = parse_date(today() if on is None else on).isoformat()
     loan = find_loan(book_id)
+    if loan is None:
+        raise LookupError("the book is not out")
+    returned = parse_date(today() if on is None else on)
+    fine = fine_for(loan, returned)
+    loan_member = find_member(loan.member_id)
+    if loan_member is not None:
+        loan_member.owes += fine
     LOANS.remove(loan)
-    loan.returned = returned
+    loan.returned = returned.isoformat()
     if damage is not None:
         find_book(book_id).damage = damage
-    return loan
+    return loan, fine
+
+
+def fine_for(loan, returned):
+    """The fine in cents for returning the loan on the day `returned` (a date).
+
+    FINE_PER_DAY for each day after the due day, at most MAX_FINE; 0 when not late.
+    """
+    days_late = (returned - parse_date(loan.due)).days
+    if days_late <= 0:
+        return 0
+    return min(days_late * config.FINE_PER_DAY, config.MAX_FINE)
+
+
+def valid_amount(value):
+    """True for a whole number of cents, 1 or more (a bool is not one)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    return float(value).is_integer() and value >= 1
+
+
+def pay(member_id, amount):
+    """Take `amount` cents off the member's debt and return the member.
+
+    Raise LookupError when there is no such member, and ValueError when the
+    amount is not a whole number above 0 or is more than the member owes.
+    """
+    member = find_member(member_id)
+    if member is None:
+        raise LookupError("no such member")
+    if not valid_amount(amount):
+        raise ValueError("amount must be a whole number above 0")
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= int(amount)
+    return member
+
+
+def debtors():
+    """The members who owe more than 0, the most first, equal ones by id."""
+    owing = [m for m in MEMBERS if m.owes > 0]
+    owing.sort(key=lambda m: (-m.owes, m.id))
+    return owing
 
 
 def apply_book_damage(book_id, damage=None):

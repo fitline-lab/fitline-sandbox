@@ -28,3 +28,5 @@ MAX_RENEWALS = 2
 MAX_LOANS = 3
 HISTORY_LIMIT = 50
 POPULAR_COUNT = 3
+FINE_PER_DAY = 25  # cents for each day a book is late
+MAX_FINE = 1000  # cents, the most one late return costs

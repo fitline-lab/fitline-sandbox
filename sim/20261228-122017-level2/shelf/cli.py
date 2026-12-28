@@ -84,6 +84,8 @@ def members_command(args, out):
             line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
+        if member.owes > 0:
+            line += " owes %d" % member.owes
         print(line, file=out)
 
 
@@ -326,6 +328,32 @@ def stats_command(args, out):
              models.returns_count()), file=out)
 
 
+def fines_command(args, out):
+    owing = models.debtors()
+    if not owing:
+        print("no fines", file=out)
+    for member in owing:
+        print("%d  %s  %d" % (member.id, member.name, member.owes), file=out)
+
+
+def pay_command(args, out):
+    member_id, amount = (list(args) + ["", ""])[:2]
+    try:
+        member_id = int(member_id)
+    except ValueError:
+        pass  # no such member: the model says so below
+    try:
+        amount = int(amount)
+    except ValueError:
+        pass  # not a whole number: the model says so below
+    try:
+        member = models.pay(member_id, amount)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("member %d owes %d" % (member.id, member.owes), file=out)
+
+
 def renew_command(args, out):
     try:
         book_id = int(args[0])
@@ -366,6 +394,8 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "fines": (fines_command, "list the members who owe fines, the most first"),
+    "pay": (pay_command, "pay part of a member's fines: pay MEMBER_ID AMOUNT, AMOUNT in cents"),
     "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
     "hold": (hold_command, "put a member in the queue for a book: hold BOOK_ID MEMBER_ID"),
 }
