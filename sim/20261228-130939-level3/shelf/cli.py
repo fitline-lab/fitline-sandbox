@@ -8,11 +8,37 @@ from shelf import models, routes
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if models.is_out(book.id):
+            line += " (out)"
         print(line, file=out)
 
 
+def parse_book_options(args):
+    """Read --sort VALUE (or --sort=VALUE) and --available from args. Return (sort, available)."""
+    sort, available = None, None
+    args = list(args)
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg == "--sort":
+            sort = args[i + 1] if i + 1 < len(args) else ""
+            i += 2
+            continue
+        if arg.startswith("--sort="):
+            sort = arg[len("--sort="):]
+        elif arg == "--available":
+            available = "yes"
+        i += 1
+    return sort, available
+
+
 def books_command(args, out):
-    books = list(models.BOOKS)
+    sort, available = parse_book_options(args)
+    try:
+        books = models.select_books(list(models.BOOKS), sort=sort, available=available)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
     print_books(books, out)
 
 
@@ -86,6 +112,36 @@ def isbn_command(args, out):
         print("no such book", file=out)
         return 1
     print_books([book], out)
+
+
+def int_arg(args, index):
+    """The argument at index as a number, or None."""
+    try:
+        return int(args[index])
+    except (IndexError, ValueError):
+        return None
+
+
+def holds_command(args, out):
+    book_id = int_arg(args, 0)
+    if models.find_book(book_id) is None:
+        print("no such book", file=out)
+        return 1
+    queue = models.holds_for(book_id)
+    if not queue:
+        print("no holds", file=out)
+    for position, hold in enumerate(queue, 1):
+        print("%d  member %d" % (position, hold.member_id), file=out)
+
+
+def hold_command(args, out):
+    status, data = routes.create_hold(
+        {"book_id": int_arg(args, 0), "member_id": int_arg(args, 1)}, {}
+    )
+    if status != 201:
+        print(data["error"], file=out)
+        return 1
+    print("hold %d" % data["position"], file=out)
 
 
 def add_member_command(args, out):
@@ -162,22 +218,39 @@ def clear_log_command(args, out):
     print("cleared %d entries" % count, file=out)
 
 
+def search_command(args, out):
+    books = models.select_books(list(models.BOOKS), q=" ".join(args))
+    if not books:
+        print("no books found", file=out)
+        return 0
+    print_books(books, out)
+
+
+def authors_command(args, out):
+    for author, count in models.authors():
+        print("%s  %d" % (author, count), file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "log": (log_command, "show the log: log [books|members|loans]"),
     "clear-log": (clear_log_command, "clear the log"),
     "references": (references_command, "list the reference books"),
-    "books": (books_command, "list the books"),
+    "books": (books_command, "list the books: books [--sort title|author] [--available]"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by isbn: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "search": (search_command, "find books by title or author: search WORDS..."),
+    "authors": (authors_command, "list the authors and how many books each has"),
     "reference": (reference_command, "make a book reference-only: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
+    "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
 }
 
 
