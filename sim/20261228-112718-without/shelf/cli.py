@@ -199,6 +199,39 @@ def add_book_command(args, out):
     print("added book %d" % book.id, file=out)
 
 
+def remove_book_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        book_id = None
+    try:
+        book = models.remove_book(book_id)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print("removed book %d" % book.id, file=out)
+
+
+def rename_book_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        book_id = None
+    title = " ".join(args[1:])
+    if models.find_book(book_id) is None:
+        print("no such book", file=out)
+        return 1
+    try:
+        book = models.update_book(book_id, {"title": title})
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("renamed book %d" % book.id, file=out)
+
+
 def isbn_command(args, out):
     book = models.find_isbn(args[0] if args else None)
     if book is None:
@@ -365,11 +398,12 @@ COMMANDS = {
     "tags": (tags_command, "list the tags in use and how many books have each"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]..."),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
-    "add-member": (add_member_command, "add a member: add-member NAME"),
+    "remove-book": (remove_book_command, "remove a book that is in: remove-book ID"),
+    "rename-book": (rename_book_command, "change the title of a book: rename-book ID TITLE..."),
+    "add-member": (add_member_command, "add a member: add-member NAME [--email ADDRESS]"),
     "reference": (reference_command, "keep a book in the library: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "references": (references_command, "list the reference books"),
-    "add-member": (add_member_command, "add a member: add-member NAME [--email ADDRESS]"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
     "renew": (renew_command, "renew a loan, due LOAN_DAYS later: renew BOOK_ID"),

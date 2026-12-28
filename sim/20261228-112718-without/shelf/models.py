@@ -10,15 +10,19 @@ from shelf import config
 # Every store. reset() empties them all.
 STORES = []
 
+# The last book id given. A book id is never given twice, even after a removal.
+_last_book_id = 0
+
 DATE_ERROR = "on must be a date, YYYY-MM-DD"
 _DATE_TEXT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
 def reset():
     """Empty every store. Tests call this first."""
-    global _last_log_number
+    global _last_book_id, _last_log_number
     for store in STORES:
         store.clear()
+    _last_book_id = 0
     _last_log_number = 0
 
 
@@ -51,11 +55,23 @@ class Book:
 BOOKS = []
 STORES.append(BOOKS)
 
+# The books removed, the latest removed first.
+REMOVED = []
+STORES.append(REMOVED)
+
 
 def normalize_isbn(isbn):
     if isbn is None:
         return None
     return str(isbn).replace("-", "").replace(" ", "")
+
+
+def check_title_author(title, author):
+    """Raise ValueError when the title or the author is not right."""
+    if not title or not author:
+        raise ValueError("title and author are needed")
+    if len(title) > config.MAX_TITLE_LENGTH:
+        raise ValueError("the title is too long")
 
 
 def normalize_tags(tags):
@@ -79,20 +95,58 @@ def normalize_tags(tags):
 
 def add_book(title, author, isbn=None, tags=None):
     """Add a book and return it."""
-    if not title or not author:
-        raise ValueError("title and author are needed")
-    tags = normalize_tags(tags)
-    if len(title) > config.MAX_TITLE_LENGTH:
-        raise ValueError("the title is too long")
+    global _last_book_id
+    check_title_author(title, author)
     isbn = normalize_isbn(isbn)
     if isbn is not None:
         if not isbn.isdigit() or len(isbn) not in config.ISBN_LENGTHS:
             raise ValueError("that is not an isbn")
         if find_isbn(isbn) is not None:
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn, tags=tags)
+    tags = normalize_tags(tags)
+    _last_book_id += 1
+    book = Book(_last_book_id, title, author, isbn=isbn, tags=tags)
     BOOKS.append(book)
     write_log("books", "added book %d" % book.id)
+    return book
+
+
+def update_book(book_id, changes):
+    """Change the title, author and/or tags of a book and return it.
+
+    changes: a dict holding any of "title", "author", "tags". Return None when
+    there is no such book. Raise ValueError, and change nothing, when a value
+    is not right or when changes is empty.
+    """
+    book = find_book(book_id)
+    if book is None:
+        return None
+    if not any(key in changes for key in ("title", "author", "tags")):
+        raise ValueError("nothing to change")
+    title = changes.get("title", book.title)
+    author = changes.get("author", book.author)
+    check_title_author(title, author)
+    tags = normalize_tags(changes["tags"]) if "tags" in changes else None
+    book.title, book.author = title, author
+    if tags is not None:
+        book.tags = tags
+    return book
+
+
+def remove_book(book_id):
+    """Remove a book that is in and return it. Return None when there is no such book.
+
+    Raise ValueError when the book is out. Keep only the config.KEEP_REMOVED
+    latest removed books.
+    """
+    book = find_book(book_id)
+    if book is None:
+        return None
+    if is_out(book_id):
+        raise ValueError("the book is out")
+    BOOKS.remove(book)
+    REMOVED.insert(0, book)
+    del REMOVED[config.KEEP_REMOVED:]
     return book
 
 
