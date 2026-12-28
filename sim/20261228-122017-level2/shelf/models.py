@@ -14,6 +14,43 @@ def reset():
         store.clear()
 
 
+# Search and availability. They read BOOKS and LOANS, defined below.
+
+def search_books(books, text=None, sort=None, available=None):
+    """The given books that match, in the order asked for.
+
+    text: only books whose title or author contains it, ignoring case.
+    sort: "title" or "author", ignoring case, equal ones by id. None keeps id order.
+    available: True for books that are not lent, False for lent ones, None for all.
+    """
+    books = list(books)
+    if text is not None:
+        needle = text.casefold()
+        books = [b for b in books
+                 if needle in b.title.casefold() or needle in b.author.casefold()]
+    if available is not None:
+        out = {loan.book_id for loan in LOANS}
+        books = [b for b in books if (b.id in out) != available]
+    if sort == "title":
+        books.sort(key=lambda b: (b.title.casefold(), b.id))
+    elif sort == "author":
+        books.sort(key=lambda b: (b.author.casefold(), b.id))
+    return books
+
+
+def authors():
+    """(author, number of books) for each author, by name ignoring case."""
+    counts = {}
+    for book in BOOKS:
+        counts[book.author] = counts.get(book.author, 0) + 1
+    return sorted(counts.items(), key=lambda item: item[0].casefold())
+
+
+def is_out(book_id):
+    """True when the book is lent out now."""
+    return find_loan(book_id) is not None
+
+
 @dataclass
 class Book:
     id: int
@@ -61,6 +98,7 @@ def find_book_by_isbn(isbn):
 class Member:
     id: int
     name: str
+    suspended: bool = False
 
 
 MEMBERS = []
@@ -81,6 +119,12 @@ def add_member(name):
 def find_member(member_id):
     """The member with this id, or None."""
     return next((m for m in MEMBERS if m.id == member_id), None)
+
+
+def set_suspended(member, suspended):
+    """Suspend the member, or end the suspension, and return the member."""
+    member.suspended = suspended
+    return member
 
 
 @dataclass
@@ -129,6 +173,11 @@ Book.reference = property(_book_is_reference, _set_book_reference)
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
+
+
+def loan_count(member_id):
+    """How many books the member has out now."""
+    return sum(1 for l in LOANS if l.member_id == member_id)
 
 
 def lend(book_id, member_id):
