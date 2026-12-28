@@ -22,6 +22,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans/renew`: renew a loan, moving its due day later.
 - `GET /loans/overdue`: the overdue loans, `?on=DATE` (today by default).
 - `POST /returns`: take a book back.
+- `GET /log`: show the newest library log entries, optionally filtered by kind.
+- `POST /log/clear`: clear the library log.
 
 ## Commands
 
@@ -41,6 +43,8 @@ Run `python3 -m shelf.cli <command>`.
 - `email MEMBER_ID ADDRESS`: set a member's email address.
 - `overdue [DATE]`: list the loans whose due day is before DATE (today by default).
 - `renew BOOK_ID`: renew a loan and print its new due day.
+- `log [KIND]`: show the library log, optionally filtered by kind.
+- `clear-log`: clear the library log.
 
 ## Tests
 

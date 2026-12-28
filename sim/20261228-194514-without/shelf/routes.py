@@ -198,6 +198,17 @@ def create_return(body, query):
     return 200, answer
 
 
+def list_log(body, query):
+    kind = query.get("kind")
+    if kind is not None and kind not in ("books", "members", "loans"):
+        return 400, {"error": "kind must be books, members or loans"}
+    return 200, [{"number": e.number, "what": e.what} for e in models.list_log(kind)]
+
+
+def clear_log(body, query):
+    return 200, {"cleared": models.clear_log()}
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
@@ -213,4 +224,6 @@ ROUTES = [
     ("POST", "/loans/renew", create_renewal),
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
 ]

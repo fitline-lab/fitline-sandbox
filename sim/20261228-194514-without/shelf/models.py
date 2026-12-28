@@ -8,12 +8,49 @@ from shelf import config
 
 # Every store. reset() empties them all.
 STORES = []
+_next_log_number = 1
 
 
 def reset():
     """Empty every store. Tests call this first."""
     for store in STORES:
         store.clear()
+    global _next_log_number
+    _next_log_number = 1
+
+
+@dataclass
+class LogEntry:
+    number: int
+    what: str
+
+
+LOG = []
+STORES.append(LOG)
+
+
+def log(what):
+    global _next_log_number
+    LOG.append(LogEntry(_next_log_number, what))
+    _next_log_number += 1
+    del LOG[:-config.LOG_LIMIT]
+
+
+def list_log(kind=None):
+    entries = reversed(LOG)
+    if kind == "books":
+        entries = (e for e in entries if e.what.startswith("added book"))
+    elif kind == "members":
+        entries = (e for e in entries if e.what.startswith("added member"))
+    elif kind == "loans":
+        entries = (e for e in entries if e.what.startswith("lent book") or e.what.startswith("book "))
+    return list(entries)
+
+
+def clear_log():
+    count = len(LOG)
+    LOG.clear()
+    return count
 
 
 @dataclass
@@ -47,6 +84,7 @@ def add_book(title, author, isbn=None):
         raise ValueError("the isbn is taken")
     book = Book(len(BOOKS) + 1, title, author, isbn)
     BOOKS.append(book)
+    log("added book %d" % book.id)
     return book
 
 
@@ -139,6 +177,7 @@ def add_member(name, email=None):
     email = _check_email(email)
     member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
+    log("added member %d" % member.id)
     return member
 
 
@@ -209,6 +248,7 @@ def lend(book_id, member_id, on=None):
     lent = date.today() if on is None else on
     loan = Loan(book_id, member_id, lent, lent + timedelta(days=config.LOAN_DAYS))
     LOANS.append(loan)
+    log("lent book %d to member %d" % (book_id, member_id))
     return loan
 
 
@@ -243,4 +283,5 @@ def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    log("book %d came back" % book_id)
     return loan
