@@ -41,6 +41,41 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+# The fields a book can be sorted by.
+SORT_FIELDS = ("title", "author")
+
+
+def select_books(text=None, sort=None, available=None):
+    """The books that match, in order.
+
+    text: the books whose title or author contains it, ignoring case.
+    sort: "title" or "author", ignoring case, equal ones by id. None keeps id order.
+    available: True for the books not lent, False for the lent ones, None for all.
+    Raises ValueError when sort is not a sort field.
+    """
+    if sort is not None and sort not in SORT_FIELDS:
+        raise ValueError("sort must be title or author")
+    books = list(BOOKS)
+    if text is not None:
+        low = text.lower()
+        books = [b for b in books if low in b.title.lower() or low in b.author.lower()]
+    if available is not None:
+        books = [b for b in books if is_out(b.id) != available]
+    if sort is not None:
+        books.sort(key=lambda b: (getattr(b, sort).lower(), b.id))
+    return books
+
+
+def authors():
+    """The authors, by name ignoring case, as (name, number of books) pairs."""
+    groups = {}
+    for book in BOOKS:
+        key = book.author.lower()
+        name, count = groups.get(key, (book.author, 0))
+        groups[key] = (name, count + 1)
+    return [groups[key] for key in sorted(groups)]
+
+
 @dataclass
 class Member:
     id: int
@@ -80,6 +115,11 @@ STORES.append(LOANS)
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
+
+
+def is_out(book_id):
+    """True when the book is lent out now."""
+    return find_loan(book_id) is not None
 
 
 def lend(book_id, member_id):
