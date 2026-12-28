@@ -21,6 +21,7 @@ class Book:
     title: str
     author: str
     tags: tuple = ()
+    isbn: str = None
     damage: str = None
     reference: bool = False
 
@@ -39,6 +40,7 @@ def add_book(title, author, tags=None):
     book = Book(len(BOOKS) + 1, title, author)
     book.tags = tags
     BOOKS.append(book)
+    note("books", "added book %d" % book.id)
     return book
 
 
@@ -73,6 +75,53 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+RATINGS = []  # (book_id, stars)
+STORES.append(RATINGS)
+
+
+def rate(book_id, stars):
+    """Keep one rating of a book."""
+    if find_book(book_id) is None:
+        raise LookupError("no such book")
+    if type(stars) is not int or not 1 <= stars <= config.MAX_STARS:
+        raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+    RATINGS.append((book_id, stars))
+
+
+def stars_of(book_id):
+    return [stars for book, stars in RATINGS if book == book_id]
+
+
+def rating(book_id):
+    """The average of the book's stars, one decimal; None without any."""
+    given = stars_of(book_id)
+    return round(sum(given) / len(given), 1) if given else None
+
+
+def top_books():
+    """The rated books, the best first."""
+    rated = [b for b in BOOKS if rating(b.id) is not None]
+    return sorted(rated, key=lambda b: (-rating(b.id), b.id))[:config.TOP_COUNT]
+def plain_isbn(text):
+    """An ISBN without its hyphens and spaces."""
+    return text.replace("-", "").replace(" ", "")
+
+
+def find_isbn(isbn):
+    """The book with this ISBN, or None."""
+    return next((b for b in BOOKS if b.isbn == isbn), None)
+
+
+def clean_isbn(isbn):
+    """The ISBN as it is kept."""
+    if not isinstance(isbn, str):
+        raise ValueError("that is not an isbn")
+    isbn = plain_isbn(isbn)
+    if not isbn.isdigit() or len(isbn) not in config.ISBN_LENGTHS:
+        raise ValueError("that is not an isbn")
+    if find_isbn(isbn) is not None:
+        raise ValueError("the isbn is taken")
+    return isbn
 def set_reference(book_id, reference):
     """Say whether a book stays in the library; return the book."""
     book = find_book(book_id)
@@ -122,6 +171,7 @@ def add_member(name):
         raise ValueError("the name is too long")
     member = Member(len(MEMBERS) + 1, name)
     MEMBERS.append(member)
+    note("members", "added member %d" % member.id)
     return member
 
 
@@ -163,6 +213,7 @@ def lend(book_id, member_id):
     """Lend a book and return the loan."""
     loan = Loan(book_id, member_id)
     LOANS.append(loan)
+    note("loans", "lent book %d to member %d" % (book_id, member_id))
     return loan
 
 
@@ -170,9 +221,29 @@ def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    note("loans", "book %d came back" % book_id)
     return loan
 
 
+LOG = []  # (number, kind, what), the newest first
+STORES.append(LOG)
+LOG_NUMBER = []  # the highest number given
+STORES.append(LOG_NUMBER)
+
+
+def note(kind, what):
+    """Write one line in the library's log."""
+    number = LOG_NUMBER.pop() + 1 if LOG_NUMBER else 1
+    LOG_NUMBER.append(number)
+    LOG.insert(0, (number, kind, what))
+    del LOG[config.LOG_LIMIT:]
+
+
+def log_entries(kind=None):
+    """(number, what) of one kind, or of all, the newest first."""
+    if kind not in (None, "books", "members", "loans"):
+        raise ValueError("kind must be books, members or loans")
+    return [(number, what) for number, of, what in LOG if kind in (None, of)]
 def clean_damage(damage):
     """What is wrong with a book, as it is kept."""
     if not isinstance(damage, str) or not 0 < len(damage.strip()) <= config.MAX_DAMAGE_LENGTH:
