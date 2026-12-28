@@ -51,6 +51,7 @@ def create_book(body, query):
         book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
     except ValueError as err:
         return 400, {"error": str(err)}
+    models.log("added book %d" % book.id)
     return 201, book_json(book)
 
 
@@ -87,6 +88,7 @@ def create_member(body, query):
         member = models.add_member(body.get("name"))
     except ValueError as err:
         return 400, {"error": str(err)}
+    models.log("added member %d" % member.id)
     return 201, member_json(member)
 
 
@@ -113,6 +115,7 @@ def create_loan(body, query):
     if models.count_loans(member_id) >= config.MAX_LOANS:
         return 409, {"error": "the member has too many loans"}
     loan = models.lend(book_id, member_id)
+    models.log("lent book %d to member %d" % (book_id, member_id))
     return 201, loan_json(loan)
 
 
@@ -124,6 +127,7 @@ def create_return(body, query):
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
     loan = models.give_back(book_id)
+    models.log("book %d came back" % book_id)
     answer = loan_json(loan)
     return 200, answer
 

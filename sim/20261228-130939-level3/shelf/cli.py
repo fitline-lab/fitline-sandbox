@@ -102,6 +102,7 @@ def add_book_command(args, out):
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
+    models.log("added book %d" % book.id)
     print("added book %d" % book.id, file=out)
 
 
@@ -119,6 +120,7 @@ def add_member_command(args, out):
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
+    models.log("added member %d" % member.id)
     print("added member %d" % member.id, file=out)
 
 

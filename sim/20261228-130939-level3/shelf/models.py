@@ -27,32 +27,6 @@ BOOKS = []
 STORES.append(BOOKS)
 
 
-@dataclass
-class LogEntry:
-    number: int
-    what: str
-
-
-LOGS = []
-LOG = LOGS  # Keep the singular name convenient for callers.
-STORES.append(LOGS)
-_next_log_number = 1
-
-
-def log(what):
-    """Record an event and keep only the newest configured entries."""
-    global _next_log_number
-    entry = LogEntry(_next_log_number, what)
-    _next_log_number += 1
-    LOG.append(entry)
-    limit = config.LOG_LIMIT
-    if limit <= 0:
-        LOG.clear()
-    elif len(LOG) > limit:
-        del LOG[:-limit]
-    return entry
-
-
 def normalize_isbn(isbn):
     if isbn is None:
         return None
@@ -73,7 +47,6 @@ def add_book(title, author, isbn=None):
             raise ValueError("the isbn is taken")
     book = Book(len(BOOKS) + 1, title, author, isbn=isbn)
     BOOKS.append(book)
-    log("added book %d" % book.id)
     return book
 
 
@@ -120,7 +93,6 @@ def add_member(name):
         raise ValueError("the name is too long")
     member = Member(len(MEMBERS) + 1, name)
     MEMBERS.append(member)
-    log("added member %d" % member.id)
     return member
 
 
@@ -159,7 +131,6 @@ def lend(book_id, member_id):
     """Lend a book and return the loan."""
     loan = Loan(book_id, member_id)
     LOANS.append(loan)
-    log("lent book %d to member %d" % (book_id, member_id))
     return loan
 
 
@@ -167,5 +138,30 @@ def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
-    log("book %d came back" % book_id)
     return loan
+
+
+@dataclass
+class LogEntry:
+    number: int
+    what: str
+
+
+LOGS = []
+LOG = LOGS  # Keep the singular name convenient for callers.
+STORES.append(LOGS)
+_next_log_number = 1
+
+
+def log(what):
+    """Record an event and keep only the newest configured entries."""
+    global _next_log_number
+    entry = LogEntry(_next_log_number, what)
+    _next_log_number += 1
+    LOGS.append(entry)
+    limit = config.LOG_LIMIT
+    if limit <= 0:
+        LOGS.clear()
+    elif len(LOGS) > limit:
+        del LOGS[:-limit]
+    return entry
