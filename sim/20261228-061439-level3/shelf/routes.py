@@ -8,16 +8,17 @@ from shelf import config, models
 
 
 def book_json(book):
+    rating, count = models.rating_of(book.id)
     return {
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "rating": rating,
+        "ratings": count,
         "reference": book.reference,
         "available": not models.is_out(book.id),
         "isbn": book.isbn,
         "tags": list(book.tags),
-        "rating": models.rating_of(book.id)[0],
-        "ratings": models.rating_of(book.id)[1],
     }
 
 
@@ -25,7 +26,6 @@ def member_json(member):
     return {
         "id": member.id,
         "name": member.name,
-        "email": member.email,
         "suspended": models.is_suspended(member.id),
         "loans": models.count_loans(member.id),
     }
@@ -58,6 +58,14 @@ def to_int(value):
 
 
 def list_books(body, query):
+    minimum = None
+    if "min_rating" in query:
+        try:
+            minimum = int(query["min_rating"])
+        except ValueError:
+            minimum = None
+        if not models.valid_stars(minimum):
+            return 400, {"error": "min_rating must be a number from 1 to %d" % config.MAX_STARS}
     sort = query.get("sort")
     if sort is not None and sort not in ("title", "author"):
         return 400, {"error": "sort must be title or author"}
@@ -76,14 +84,9 @@ def list_books(body, query):
             return 400, {"error": "per_page must be a number from 1 to %d"
                                   % config.MAX_PAGE_SIZE}
     books = models.select_books(text=query.get("q"), sort=sort, available=available)
-    if "min_rating" in query:
-        try:
-            minimum = int(query["min_rating"])
-        except (TypeError, ValueError):
-            minimum = 0
-        if not 1 <= minimum <= config.MAX_STARS:
-            return 400, {"error": "min_rating must be a number from 1 to %d" % config.MAX_STARS}
-        books = [b for b in books if models.rating_of(b.id)[0] is not None and models.rating_of(b.id)[0] >= minimum]
+    if minimum is not None:
+        rated = [(b, models.rating_of(b.id)[0]) for b in books]
+        books = [b for b, rating in rated if rating is not None and rating >= minimum]
     if "reference" in query:
         if query["reference"] not in ("yes", "no"):
             return 400, {"error": "reference must be yes or no"}
@@ -110,6 +113,21 @@ def create_book(body, query):
     return 201, book_json(book)
 
 
+def rate_book(body, query):
+    body = body or {}
+    try:
+        book = models.add_rating(body.get("id"), body.get("stars"))
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def top_books(body, query):
+    return 200, [book_json(b) for b in models.top_books()]
+
+
 def set_reference(body, query):
     body = body or {}
     book_id = body.get("id")
@@ -122,21 +140,6 @@ def set_reference(body, query):
         status = 404 if message == "no such book" else 409
         return status, {"error": message}
     return 200, book_json(book)
-
-def rate_book(body, query):
-    body = body or {}
-    try:
-        book = models.add_rating(body.get("id"), body.get("stars"))
-    except ValueError as err:
-        return 404 if str(err) == "no such book" else 400, {"error": str(err)}
-    return 200, book_json(book)
-
-
-def list_top(body, query):
-    rated = [b for b in models.BOOKS if models.rating_of(b.id)[0] is not None]
-    rated.sort(key=lambda b: (-models.rating_of(b.id)[0], b.id))
-    return 200, [book_json(b) for b in rated[:config.TOP_COUNT]]
-
 
 def list_tags(body, query):
     return 200, [{"tag": tag, "books": count} for tag, count in models.tag_counts()]
@@ -158,20 +161,10 @@ def list_members(body, query):
 def create_member(body, query):
     body = body or {}
     try:
-        member = models.add_member(body.get("name"), body.get("email"))
+        member = models.add_member(body.get("name"))
     except ValueError as err:
-        message = "the email is taken" if str(err) == "that is not an email" else str(err)
-        return 400, {"error": message}
+        return 400, {"error": str(err)}
     return 201, member_json(member)
-
-
-def set_member_email(body, query):
-    body = body or {}
-    try:
-        member = models.set_email(body.get("id"), body.get("email"))
-    except ValueError as err:
-        return (404 if str(err) == "no such member" else 400), {"error": str(err)}
-    return 200, member_json(member)
 
 
 def list_loans(body, query):
@@ -309,16 +302,15 @@ def list_overdue(body, query):
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
-    ("GET", "/books/top", list_top),
-    ("POST", "/books/rate", rate_book),
     ("POST", "/books", create_book),
+    ("POST", "/books/rate", rate_book),
+    ("GET", "/books/top", top_books),
     ("POST", "/books/reference", set_reference),
     ("GET", "/authors", list_authors),
     ("GET", "/tags", list_tags),
     ("GET", "/isbn", find_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
-    ("POST", "/members/email", set_member_email),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/loans/renew", create_renewal),

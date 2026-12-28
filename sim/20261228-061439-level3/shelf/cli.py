@@ -2,7 +2,7 @@
 
 import sys
 
-from shelf import config, models, routes
+from shelf import models, routes
 
 
 def split_tag_options(args):
@@ -67,12 +67,43 @@ def search_command(args, out):
     print_books(books, out)
 
 
+def rate_command(args, out):
+    if len(args) != 2:
+        print("usage: rate BOOK_ID STARS", file=out)
+        return 1
+    book_id, stars = args
+    try:
+        book_id = int(book_id)
+    except ValueError:
+        pass
+    try:
+        stars = int(stars)
+    except ValueError:
+        pass
+    try:
+        book = models.add_rating(book_id, stars)
+    except (LookupError, ValueError) as err:
+        print(err, file=out)
+        return 1
+    rating, _ = models.rating_of(book.id)
+    print("book %d rated %.1f" % (book.id, rating), file=out)
+
+
+def top_command(args, out):
+    books = models.top_books()
+    if not books:
+        print("no rated books", file=out)
+        return 0
+    print_books(books, out)
+
+
 def references_command(args, out):
     books = [book for book in models.BOOKS if book.reference]
     if not books:
         print("no reference books", file=out)
     else:
         print_books(books, out)
+
 
 def authors_command(args, out):
     for name, count in models.authors():
@@ -96,8 +127,6 @@ def tags_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
-        if member.email:
-            line += " <%s>" % member.email
         if models.is_suspended(member.id):
             line += " (suspended)"
         print(line, file=out)
@@ -187,28 +216,6 @@ def add_book_command(args, out):
         print("not added: %s" % err, file=out)
         return 1
     print("added book %d" % book.id, file=out)
-
-
-def rate_command(args, out):
-    if len(args) != 2:
-        print("usage: rate BOOK_ID STARS", file=out)
-        return 1
-    try:
-        book = models.add_rating(args[0], int(args[1]))
-    except (ValueError, LookupError) as err:
-        print(str(err), file=out)
-        return 1
-    print("book %d rated %.1f" % (book.id, models.rating_of(book.id)[0]), file=out)
-
-
-def top_command(args, out):
-    rated = [b for b in models.BOOKS if models.rating_of(b.id)[0] is not None]
-    rated.sort(key=lambda b: (-models.rating_of(b.id)[0], b.id))
-    books = rated[:config.TOP_COUNT]
-    if not books:
-        print("no rated books", file=out)
-        return 0
-    print_books(books, out)
 
 
 def isbn_command(args, out):
@@ -308,9 +315,9 @@ COMMANDS = {
     "tags": (tags_command, "list the tags with the number of books that have each"),
     "tag-books": (tag_books_command, "list the books with a tag: tag-books --tag WORD"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
+    "add-member": (add_member_command, "add a member: add-member NAME"),
     "rate": (rate_command, "rate a book from 1 to 5 stars: rate BOOK_ID STARS"),
     "top": (top_command, "list the top rated books"),
-    "add-member": (add_member_command, "add a member: add-member NAME"),
     "reference": (reference_command, "make a book reference: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
