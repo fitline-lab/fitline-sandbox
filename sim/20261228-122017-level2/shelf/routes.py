@@ -163,6 +163,7 @@ def create_loan(body, query):
     loan = models.lend(book_id, member_id)
     if on is not None:
         models.set_lent(loan, on)
+    models.write_log("loans", "lent book %d to member %d" % (book_id, member_id))
     return 201, loan_json(loan)
 
 
@@ -207,6 +208,7 @@ def create_return(body, query):
         if not damage or len(damage) > config.MAX_DAMAGE_LENGTH:
             return 400, {"error": "damage must be a short text"}
     loan = models.give_back(book_id, damage)
+    models.write_log("loans", "book %d came back" % book_id)
     answer = loan_json(loan)
     return 200, answer
 
@@ -230,6 +232,17 @@ def list_authors(body, query):
     return 200, [{"author": author, "books": count} for author, count in models.authors()]
 
 
+def list_log(body, query):
+    kind = query.get("kind")
+    if kind is not None and kind not in models.LOG_KINDS:
+        return 400, {"error": "kind must be books, members or loans"}
+    return 200, [{"number": e.number, "what": e.what} for e in models.log_entries(kind)]
+
+
+def clear_log(body, query):
+    return 200, {"cleared": models.clear_log()}
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
@@ -248,4 +261,6 @@ ROUTES = [
     ("GET", "/books/top", top_books),
     ("POST", "/books/rate", rate_book),
     ("GET", "/authors", list_authors),
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
 ]

@@ -10,11 +10,55 @@ from shelf import config
 # Every store. reset() empties them all.
 STORES = []
 
+# The number of the last log entry written. It goes on after clear_log().
+_last_log_number = 0
+
 
 def reset():
-    """Empty every store. Tests call this first."""
+    """Empty every store and start the log numbers again. Tests call this first."""
+    global _last_log_number
     for store in STORES:
         store.clear()
+    _last_log_number = 0
+
+
+# The log: what happened, oldest first in LOG. Only the newest config.LOG_LIMIT
+# entries are kept.
+
+LOG_KINDS = ("books", "members", "loans")
+
+
+@dataclass
+class LogEntry:
+    number: int
+    kind: str
+    what: str
+
+
+LOG = []
+STORES.append(LOG)
+
+
+def write_log(kind, what):
+    """Add an entry to the log, dropping the oldest ones past config.LOG_LIMIT."""
+    global _last_log_number
+    _last_log_number += 1
+    LOG.append(LogEntry(_last_log_number, kind, what))
+    extra = len(LOG) - config.LOG_LIMIT
+    if extra > 0:
+        del LOG[:extra]
+
+
+def log_entries(kind=None):
+    """The log entries, newest first; only those of this kind when it is given."""
+    return [e for e in reversed(LOG) if kind is None or e.kind == kind]
+
+
+def clear_log():
+    """Empty the log and return how many entries there were."""
+    count = len(LOG)
+    LOG.clear()
+    return count
 
 
 # Ratings: one Rating per star given to a book. A book's rating is the
@@ -131,6 +175,7 @@ def add_book(title, author, isbn=None):
             raise ValueError("the isbn is taken")
     book = Book(len(BOOKS) + 1, title, author, isbn)
     BOOKS.append(book)
+    write_log("books", "added book %d" % book.id)
     return book
 
 
@@ -167,6 +212,7 @@ def add_member(name):
         raise ValueError("the name is too long")
     member = Member(len(MEMBERS) + 1, name)
     MEMBERS.append(member)
+    write_log("members", "added member %d" % member.id)
     return member
 
 
