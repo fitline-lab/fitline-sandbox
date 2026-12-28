@@ -21,19 +21,32 @@ class Book:
     id: int
     title: str
     author: str
+    isbn: str | None
 
 
 BOOKS = []
 STORES.append(BOOKS)
 
 
-def add_book(title, author):
+def normalize_isbn(isbn):
+    if isbn is None:
+        return None
+    return isbn.replace("-", "").replace(" ", "")
+
+
+def add_book(title, author, isbn=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
-    book = Book(len(BOOKS) + 1, title, author)
+    isbn = normalize_isbn(isbn)
+    if isbn is not None:
+        if not isbn.isdigit() or len(isbn) not in config.ISBN_LENGTHS:
+            raise ValueError("that is not an isbn")
+        if any(book.isbn == isbn for book in BOOKS):
+            raise ValueError("the isbn is taken")
+    book = Book(len(BOOKS) + 1, title, author, isbn)
     BOOKS.append(book)
     return book
 
@@ -43,10 +56,16 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+def find_book_by_isbn(isbn):
+    isbn = normalize_isbn(isbn)
+    return next((b for b in BOOKS if b.isbn == isbn), None)
+
+
 @dataclass
 class Member:
     id: int
     name: str
+    suspended: bool = False
 
 
 MEMBERS = []
@@ -81,6 +100,17 @@ def parse_date(text):
         return date.fromisoformat(text)
     except ValueError:
         raise ValueError(NOT_A_DATE) from None
+
+
+def set_suspended(member, suspended):
+    """Suspend the member, or end the suspension, and return the member."""
+    member.suspended = suspended
+    return member
+
+
+def count_loans(member_id):
+    """How many books the member has out now."""
+    return sum(1 for l in LOANS if l.member_id == member_id)
 
 
 @dataclass
