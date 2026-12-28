@@ -22,6 +22,7 @@ class Book:
     title: str
     author: str
     isbn: str | None = None
+    tags: list = field(default_factory=list)
     stars: list = field(default_factory=list)
 
     @property
@@ -41,13 +42,39 @@ BOOKS = []
 STORES.append(BOOKS)
 
 
+def normalize_tag(tag):
+    """A tag as it is stored and as it is looked up: stripped, lower case."""
+    return tag.strip().lower()
+
+
+def clean_tags(tags):
+    """Return the tags made lower case, stripped and without repeats.
+
+    Raise ValueError when tags is not a list of words, or when there are
+    more tags than config.MAX_TAGS.
+    """
+    if not isinstance(tags, (list, tuple)) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    words = []
+    for tag in tags:
+        word = normalize_tag(tag)
+        if (not word or len(word) > config.MAX_TAG_LENGTH
+                or any(c.isspace() for c in word)):
+            raise ValueError("tags must be a list of words")
+        if word not in words:
+            words.append(word)
+    if len(words) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return words
+
+
 def normalize_isbn(isbn):
     if isbn is None:
         return None
     return str(isbn).replace("-", "").replace(" ", "")
 
 
-def add_book(title, author, isbn=None):
+def add_book(title, author, isbn=None, tags=()):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
@@ -58,7 +85,8 @@ def add_book(title, author, isbn=None):
         raise ValueError("that is not an isbn")
     if isbn is not None and find_isbn(isbn) is not None:
         raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn=isbn)
+    words = clean_tags(tags)
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=words)
     BOOKS.append(book)
     return book
 
@@ -88,12 +116,13 @@ def top_books():
 SORT_FIELDS = ("title", "author")
 
 
-def select_books(text=None, sort=None, available=None):
+def select_books(text=None, sort=None, available=None, tag=None):
     """The books that match, in order.
 
     text: the books whose title or author contains it, ignoring case.
     sort: "title" or "author", ignoring case, equal ones by id. None keeps id order.
     available: True for the books not lent, False for the lent ones, None for all.
+    tag: only the books with this tag, ignoring case. None for all.
     Raises ValueError when sort is not a sort field.
     """
     if sort is not None and sort not in SORT_FIELDS:
@@ -102,6 +131,9 @@ def select_books(text=None, sort=None, available=None):
     if text is not None:
         low = text.lower()
         books = [b for b in books if low in b.title.lower() or low in b.author.lower()]
+    if tag is not None:
+        tag = normalize_tag(tag)
+        books = [b for b in books if tag in b.tags]
     if available is not None:
         books = [b for b in books if is_out(b.id) != available]
     if sort is not None:
@@ -122,6 +154,15 @@ def authors():
 def find_isbn(isbn):
     isbn = normalize_isbn(isbn)
     return next((b for b in BOOKS if b.isbn == isbn), None)
+
+
+def tag_counts():
+    """[(tag, number of books)], the most used first, equal numbers by name."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
 @dataclass

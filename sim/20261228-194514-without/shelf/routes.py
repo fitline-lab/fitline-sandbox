@@ -14,6 +14,7 @@ def book_json(book):
         "author": book.author,
         "available": not models.is_out(book.id),
         "isbn": book.isbn,
+        "tags": list(book.tags),
         "rating": book.rating,
         "ratings": book.ratings,
     }
@@ -47,7 +48,8 @@ def list_books(body, query):
             return 400, {"error": "available must be yes or no"}
         available = query["available"] == "yes"
     try:
-        books = models.select_books(query.get("q"), query.get("sort"), available)
+        books = models.select_books(query.get("q"), query.get("sort"), available,
+                                    query.get("tag"))
     except ValueError as err:
         return 400, {"error": str(err)}
     if "min_rating" in query:
@@ -94,10 +96,15 @@ def top_books(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
+        book = models.add_book(body.get("title"), body.get("author"),
+                               body.get("isbn"), body.get("tags", []))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
+
+
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": count} for tag, count in models.tag_counts()]
 
 
 def find_book_by_isbn(body, query):
@@ -254,6 +261,7 @@ def list_fines(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("GET", "/tags", list_tags),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", top_books),
     ("GET", "/authors", list_authors),

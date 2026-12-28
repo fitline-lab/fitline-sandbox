@@ -8,8 +8,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, a page at a time. Query: `q=TEXT` (title or author contains it), `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50), `page=N`.
-- `POST /books`: add a book.
+- `GET /books`: the books, a page at a time. Query: `q=TEXT` (title or author contains it), `sort=title|author`, `available=yes|no`, `tag=WORD` (only the books with that tag), `per_page=N` (1 to 50), `page=N`.
+- `POST /books`: add a book, with an optional `"isbn"` and an optional `"tags"` list of words.
+- `GET /tags`: the tags in use, with the number of books that have each one.
 - `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to 5.
 - `GET /books/top`: the best rated books.
 - `GET /authors`: the authors, with their number of books.
@@ -31,7 +32,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books. Options: `--sort title|author`, `--available` (only the books not lent).
+- `books`: list the books. Options: `--tag WORD` (only the books with that tag), `--sort title|author`, `--available` (only the books not lent).
 - `search WORDS...`: list the books whose title or author contains the words.
 - `authors`: list the authors with their number of books.
 - `members`: list the members.
@@ -39,7 +40,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
 - `loans`: list the books that are out.
-- `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
+- `tags`: list the tags with the number of books that have each one.
+- `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]...`: add a book, with an optional ISBN and any number of tags.
 - `top`: list the best rated books.
 - `rate BOOK_ID STARS`: rate a book, stars from 1 to 5.
 - `isbn NUMBER`: find a book by ISBN.

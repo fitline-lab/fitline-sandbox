@@ -5,6 +5,24 @@ import sys
 from shelf import models, routes
 
 
+def split_tags(args):
+    """Split the --tag WORD options from the other words. Return (words, tags).
+
+    Raise ValueError when a --tag has no word after it.
+    """
+    words, tags = [], []
+    rest = iter(args)
+    for arg in rest:
+        if arg == "--tag":
+            word = next(rest, None)
+            if word is None:
+                raise ValueError("--tag needs a word")
+            tags.append(word)
+        else:
+            words.append(arg)
+    return words, tags
+
+
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
@@ -12,11 +30,13 @@ def print_books(books, out):
             line += " *%.1f" % book.rating
         if models.is_out(book.id):
             line += " (out)"
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
         print(line, file=out)
 
 
 def books_command(args, out):
-    sort, available = None, None
+    sort, available, tags = None, None, []
     words = list(args)
     while words:
         word = words.pop(0)
@@ -24,15 +44,28 @@ def books_command(args, out):
             sort = words.pop(0) if words else ""
         elif word == "--available":
             available = True
+        elif word == "--tag":
+            if not words:
+                print("not listed: --tag needs a word", file=out)
+                return 2
+            tags.append(words.pop(0))
         else:
             print("unknown option: %s" % word, file=out)
             return 2
+    if len(tags) > 1:
+        print("not listed: give one --tag WORD", file=out)
+        return 2
     try:
-        books = models.select_books(None, sort, available)
+        books = models.select_books(None, sort, available, tags[0] if tags else None)
     except ValueError as err:
         print(str(err), file=out)
         return 1
     print_books(books, out)
+
+
+def tags_command(args, out):
+    for tag, count in models.tag_counts():
+        print("%s  %d" % (tag, count), file=out)
 
 
 def top_command(args, out):
@@ -179,7 +212,11 @@ def renew_command(args, out):
 
 
 def add_book_command(args, out):
-    words = list(args)
+    try:
+        words, tags = split_tags(args)
+    except ValueError as err:
+        print("not added: %s" % err, file=out)
+        return 1
     isbn = None
     if "--isbn" in words:
         position = words.index("--isbn")
@@ -187,7 +224,7 @@ def add_book_command(args, out):
         del words[position:position + 2]
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, isbn)
+        book = models.add_book(title, author, isbn, tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -236,7 +273,8 @@ def email_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books: books [--sort title|author] [--available]"),
+    "books": (books_command,
+              "list the books: books [--tag WORD] [--sort title|author] [--available]"),
     "top": (top_command, "list the best rated books"),
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
     "search": (search_command, "find books by title or author: search WORDS..."),
@@ -246,9 +284,11 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "loans": (loans_command, "list the books that are out"),
+    "tags": (tags_command, "list the tags with the number of books: tags"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD, default today"),
     "renew": (renew_command, "renew a loan: renew BOOK_ID"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
+    "add-book": (add_book_command,
+                 "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]..."),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME... [--email ADDRESS]"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
