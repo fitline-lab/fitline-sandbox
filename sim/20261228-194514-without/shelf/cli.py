@@ -102,6 +102,8 @@ def authors_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.owes > 0:
+            line += " owes %d" % member.owes
         if member.email:
             line += " <%s>" % member.email
         if member.suspended:
@@ -138,6 +140,36 @@ def suspend_command(args, out):
 
 def unsuspend_command(args, out):
     return set_suspended_command(args, out, False)
+
+
+def fines_command(args, out):
+    owing = models.fines()
+    if not owing:
+        print("no fines", file=out)
+    for member in owing:
+        print("%d  %s  %d" % (member.id, member.name, member.owes), file=out)
+
+
+def pay_command(args, out):
+    if len(args) != 2:
+        print("usage: pay MEMBER_ID AMOUNT", file=out)
+        return 2
+    # Pass a value that is not a number on as it is: models.pay refuses it
+    # with the same message as POST /payments.
+    try:
+        member_id = int(args[0])
+    except ValueError:
+        member_id = args[0]
+    try:
+        amount = int(args[1])
+    except ValueError:
+        amount = args[1]
+    try:
+        member = models.pay(member_id, amount)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("member %d owes %d" % (member.id, member.owes), file=out)
 
 
 def loans_command(args, out):
@@ -249,6 +281,8 @@ COMMANDS = {
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "damaged": (damaged_command, "list damaged books"),
     "repair": (repair_command, "repair a book: repair ID"),
+    "fines": (fines_command, "list the members who owe money, the most first"),
+    "pay": (pay_command, "pay part of a member's debt, in cents: pay MEMBER_ID AMOUNT"),
 }
 
 
