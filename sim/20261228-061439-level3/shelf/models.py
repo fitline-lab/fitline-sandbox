@@ -181,3 +181,42 @@ def overdue(on):
     """The loans whose due day is earlier than on, the earliest due first."""
     late = [l for l in LOANS if l.due < on]
     return sorted(late, key=lambda l: l.due)
+
+
+def is_out(book_id):
+    """True when the book is lent to a member now."""
+    return find_loan(book_id) is not None
+
+
+def select_books(text=None, sort=None, available=None):
+    """The books that match, in order.
+
+    text: only books whose title or author contains it, ignoring case.
+    sort: "title" or "author", ignoring case, equal ones by id. None: by id.
+    available: True for only the books that are not lent, False for only the
+    lent ones, None for all.
+    """
+    books = sorted(BOOKS, key=lambda b: b.id)
+    if text is not None:
+        needle = text.lower()
+        books = [b for b in books
+                 if needle in b.title.lower() or needle in b.author.lower()]
+    if available is not None:
+        books = [b for b in books if (not is_out(b.id)) == available]
+    if sort in ("title", "author"):
+        books = sorted(books, key=lambda b: (getattr(b, sort).lower(), b.id))
+    return books
+
+
+def authors():
+    """(author, number of books) for each author, by name ignoring case.
+
+    The name is spelled as in the author's first book (the lowest id).
+    """
+    found = {}  # lowercase name -> [name, count]
+    for book in sorted(BOOKS, key=lambda b: b.id):
+        key = book.author.lower()
+        if key not in found:
+            found[key] = [book.author, 0]
+        found[key][1] += 1
+    return [(name, count) for _, (name, count) in sorted(found.items())]
