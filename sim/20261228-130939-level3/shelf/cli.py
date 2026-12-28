@@ -10,7 +10,20 @@ def print_books(books, out):
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
         if book.damage is not None:
             line += " (damaged)"
+        # Keep feature annotations separate so each can be appended safely.
+        line = _book_rating_suffix(line, book)
         print(line, file=out)
+
+
+def _book_rating_suffix(line, book):
+    """Append the rating display when the ratings feature is available."""
+    rating_of = getattr(models, "rating_of", None)
+    if rating_of is None:
+        return line
+    rating = rating_of(book.id)[0]
+    if rating is not None:
+        line += " *%.1f" % rating
+    return line
 
 
 def books_command(args, out):
