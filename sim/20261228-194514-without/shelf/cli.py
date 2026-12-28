@@ -258,6 +258,30 @@ def isbn_command(args, out):
     print_books([book], out)
 
 
+def history_command(args, out):
+    if not args:
+        print("usage: history MEMBER_ID", file=out)
+        return 2
+    try:
+        member = models.find_member(int(args[0]))
+    except ValueError:
+        member = None
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    for record in models.history(member_id=member.id):
+        if record.returned is None:
+            end = "still out"
+        else:
+            end = "returned %s" % record.returned.isoformat()
+        print("%s  book %d  %s" % (record.lent.isoformat(), record.book_id, end), file=out)
+
+
+def stats_command(args, out):
+    books, members, loans, returns = models.counts()
+    print("books %d  members %d  loans %d  returns %d" % (books, members, loans, returns), file=out)
+
+
 def add_member_command(args, out):
     words = list(args)
     email = None
@@ -344,6 +368,8 @@ COMMANDS = {
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME... [--email ADDRESS]"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
+    "history": (history_command, "list the loans of a member, latest first: history MEMBER_ID"),
+    "stats": (stats_command, "count the books, members, loans and returns"),
     "holds": (holds_command, "list the holds on a book, the next first: holds BOOK_ID"),
     "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
     "fines": (fines_command, "list the members who owe money, the most first"),

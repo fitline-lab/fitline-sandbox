@@ -272,6 +272,41 @@ def create_return(body, query):
     return 200, answer
 
 
+def record_json(record):
+    return {
+        "book_id": record.book_id,
+        "member_id": record.member_id,
+        "lent": record.lent.isoformat(),
+        "returned": None if record.returned is None else record.returned.isoformat(),
+    }
+
+
+def list_history(body, query):
+    filters = {}
+    for key in ("member_id", "book_id"):
+        if key in query:
+            try:
+                filters[key] = int(query[key])
+            except ValueError:
+                return 200, []
+    records = models.history(filters.get("member_id"), filters.get("book_id"))
+    return 200, [record_json(r) for r in records]
+
+
+def show_stats(body, query):
+    books, members, loans, returns = models.counts()
+    popular = []
+    for book_id, times in models.popular():
+        popular.append({"book_id": book_id, "title": models.find_book(book_id).title, "loans": times})
+    return 200, {
+        "books": books,
+        "members": members,
+        "loans": loans,
+        "returns": returns,
+        "popular": popular,
+    }
+
+
 def hold_json(hold, position):
     return {"book_id": hold.book_id, "member_id": hold.member_id, "position": position}
 
@@ -361,6 +396,8 @@ ROUTES = [
     ("POST", "/loans/renew", create_renewal),
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", show_stats),
     ("GET", "/holds", list_holds),
     ("POST", "/holds", create_hold),
     ("POST", "/holds/cancel", cancel_hold),
