@@ -202,12 +202,12 @@ ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
     ("GET", "/isbn", find_isbn),
+    ("POST", "/books/reference", set_book_reference),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
     ("POST", "/members/suspend", suspend_member),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
-    ("POST", "/books/reference", set_book_reference),
     ("GET", "/authors", list_authors),
 ]

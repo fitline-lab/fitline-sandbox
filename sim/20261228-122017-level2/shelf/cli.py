@@ -106,6 +106,39 @@ def loans_command(args, out):
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
 
 
+def add_book_command(args, out):
+    words = list(args)
+    isbn = None
+    if "--isbn" in words:
+        index = words.index("--isbn")
+        isbn = words[index + 1] if index + 1 < len(words) else ""
+        words = words[:index]
+    title, author = (words + ["", ""])[:2]
+    try:
+        book = models.add_book(title, author, isbn)
+    except ValueError as err:
+        print("not added: %s" % err, file=out)
+        return 1
+    print("added book %d" % book.id, file=out)
+
+
+def isbn_command(args, out):
+    book = models.find_book_by_isbn(args[0] if args else "")
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print_books([book], out)
+
+
+def add_member_command(args, out):
+    try:
+        member = models.add_member(" ".join(args))
+    except ValueError as err:
+        print("not added: %s" % err, file=out)
+        return 1
+    print("added member %d" % member.id, file=out)
+
+
 def references_command(args, out):
     references = [book for book in models.BOOKS if book.reference]
     if references:
@@ -141,39 +174,6 @@ def change_reference_command(args, out, reference):
         print("book %d stays in the library" % book.id, file=out)
     else:
         print("book %d can be lent" % book.id, file=out)
-
-
-def add_book_command(args, out):
-    words = list(args)
-    isbn = None
-    if "--isbn" in words:
-        index = words.index("--isbn")
-        isbn = words[index + 1] if index + 1 < len(words) else ""
-        words = words[:index]
-    title, author = (words + ["", ""])[:2]
-    try:
-        book = models.add_book(title, author, isbn)
-    except ValueError as err:
-        print("not added: %s" % err, file=out)
-        return 1
-    print("added book %d" % book.id, file=out)
-
-
-def isbn_command(args, out):
-    book = models.find_book_by_isbn(args[0] if args else "")
-    if book is None:
-        print("no such book", file=out)
-        return 1
-    print_books([book], out)
-
-
-def add_member_command(args, out):
-    try:
-        member = models.add_member(" ".join(args))
-    except ValueError as err:
-        print("not added: %s" % err, file=out)
-        return 1
-    print("added member %d" % member.id, file=out)
 
 
 # The command table: name -> (function, help).
