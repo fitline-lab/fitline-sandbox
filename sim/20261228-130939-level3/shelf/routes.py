@@ -46,6 +46,9 @@ def loan_json(loan):
     return {
         "book_id": loan.book_id,
         "member_id": loan.member_id,
+        "lent": loan.lent.isoformat(),
+        "due": loan.due.isoformat(),
+        "renewals": loan.renewals,
     }
 
 
@@ -139,6 +142,12 @@ def create_loan(body, query):
     book_id, member_id = body.get("book_id"), body.get("member_id")
     if book_id is None or member_id is None:
         return 400, {"error": "book_id and member_id are needed"}
+    on = body.get("on")
+    if on is not None:
+        try:
+            on = models.parse_date(on)
+        except ValueError as err:
+            return 400, {"error": str(err)}
     if models.find_book(book_id) is None:
         return 404, {"error": "no such book"}
     if models.find_member(member_id) is None:
@@ -155,7 +164,7 @@ def create_loan(body, query):
         return 409, {"error": "the member is suspended"}
     if models.count_loans(member_id) >= config.MAX_LOANS:
         return 409, {"error": "the member has too many loans"}
-    loan = models.lend(book_id, member_id)
+    loan = models.lend(book_id, member_id, on)
     hold = models.find_hold(book_id, member_id)
     if hold is not None:
         models.remove_hold(hold)
@@ -173,6 +182,34 @@ def create_return(body, query):
     answer = loan_json(loan)
     queue = models.holds_for(book_id)
     answer["next_member"] = queue[0].member_id if queue else None
+    return 200, answer
+
+
+def create_renewal(body, query):
+    body = body or {}
+    book_id = body.get("book_id")
+    if book_id is None:
+        return 400, {"error": "book_id is needed"}
+    try:
+        loan = models.renew(book_id)
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, loan_json(loan)
+
+
+def list_overdue(body, query):
+    on = query.get("on")
+    try:
+        on = None if on is None else models.parse_date(on)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    answer = []
+    for loan, days in models.overdue(on):
+        item = loan_json(loan)
+        item["days_late"] = days
+        answer.append(item)
     return 200, answer
 
 
@@ -286,6 +323,8 @@ ROUTES = [
     ("POST", "/members/suspend", suspend_member),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
+    ("POST", "/loans/renew", create_renewal),
+    ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
     ("GET", "/authors", list_authors),
     ("POST", "/holds", create_hold),
