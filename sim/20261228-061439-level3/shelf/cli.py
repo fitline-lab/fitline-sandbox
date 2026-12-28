@@ -8,11 +8,44 @@ from shelf import models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        rating, _ = models.rating_of(book.id)
+        if rating is not None:
+            line += " *%.1f" % rating
         print(line, file=out)
 
 
 def books_command(args, out):
     books = list(models.BOOKS)
+    print_books(books, out)
+
+
+def rate_command(args, out):
+    if len(args) != 2:
+        print("usage: rate BOOK_ID STARS", file=out)
+        return 1
+    book_id, stars = args
+    try:
+        book_id = int(book_id)
+    except ValueError:
+        pass
+    try:
+        stars = int(stars)
+    except ValueError:
+        pass
+    try:
+        book = models.add_rating(book_id, stars)
+    except (LookupError, ValueError) as err:
+        print(err, file=out)
+        return 1
+    rating, _ = models.rating_of(book.id)
+    print("book %d rated %.1f" % (book.id, rating), file=out)
+
+
+def top_command(args, out):
+    books = models.top_books()
+    if not books:
+        print("no rated books", file=out)
+        return 0
     print_books(books, out)
 
 
@@ -54,6 +87,8 @@ COMMANDS = {
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "rate": (rate_command, "rate a book from 1 to 5 stars: rate BOOK_ID STARS"),
+    "top": (top_command, "list the top rated books"),
 }
 
 

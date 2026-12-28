@@ -1,6 +1,7 @@
 """Data classes and the in-memory stores."""
 
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
 
 from shelf import config
 
@@ -42,6 +43,16 @@ def find_book(book_id):
 
 
 @dataclass
+class Rating:
+    book_id: int
+    stars: int
+
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+@dataclass
 class Member:
     id: int
     name: str
@@ -60,6 +71,43 @@ def add_member(name):
     member = Member(len(MEMBERS) + 1, name)
     MEMBERS.append(member)
     return member
+
+
+def valid_stars(value):
+    """True when value is a whole number from 1 to config.MAX_STARS."""
+    return type(value) is int and 1 <= value <= config.MAX_STARS
+
+
+def add_rating(book_id, stars):
+    """Rate a book and return it. Raises ValueError for bad stars, LookupError for no such book."""
+    if not valid_stars(stars):
+        raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    RATINGS.append(Rating(book_id, stars))
+    return book
+
+
+def rating_of(book_id):
+    """(average rating rounded to one decimal or None, how many ratings)."""
+    stars = [r.stars for r in RATINGS if r.book_id == book_id]
+    if not stars:
+        return None, 0
+    average = Decimal(sum(stars)) / Decimal(len(stars))
+    rounded = average.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+    return float(rounded), len(stars)
+
+
+def top_books():
+    """The config.TOP_COUNT best rated books, highest rating first, equal ones by id."""
+    rated = []
+    for book in BOOKS:
+        rating, _ = rating_of(book.id)
+        if rating is not None:
+            rated.append((-rating, book.id, book))
+    rated.sort(key=lambda item: (item[0], item[1]))
+    return [book for _, _, book in rated[:config.TOP_COUNT]]
 
 
 def find_member(member_id):
