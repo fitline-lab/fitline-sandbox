@@ -1,11 +1,16 @@
 """Data classes and the in-memory stores."""
 
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
 
 from shelf import config
 
 # Every store. reset() empties them all.
 STORES = []
+
+DATE_ERROR = "on must be a date, YYYY-MM-DD"
+_DATE_TEXT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
 def reset():
@@ -16,16 +21,55 @@ def reset():
     _last_log_number = 0
 
 
+def today():
+    """Today's date."""
+    return date.today()
+
+
+def parse_date(text):
+    """The date that text (YYYY-MM-DD) names. Raise ValueError when it names none."""
+    if not isinstance(text, str) or not _DATE_TEXT.fullmatch(text):
+        raise ValueError(DATE_ERROR)
+    try:
+        return datetime.strptime(text, "%Y-%m-%d").date()
+    except ValueError:
+        raise ValueError(DATE_ERROR) from None
+
+
 @dataclass
 class Book:
     id: int
     title: str
     author: str
     isbn: str | None = None
+    tags: list = field(default_factory=list)
 
 
 BOOKS = []
 STORES.append(BOOKS)
+
+
+def normalize_tags(tags):
+    """Check a list of tags and return it stripped, lower case, without repeats.
+
+    tags is None (no tags) or a list of strings. Raise ValueError when a tag
+    is not a word, or when there are too many different tags.
+    """
+    if tags is None:
+        return []
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    result = []
+    for tag in tags:
+        tag = tag.strip().lower()
+        if (not tag or len(tag) > config.MAX_TAG_LENGTH
+                or any(c.isspace() for c in tag)):
+            raise ValueError("tags must be a list of words")
+        if tag not in result:
+            result.append(tag)
+    if len(result) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return result
 
 
 def normalize_isbn(isbn):
@@ -34,7 +78,7 @@ def normalize_isbn(isbn):
     return str(isbn).replace("-", "").replace(" ", "")
 
 
-def add_book(title, author, isbn=None):
+def add_book(title, author, isbn=None, tags=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
@@ -46,7 +90,8 @@ def add_book(title, author, isbn=None):
             raise ValueError("that is not an isbn")
         if find_isbn(isbn) is not None:
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    tags = normalize_tags(tags)
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=tags)
     BOOKS.append(book)
     write_log("books", "added book %d" % book.id)
     return book
@@ -123,6 +168,9 @@ def set_suspended(member, suspended):
 class Loan:
     book_id: int
     member_id: int
+    lent: str = ""  # the day lent, YYYY-MM-DD
+    due: str = ""  # the day due, YYYY-MM-DD
+    renewals: int = 0
 
 
 LOANS = []
@@ -139,12 +187,44 @@ def count_loans(member_id):
     return sum(1 for l in LOANS if l.member_id == member_id)
 
 
-def lend(book_id, member_id):
-    """Lend a book and return the loan."""
-    loan = Loan(book_id, member_id)
+def lend(book_id, member_id, on=None):
+    """Lend a book and return the loan. on is the day lent (YYYY-MM-DD); today by default."""
+    lent = parse_date(on) if on is not None else today()
+    due = lent + timedelta(days=config.LOAN_DAYS)
+    loan = Loan(book_id, member_id, lent.isoformat(), due.isoformat(), 0)
     LOANS.append(loan)
     write_log("loans", "lent book %d to member %d" % (book_id, member_id))
     return loan
+
+
+def renew(book_id):
+    """Move the due day of the book's loan LOAN_DAYS later and return the loan.
+
+    Raise LookupError when the book is not out, ValueError when no renewals are left.
+    """
+    loan = find_loan(book_id)
+    if loan is None:
+        raise LookupError("the book is not out")
+    if loan.renewals >= config.MAX_RENEWALS:
+        raise ValueError("no renewals left")
+    due = parse_date(loan.due) + timedelta(days=config.LOAN_DAYS)
+    loan.due = due.isoformat()
+    loan.renewals += 1
+    return loan
+
+
+def overdue(on):
+    """The loans whose due day is earlier than on, earliest due first.
+
+    Return a list of (loan, days late) pairs.
+    """
+    late = []
+    for loan in LOANS:
+        due = parse_date(loan.due)
+        if due < on:
+            late.append((loan, (on - due).days))
+    late.sort(key=lambda pair: pair[0].due)
+    return late
 
 
 def give_back(book_id):
