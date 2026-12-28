@@ -122,19 +122,6 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
-def search_command(args, out):
-    books = models.select_books(list(models.BOOKS), q=" ".join(args))
-    if not books:
-        print("no books found", file=out)
-        return 0
-    print_books(books, out)
-
-
-def authors_command(args, out):
-    for author, count in models.authors():
-        print("%s  %d" % (author, count), file=out)
-
-
 def references_command(args, out):
     books = [book for book in models.BOOKS if book.reference]
     if not books:
@@ -171,6 +158,19 @@ def change_reference_command(args, out, reference):
         print("book %d stays in the library" % book_id, file=out)
     else:
         print("book %d can be lent" % book_id, file=out)
+
+
+def search_command(args, out):
+    books = models.select_books(list(models.BOOKS), q=" ".join(args))
+    if not books:
+        print("no books found", file=out)
+        return 0
+    print_books(books, out)
+
+
+def authors_command(args, out):
+    for author, count in models.authors():
+        print("%s  %d" % (author, count), file=out)
 
 
 # The command table: name -> (function, help).
