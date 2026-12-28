@@ -27,6 +27,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /returns`: take a book back (`on` is the day returned, YYYY-MM-DD, default today). The answer has `fine`, the late fine in cents (`config.FINE_PER_DAY` for each day after the due day, at most `config.MAX_FINE`), and the member owes it.
 - `POST /payments`: pay part of a member's fines, `{"member_id", "amount"}` with amount in cents.
 - `GET /fines`: the members who owe more than 0, the most first.
+- `GET /holds?book_id=N`: the queue of holds on a book, the oldest first.
+- `POST /holds`: wait for a book that is out, `{"book_id", "member_id"}`.
+- `POST /holds/cancel`: stop waiting for a book, `{"book_id", "member_id"}`.
 - `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to 5.
 - `GET /books/top`: the best rated books (`config.TOP_COUNT` of them).
 - `GET /books?min_rating=N`: only the books rated N stars or more.
@@ -61,6 +64,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspended`: list the suspended members.
 - `fines`: list the members who owe fines, the most first, or print `no fines`.
 - `pay MEMBER_ID AMOUNT`: pay part of a member's fines (AMOUNT in cents), printing what is left.
+- `holds BOOK_ID`: list the holds on a book.
+- `hold BOOK_ID MEMBER_ID`: wait for a book that is out.
 
 ## Tests
 
@@ -69,3 +74,12 @@ Run `python3 -m shelf.cli <command>`.
 ## Reference books
 
 - `POST /books/reference`: make a book a reference book or make it lendable.
+
+## Book tags
+
+- `GET /books?tag=WORD`: only the books with that tag, ignoring case.
+- `GET /tags`: the tags in use, with the number of books that have each, most used first.
+- `POST /books`: add a book, with an optional `"tags"` list of words.
+- `books`: use `--tag WORD` to list only tagged books; tags appear in square brackets.
+- `tags`: list the tags with the number of books that have each.
+- `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]...`: add a book, with an optional ISBN and any number of tags.
