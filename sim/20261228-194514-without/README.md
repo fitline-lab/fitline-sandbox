@@ -10,6 +10,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 - `GET /books`: the books, a page at a time. Query: `q=TEXT` (title or author contains it), `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50), `page=N`.
 - `POST /books`: add a book.
+- `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to 5.
+- `GET /books/top`: the best rated books.
 - `GET /authors`: the authors, with their number of books.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members (`?suspended=yes` gives only the suspended ones).
@@ -21,10 +23,12 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans`: lend a book (`on` is the day lent, today by default).
 - `POST /loans/renew`: renew a loan, moving its due day later.
 - `GET /loans/overdue`: the overdue loans, `?on=DATE` (today by default).
-- `POST /returns`: take a book back (the answer has `next_member`, the first in the queue or null).
+- `POST /returns`: take a book back (`on` is the day returned, today by default; the answer has the `fine`, which the member owes, and `next_member`, the first in the queue or null).
 - `GET /holds?book_id=N`: the queue of holds on a book, the next first.
 - `POST /holds`: put a member on hold for a book that is out or has a queue (`{"book_id", "member_id"}`).
 - `POST /holds/cancel`: take a member's hold off a book (`{"book_id", "member_id"}`).
+- `POST /payments`: pay part of a member's debt, `{"member_id", "amount"}` in cents.
+- `GET /fines`: the members who owe money, the most first.
 
 ## Commands
 
@@ -39,6 +43,8 @@ Run `python3 -m shelf.cli <command>`.
 - `unsuspend ID`: let a suspended member borrow again.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
+- `top`: list the best rated books.
+- `rate BOOK_ID STARS`: rate a book, stars from 1 to 5.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
 - `email MEMBER_ID ADDRESS`: set a member's email address.
@@ -46,6 +52,8 @@ Run `python3 -m shelf.cli <command>`.
 - `renew BOOK_ID`: renew a loan and print its new due day.
 - `holds BOOK_ID`: list the holds on a book, the next first.
 - `hold BOOK_ID MEMBER_ID`: put a member on hold for a book.
+- `fines`: list the members who owe money, the most first.
+- `pay MEMBER_ID AMOUNT`: pay part of a member's debt, in cents, and print what is left.
 
 ## Tests
 
