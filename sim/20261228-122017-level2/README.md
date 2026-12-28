@@ -25,11 +25,11 @@ Run `python3 -m shelf.cli <command>`.
 
 - `books`: list the books.
 - `members`: list the members.
+- `rate BOOK_ID STARS`: rate a book from 1 to 5 stars.
+- `top`: list the best rated books.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR`: add a book.
 - `add-member NAME`: add a member.
-- `rate BOOK_ID STARS`: rate a book from 1 to 5 stars.
-- `top`: list the best rated books.
 
 ## Tests
 
