@@ -16,16 +16,6 @@ def books_command(args, out):
     print_books(books, out)
 
 
-def references_command(args, out):
-    books = [book for book in models.BOOKS if book.reference]
-    if not books:
-        print("no reference books", file=out)
-    else:
-        for book in books:
-            line = "%d  %s, by %s (reference)" % (book.id, book.title, book.author)
-            print(line, file=out)
-
-
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
@@ -70,6 +60,16 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def references_command(args, out):
+    books = [book for book in models.BOOKS if book.reference]
+    if not books:
+        print("no reference books", file=out)
+    else:
+        for book in books:
+            line = "%d  %s, by %s (reference)" % (book.id, book.title, book.author)
+            print(line, file=out)
+
+
 def reference_command(args, out):
     return change_reference_command(args, out, True)
 
@@ -100,8 +100,8 @@ def change_reference_command(args, out, reference):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books"),
     "references": (references_command, "list the reference books"),
+    "books": (books_command, "list the books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
