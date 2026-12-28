@@ -203,10 +203,15 @@ class Loan:
     lent: date
     due: date
     renewals: int = 0
+    returned: date | None = None
 
 
 LOANS = []
 STORES.append(LOANS)
+
+# Every loan made, returned or not, in the order made.
+HISTORY = []
+STORES.append(HISTORY)
 
 
 def find_loan(book_id):
@@ -219,6 +224,7 @@ def lend(book_id, member_id, on=None):
     lent = date.today() if on is None else on
     loan = Loan(book_id, member_id, lent, lent + timedelta(days=config.LOAN_DAYS))
     LOANS.append(loan)
+    HISTORY.append(loan)
     log("lent book %d to member %d" % (book_id, member_id))
     return loan
 
@@ -247,12 +253,42 @@ def overdue(on=None):
     return [(loan, (on - loan.due).days) for loan in late]
 
 
-def give_back(book_id):
-    """End the book's loan and return it."""
+def give_back(book_id, on=None):
+    """End the book's loan on the day `on` (today by default) and return the loan."""
     loan = find_loan(book_id)
+    loan.returned = date.today() if on is None else on
     LOANS.remove(loan)
     log("book %d came back" % book_id)
     return loan
+
+
+def history(member_id=None, book_id=None):
+    """The loans made, the latest made first, for the member and/or book given.
+
+    At most config.HISTORY_LIMIT of them.
+    """
+    chosen = [l for l in reversed(HISTORY)
+              if (member_id is None or l.member_id == member_id)
+              and (book_id is None or l.book_id == book_id)]
+    return chosen[:max(config.HISTORY_LIMIT, 0)]
+
+
+def count_returns():
+    """How many loans have been returned so far."""
+    return sum(1 for l in HISTORY if l.returned is not None)
+
+
+def popular_books():
+    """The books lent most often, as (book, loans) pairs, most first, equal ones by book id.
+
+    Only books lent at least once; at most config.POPULAR_COUNT of them.
+    """
+    counts = {}
+    for loan in HISTORY:
+        counts[loan.book_id] = counts.get(loan.book_id, 0) + 1
+    ranked = sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))
+    return [(find_book(book_id), n)
+            for book_id, n in ranked[:max(config.POPULAR_COUNT, 0)]]
 
 
 SORTS = ("title", "author")

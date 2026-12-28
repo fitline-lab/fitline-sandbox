@@ -176,9 +176,15 @@ def create_return(body, query):
     book_id = body.get("book_id")
     if book_id is None:
         return 400, {"error": "book_id is needed"}
+    on = body.get("on")
+    if on is not None:
+        try:
+            on = models.parse_date(on)
+        except ValueError as err:
+            return 400, {"error": str(err)}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
-    loan = models.give_back(book_id)
+    loan = models.give_back(book_id, on)
     answer = loan_json(loan)
     queue = models.holds_for(book_id)
     answer["next_member"] = queue[0].member_id if queue else None
@@ -211,6 +217,38 @@ def list_overdue(body, query):
         item["days_late"] = days
         answer.append(item)
     return 200, answer
+
+
+def history_json(loan):
+    return {
+        "book_id": loan.book_id,
+        "member_id": loan.member_id,
+        "lent": loan.lent.isoformat(),
+        "returned": None if loan.returned is None else loan.returned.isoformat(),
+    }
+
+
+def list_history(body, query):
+    filters = {}
+    for name in ("member_id", "book_id"):
+        if name in query:
+            try:
+                filters[name] = int(query[name])
+            except ValueError:
+                return 400, {"error": "%s must be a number" % name}
+    return 200, [history_json(l) for l in models.history(**filters)]
+
+
+def get_stats(body, query):
+    popular = [{"book_id": book.id, "title": book.title, "loans": n}
+               for book, n in models.popular_books()]
+    return 200, {
+        "books": len(models.BOOKS),
+        "members": len(models.MEMBERS),
+        "loans": len(models.LOANS),
+        "returns": models.count_returns(),
+        "popular": popular,
+    }
 
 
 def hold_json(hold, position):
@@ -326,6 +364,8 @@ ROUTES = [
     ("POST", "/loans/renew", create_renewal),
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", get_stats),
     ("GET", "/authors", list_authors),
     ("POST", "/holds", create_hold),
     ("GET", "/holds", list_holds),

@@ -275,6 +275,25 @@ def search_command(args, out):
     print_books(books, out)
 
 
+def history_command(args, out):
+    member = find_member_arg(args)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    for loan in models.history(member_id=member.id):
+        if loan.returned is None:
+            end = "still out"
+        else:
+            end = "returned %s" % loan.returned.isoformat()
+        print("%s  book %d  %s" % (loan.lent.isoformat(), loan.book_id, end), file=out)
+
+
+def stats_command(args, out):
+    print("books %d  members %d  loans %d  returns %d" % (
+        len(models.BOOKS), len(models.MEMBERS), len(models.LOANS), models.count_returns()
+    ), file=out)
+
+
 def authors_command(args, out):
     for author, count in models.authors():
         print("%s  %d" % (author, count), file=out)
@@ -309,6 +328,8 @@ COMMANDS = {
     "renew": (renew_command, "renew a loan, adding LOAN_DAYS to its due day: renew BOOK_ID"),
     "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
     "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
+    "history": (history_command, "list a member's loans, latest first: history MEMBER_ID"),
+    "stats": (stats_command, "show the number of books, members, loans and returns"),
 }
 
 
