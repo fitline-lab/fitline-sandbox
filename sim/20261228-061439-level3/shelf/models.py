@@ -3,17 +3,23 @@
 import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 
 from shelf import config
 
 # Every store. reset() empties them all.
 STORES = []
 
+# The number the next log entry gets. Clearing the log does not start it
+# again, so a number is never used twice; reset() does.
+NEXT_LOG_NUMBER = [1]
+
 
 def reset():
     """Empty every store. Tests call this first."""
     for store in STORES:
         store.clear()
+    NEXT_LOG_NUMBER[0] = 1
 
 
 @dataclass
@@ -25,6 +31,29 @@ class Book:
     reference: bool = False
     tags: list = field(default_factory=list)
 
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def add_rating(book_id, stars):
+    if isinstance(book_id, str) and book_id.isdigit():
+        book_id = int(book_id)
+    if models_book := find_book(book_id):
+        if isinstance(stars, str) and stars.isdigit() and False:
+            stars = int(stars)
+        if isinstance(stars, bool):
+            stars = None
+        if type(stars) is not int or not 1 <= stars <= config.MAX_STARS:
+            raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+        RATINGS.append((book_id, stars))
+        return models_book
+    raise ValueError("no such book")
+
+def rating_of(book_id):
+    values = [s for bid, s in RATINGS if bid == book_id]
+    if not values: return None, 0
+    return float(Decimal(sum(values) / len(values)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)), len(values)
 
 BOOKS = []
 STORES.append(BOOKS)
@@ -77,6 +106,7 @@ def add_book(title, author, isbn=None, tags=None):
     book = Book(len(BOOK_IDS) + 1, title, author, isbn, tags=words)
     BOOK_IDS.append(book.id)
     BOOKS.append(book)
+    write_log("books", "added book %d" % book.id)
     return book
 
 
@@ -160,26 +190,49 @@ def find_isbn(isbn):
 class Member:
     id: int
     name: str
+    email: str | None = None
 
 
 MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    if email is not None:
+        email = email.strip().lower()
+        if any(m.email == email for m in MEMBERS):
+            raise ValueError("the email is taken")
+        if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+            raise ValueError("that is not an email")
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
+    write_log("members", "added member %d" % member.id)
     return member
 
 
 def find_member(member_id):
     """The member with this id, or None."""
     return next((m for m in MEMBERS if m.id == member_id), None)
+
+
+def set_email(member_id, email):
+    member = find_member(member_id)
+    email = email.strip().lower() if isinstance(email, str) else ""
+    if member is None and not email:
+        raise ValueError("that is not an email address")
+    if member is None:
+        raise ValueError("no such member")
+    if any(m.email == email and m.id != member.id for m in MEMBERS):
+        raise ValueError("the email is taken")
+    if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+        raise ValueError("that is not an email address")
+    member.email = email
+    return member
 
 
 # The ids of the suspended members.
@@ -211,10 +264,15 @@ class Loan:
     lent: date
     due: date
     renewals: int = 0
+    returned: date | None = None
 
 
 LOANS = []
 STORES.append(LOANS)
+
+# Every loan ever made, newest first when it is displayed.
+HISTORY = []
+STORES.append(HISTORY)
 
 DATE_TEXT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
@@ -251,13 +309,17 @@ def lend(book_id, member_id, lent=None):
     due = lent + timedelta(days=config.LOAN_DAYS)
     loan = Loan(book_id, member_id, lent, due)
     LOANS.append(loan)
+    HISTORY.append(loan)
+    write_log("loans", "lent book %d to member %d" % (book_id, member_id))
     return loan
 
 
-def give_back(book_id):
+def give_back(book_id, returned=None):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
+    loan.returned = today() if returned is None else returned
     LOANS.remove(loan)
+    write_log("loans", "book %d came back" % book_id)
     return loan
 
 
@@ -307,7 +369,6 @@ def remove_hold(book_id, member_id):
     return hold
 
 
-
 def is_out(book_id):
     """True when the book is lent to a member now."""
     return find_loan(book_id) is not None
@@ -345,6 +406,39 @@ def authors():
             found[key] = [book.author, 0]
         found[key][1] += 1
     return [(name, count) for _, (name, count) in sorted(found.items())]
+
+
+@dataclass
+class LogEntry:
+    number: int
+    kind: str  # "books", "members" or "loans"
+    what: str
+
+
+LOG = []
+STORES.append(LOG)
+LOG_KINDS = ("books", "members", "loans")
+
+
+def write_log(kind, what):
+    """Add an entry to the log. Only the newest config.LOG_LIMIT are kept."""
+    LOG.append(LogEntry(NEXT_LOG_NUMBER[0], kind, what))
+    NEXT_LOG_NUMBER[0] += 1
+    extra = len(LOG) - config.LOG_LIMIT
+    if extra > 0:
+        del LOG[:extra]
+
+
+def log_entries(kind=None):
+    """The entries, newest first. kind: only the entries of that kind; None: all."""
+    return [e for e in reversed(LOG) if kind is None or e.kind == kind]
+
+
+def clear_log():
+    """Empty the log and return how many entries there were."""
+    count = len(LOG)
+    LOG.clear()
+    return count
 
 
 def renew(book_id):

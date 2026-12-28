@@ -2,7 +2,24 @@
 
 import sys
 
-from shelf import models, routes
+from shelf import config, models, routes
+
+
+def log_command(args, out):
+    kind = args[0] if args else None
+    if kind is not None and kind not in models.LOG_KINDS:
+        print("kind must be books, members or loans", file=out)
+        return 1
+    entries = models.log_entries(kind)
+    if not entries:
+        print("the log is empty", file=out)
+        return 0
+    for entry in entries:
+        print("%d  %s" % (entry.number, entry.what), file=out)
+
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % models.clear_log(), file=out)
 
 
 def split_tag_options(args):
@@ -22,6 +39,9 @@ def split_tag_options(args):
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        rating, _ = models.rating_of(book.id)
+        if rating is not None:
+            line += " *%.1f" % rating
         if models.is_out(book.id):
             line += " (out)"
         if book.reference:
@@ -95,6 +115,8 @@ def tags_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.email:
+            line += " <%s>" % member.email
         if models.is_suspended(member.id):
             line += " (suspended)"
         print(line, file=out)
@@ -170,6 +192,30 @@ def renew_command(args, out):
     print("due %s" % loan.due.isoformat(), file=out)
 
 
+def history_command(args, out):
+    try:
+        member_id = int(args[0])
+    except (IndexError, ValueError):
+        print("no such member", file=out)
+        return 1
+    if models.find_member(member_id) is None:
+        print("no such member", file=out)
+        return 1
+    for loan in reversed(models.HISTORY):
+        if loan.member_id != member_id:
+            continue
+        ending = ("returned %s" % loan.returned.isoformat()
+                  if loan.returned else "still out")
+        print("%s  book %d  %s" % (loan.lent.isoformat(), loan.book_id, ending),
+              file=out)
+
+
+def stats_command(args, out):
+    print("books %d  members %d  loans %d  returns %d" %
+          (len(models.BOOKS), len(models.MEMBERS), len(models.LOANS),
+           sum(loan.returned is not None for loan in models.HISTORY)), file=out)
+
+
 def add_book_command(args, out):
     words, tags = split_tag_options(args)
     isbn = None
@@ -184,6 +230,28 @@ def add_book_command(args, out):
         print("not added: %s" % err, file=out)
         return 1
     print("added book %d" % book.id, file=out)
+
+
+def rate_command(args, out):
+    if len(args) != 2:
+        print("usage: rate BOOK_ID STARS", file=out)
+        return 1
+    try:
+        book = models.add_rating(args[0], int(args[1]))
+    except (ValueError, LookupError) as err:
+        print(str(err), file=out)
+        return 1
+    print("book %d rated %.1f" % (book.id, models.rating_of(book.id)[0]), file=out)
+
+
+def top_command(args, out):
+    rated = [b for b in models.BOOKS if models.rating_of(b.id)[0] is not None]
+    rated.sort(key=lambda b: (-models.rating_of(b.id)[0], b.id))
+    books = rated[:config.TOP_COUNT]
+    if not books:
+        print("no rated books", file=out)
+        return 0
+    print_books(books, out)
 
 
 def isbn_command(args, out):
@@ -296,6 +364,8 @@ def unreference_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
+    "log": (log_command, "show the log, newest first: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "empty the log"),
     "books": (books_command,
               "list the books: books [--sort title|author] [--available] [--tag WORD]"),
     "search": (search_command, "find books by title or author: search WORDS..."),
@@ -305,11 +375,15 @@ COMMANDS = {
     "loans": (loans_command, "list the books that are out"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
     "renew": (renew_command, "move a loan's due day later: renew BOOK_ID"),
+    "history": (history_command, "list a member's loan history: history MEMBER_ID"),
+    "stats": (stats_command, "show library loan statistics"),
     "add-book": (add_book_command,
                  "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]"),
     "tags": (tags_command, "list the tags with the number of books that have each"),
     "tag-books": (tag_books_command, "list the books with a tag: tag-books --tag WORD"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
+    "rate": (rate_command, "rate a book from 1 to 5 stars: rate BOOK_ID STARS"),
+    "top": (top_command, "list the top rated books"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "reference": (reference_command, "make a book reference: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
