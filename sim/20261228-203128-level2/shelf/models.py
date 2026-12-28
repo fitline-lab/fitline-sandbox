@@ -1,6 +1,6 @@
 """Data classes and the in-memory stores."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from shelf import config
 
@@ -19,19 +19,21 @@ class Book:
     id: int
     title: str
     author: str
+    tags: list = field(default_factory=list)
 
 
 BOOKS = []
 STORES.append(BOOKS)
 
 
-def add_book(title, author):
+def add_book(title, author, tags=()):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
-    book = Book(len(BOOKS) + 1, title, author)
+    tags = normalize_tags(tags)
+    book = Book(len(BOOKS) + 1, title, author, tags=tags)
     BOOKS.append(book)
     return book
 
@@ -94,3 +96,37 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+def normalize_tags(tags):
+    """Clean a list of tags: strip and lower case each, keep each tag once in
+    the order first given. Raise ValueError when a tag is not a word or when
+    there are too many different tags."""
+    if not isinstance(tags, (list, tuple)) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    clean = []
+    for raw in tags:
+        tag = raw.strip().lower()
+        if not tag or any(c.isspace() for c in tag) or len(tag) > config.MAX_TAG_LENGTH:
+            raise ValueError("tags must be a list of words")
+        if tag not in clean:
+            clean.append(tag)
+    if len(clean) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return clean
+
+
+def books_tagged(tag):
+    """The books with this tag, ignoring case."""
+    tag = tag.strip().lower()
+    return [b for b in BOOKS if tag in b.tags]
+
+
+def tag_counts():
+    """(tag, number of books) for each tag in use: the most used first, equal
+    numbers by tag name."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))

@@ -12,6 +12,7 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "tags": list(book.tags),
     }
 
 
@@ -30,7 +31,10 @@ def loan_json(loan):
 
 
 def list_books(body, query):
-    books = list(models.BOOKS)
+    if "tag" in query:
+        books = models.books_tagged(query["tag"])
+    else:
+        books = list(models.BOOKS)
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * config.PAGE_SIZE
     return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
@@ -39,7 +43,7 @@ def list_books(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"))
+        book = models.add_book(body.get("title"), body.get("author"), tags=body.get("tags", []))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
@@ -90,6 +94,10 @@ def create_return(body, query):
     return 200, answer
 
 
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": n} for tag, n in models.tag_counts()]
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
@@ -99,4 +107,5 @@ ROUTES = [
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("GET", "/tags", list_tags),
 ]
