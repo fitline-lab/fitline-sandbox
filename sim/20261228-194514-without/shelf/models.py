@@ -64,6 +64,7 @@ def find_isbn(isbn):
 class Member:
     id: int
     name: str
+    owes: int = 0  # cents
 
 
 MEMBERS = []
@@ -160,3 +161,55 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+def fine_for(loan, on):
+    """The fine in cents for returning loan on day on: FINE_PER_DAY for each day after
+    the due day, at most MAX_FINE, and 0 when not late."""
+    late = (on - loan.due).days
+    if late <= 0:
+        return 0
+    return min(late * config.FINE_PER_DAY, config.MAX_FINE)
+
+
+def return_book(book_id, on=None):
+    """Take the book back on the day on (today by default). Add its fine to the
+    member's debt and return (loan, fine).
+
+    Raise LookupError when the book is not out.
+    """
+    on = date.today() if on is None else on
+    loan = find_loan(book_id)
+    if loan is None:
+        raise LookupError("the book is not out")
+    fine = fine_for(loan, on)
+    give_back(book_id)
+    member = find_member(loan.member_id)
+    member.owes += fine
+    return loan, fine
+
+
+def fines():
+    """The members who owe more than 0, the most first, equal ones by id."""
+    owing = [m for m in MEMBERS if m.owes > 0]
+    owing.sort(key=lambda m: (-m.owes, m.id))
+    return owing
+
+
+def pay(member_id, amount):
+    """Take amount cents off the member's debt and return the member.
+
+    Raise LookupError for no such member, and ValueError when amount is not a
+    whole number above 0 or is more than the member owes.
+    """
+    member = find_member(member_id)
+    if member is None:
+        raise LookupError("no such member")
+    if isinstance(amount, float) and amount.is_integer():
+        amount = int(amount)
+    if isinstance(amount, bool) or not isinstance(amount, int) or amount < 1:
+        raise ValueError("amount must be a whole number above 0")
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= amount
+    return member
