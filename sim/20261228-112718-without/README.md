@@ -8,8 +8,11 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, a page at a time.
+- `GET /books`: the books, a page at a time. Query: `q=TEXT` (title or author
+  contains TEXT, ignoring case), `sort=title|author`, `available=yes|no`,
+  `per_page=N` (1 to 50). Each book has `available`.
 - `POST /books`: add a book.
+- `GET /authors`: each author and the number of books.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
@@ -25,7 +28,10 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books.
+- `books [--sort title|author] [--available]`: list the books. A lent book
+  ends with ` (out)`.
+- `search WORDS...`: list the books whose title or author has the words.
+- `authors`: list the authors and their number of books.
 - `members`: list the members.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
