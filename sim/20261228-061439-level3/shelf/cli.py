@@ -72,7 +72,8 @@ def books_command(args, out):
         return 1
     books = models.select_books(sort=sort, available=available)
     if tag is not None:
-        books = [book for book in books if tag.lower() in book.tags]
+        tagged = {b.id for b in models.books_with_tag(tag)}
+        books = [b for b in books if b.id in tagged]
     print_books(books, out)
 
 
@@ -90,6 +91,7 @@ def references_command(args, out):
         print("no reference books", file=out)
     else:
         print_books(books, out)
+
 
 def authors_command(args, out):
     for name, count in models.authors():
@@ -349,7 +351,8 @@ COMMANDS = {
     "renew": (renew_command, "move a loan's due day later: renew BOOK_ID"),
     "history": (history_command, "list a member's loan history: history MEMBER_ID"),
     "stats": (stats_command, "show library loan statistics"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
+    "add-book": (add_book_command,
+                 "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]"),
     "tags": (tags_command, "list the tags with the number of books that have each"),
     "tag-books": (tag_books_command, "list the books with a tag: tag-books --tag WORD"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
