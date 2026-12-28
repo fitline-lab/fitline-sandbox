@@ -128,6 +128,20 @@ def create_return(body, query):
     return 200, answer
 
 
+def set_book_reference(body, query):
+    body = body or {}
+    if body.get("id") is None:
+        return 400, {"error": "id is needed"}
+    reference = body.get("reference", True)
+    try:
+        book = models.set_reference(body["id"], reference)
+    except ValueError as err:
+        message = str(err)
+        status = 409 if message in ("the book is out", "too many reference books") else 404
+        return status, {"error": message}
+    return 200, book_json(book)
+
+
 def log_json(entry):
     return {"number": entry.number, "what": entry.what}
 
@@ -153,22 +167,10 @@ def clear_log(body, query):
     return 200, {"cleared": count}
 
 
-def set_book_reference(body, query):
-    body = body or {}
-    if body.get("id") is None:
-        return 400, {"error": "id is needed"}
-    reference = body.get("reference", True)
-    try:
-        book = models.set_reference(body["id"], reference)
-    except ValueError as err:
-        message = str(err)
-        status = 409 if message in ("the book is out", "too many reference books") else 404
-        return status, {"error": message}
-    return 200, book_json(book)
-
-
 # The route table: (method, path, handler).
 ROUTES = [
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
     ("POST", "/books/reference", set_book_reference),
@@ -179,6 +181,4 @@ ROUTES = [
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
-    ("GET", "/log", list_log),
-    ("POST", "/log/clear", clear_log),
 ]

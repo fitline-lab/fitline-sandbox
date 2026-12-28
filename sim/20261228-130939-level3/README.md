@@ -8,8 +8,6 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /log`: show the library log, optionally filtered by kind.
-- `POST /log/clear`: clear the library log.
 - `GET /books`: the books, a page at a time.
 - `POST /books`: add a book.
 - `POST /books/reference`: make a book reference-only or lendable again.
@@ -24,8 +22,6 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 Run `python3 -m shelf.cli <command>`.
 
-- `log [KIND]`: show the library log.
-- `clear-log`: clear the library log.
 - `books`: list the books.
 - `reference ID`: make a book stay in the library.
 - `unreference ID`: make a book lendable again.
@@ -41,3 +37,10 @@ Run `python3 -m shelf.cli <command>`.
 ## Tests
 
     python3 -m unittest discover -s tests -t .
+
+### Library log
+
+- `GET /log`: show the library log, optionally filtered by kind.
+- `POST /log/clear`: clear the library log.
+- `log [KIND]`: show the library log.
+- `clear-log`: clear the library log.
