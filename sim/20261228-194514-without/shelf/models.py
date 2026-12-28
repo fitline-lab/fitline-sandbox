@@ -1,7 +1,7 @@
 """Data classes and the in-memory stores."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from shelf import config
@@ -23,6 +23,19 @@ class Book:
     author: str
     reference: bool = False
     isbn: str | None = None
+    stars: list = field(default_factory=list)
+
+    @property
+    def rating(self):
+        """The average of the stars, to one decimal; None without any."""
+        if not self.stars:
+            return None
+        return round(sum(self.stars) / len(self.stars), 1)
+
+    @property
+    def ratings(self):
+        """How many ratings the book got."""
+        return len(self.stars)
 
 
 BOOKS = []
@@ -49,7 +62,7 @@ def add_book(title, author, isbn=None):
         raise ValueError("that is not an isbn")
     if isbn is not None and find_isbn(isbn) is not None:
         raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn)
     BOOKS.append(book)
     return book
 
@@ -72,6 +85,20 @@ def set_reference(book, reference):
             REFERENCE_BOOKS.remove(book)
         book.reference = False
     return book
+def is_stars(value):
+    """True when value is a whole number from 1 to config.MAX_STARS."""
+    return type(value) is int and 1 <= value <= config.MAX_STARS
+
+
+def rated_books():
+    """The books that have a rating, best first; equal ratings by id."""
+    rated = [b for b in BOOKS if b.rating is not None]
+    return sorted(rated, key=lambda b: (-b.rating, b.id))
+
+
+def top_books():
+    """The config.TOP_COUNT best rated books."""
+    return rated_books()[:config.TOP_COUNT]
 
 
 # The fields a book can be sorted by.

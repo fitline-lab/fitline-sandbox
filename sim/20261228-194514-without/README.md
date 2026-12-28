@@ -10,6 +10,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 - `GET /books`: the books, a page at a time. Query: `q=TEXT` (title or author contains it), `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50), `page=N`.
 - `POST /books`: add a book.
+- `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to 5.
+- `GET /books/top`: the best rated books.
 - `GET /authors`: the authors, with their number of books.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members (`?suspended=yes` gives only the suspended ones).
@@ -37,6 +39,8 @@ Run `python3 -m shelf.cli <command>`.
 - `unsuspend ID`: let a suspended member borrow again.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
+- `top`: list the best rated books.
+- `rate BOOK_ID STARS`: rate a book, stars from 1 to 5.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
 - `references`: list the reference books.
