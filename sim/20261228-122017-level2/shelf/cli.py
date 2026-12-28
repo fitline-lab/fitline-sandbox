@@ -26,9 +26,13 @@ def add_rating_annotation(book, line):
 # Rating display can be added independently without touching print_books.
 
 
+def render_book_line(book):
+    return "%d  %s, by %s" % (book.id, book.title, book.author)
+
+
 def print_books(books, out):
     for book in books:
-        line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        line = render_book_line(book)
         line = add_availability_annotation(book, annotate_book_line(book, line))
         print(line, file=out)
 
