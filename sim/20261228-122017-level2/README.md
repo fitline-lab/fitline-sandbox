@@ -24,6 +24,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans`: lend a book (`on` is the day lent, YYYY-MM-DD, default today).
 - `POST /loans/renew`: renew a loan, moving its due day `LOAN_DAYS` later.
 - `GET /loans/overdue`: the loans past their due day (`?on=DATE`, default today).
+- `GET /history`: the loans made, the latest first, at most `config.HISTORY_LIMIT` (`?member_id=N`, `?book_id=N` filter them). `returned` is null while the book is out.
+- `GET /stats`: the numbers of books, members, loans out now and returns, and `popular`, the `config.POPULAR_COUNT` books lent most often.
 - `POST /returns`: take a book back (`on` is the day returned, YYYY-MM-DD, default today). The answer has `fine`, the late fine in cents (`config.FINE_PER_DAY` for each day after the due day, at most `config.MAX_FINE`), and the member owes it.
 - `POST /payments`: pay part of a member's fines, `{"member_id", "amount"}` with amount in cents.
 - `GET /fines`: the members who owe more than 0, the most first.
@@ -33,9 +35,6 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to 5.
 - `GET /books/top`: the best rated books (`config.TOP_COUNT` of them).
 - `GET /books?min_rating=N`: only the books rated N stars or more.
-- `POST /returns` takes `on`, the day returned (YYYY-MM-DD, default today).
-- `GET /history`: the loans made, the latest first, at most `config.HISTORY_LIMIT` (`?member_id=N`, `?book_id=N` filter them). `returned` is null while the book is out.
-- `GET /stats`: the numbers of books, members, loans out now and returns, and `popular`, the `config.POPULAR_COUNT` books lent most often.
 
 ## Commands
 
