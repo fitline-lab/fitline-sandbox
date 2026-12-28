@@ -27,6 +27,39 @@ def loans_command(args, out):
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
 
 
+def overdue_command(args, out):
+    try:
+        on = models.parse_date(args[0]) if args else models.today()
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    late = models.overdue(on)
+    if not late:
+        print("nothing is overdue", file=out)
+        return 0
+    for loan in late:
+        print("book %d  member %d  due %s  %d days late"
+              % (loan.book_id, loan.member_id, loan.due.isoformat(), (on - loan.due).days),
+              file=out)
+
+
+def renew_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("book id must be a number", file=out)
+        return 1
+    if models.find_loan(book_id) is None:
+        print("the book is not out", file=out)
+        return 1
+    try:
+        loan = models.renew(book_id)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("due %s" % loan.due.isoformat(), file=out)
+
+
 def add_book_command(args, out):
     words = list(args)
     title, author = (words + ["", ""])[:2]
@@ -52,6 +85,8 @@ COMMANDS = {
     "books": (books_command, "list the books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
+    "renew": (renew_command, "move a loan's due day later: renew BOOK_ID"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
 }

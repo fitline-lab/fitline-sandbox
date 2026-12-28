@@ -1,6 +1,8 @@
 """Data classes and the in-memory stores."""
 
+import re
 from dataclasses import dataclass
+from datetime import date, timedelta
 
 from shelf import config
 
@@ -71,10 +73,31 @@ def find_member(member_id):
 class Loan:
     book_id: int
     member_id: int
+    lent: date
+    due: date
+    renewals: int = 0
 
 
 LOANS = []
 STORES.append(LOANS)
+
+DATE_TEXT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def today():
+    """Today's date."""
+    return date.today()
+
+
+def parse_date(text):
+    """The date that YYYY-MM-DD text names. ValueError when it is not one."""
+    message = "on must be a date, YYYY-MM-DD"
+    if not isinstance(text, str) or not DATE_TEXT.fullmatch(text):
+        raise ValueError(message)
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        raise ValueError(message) from None
 
 
 def find_loan(book_id):
@@ -82,9 +105,11 @@ def find_loan(book_id):
     return next((l for l in LOANS if l.book_id == book_id), None)
 
 
-def lend(book_id, member_id):
-    """Lend a book and return the loan."""
-    loan = Loan(book_id, member_id)
+def lend(book_id, member_id, lent=None):
+    """Lend a book, out from lent (today by default), and return the loan."""
+    lent = today() if lent is None else lent
+    due = lent + timedelta(days=config.LOAN_DAYS)
+    loan = Loan(book_id, member_id, lent, due)
     LOANS.append(loan)
     return loan
 
@@ -94,3 +119,21 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+def renew(book_id):
+    """Move the due day of the book's loan LOAN_DAYS later and return the loan."""
+    loan = find_loan(book_id)
+    if loan is None:
+        raise ValueError("the book is not out")
+    if loan.renewals >= config.MAX_RENEWALS:
+        raise ValueError("no renewals left")
+    loan.due += timedelta(days=config.LOAN_DAYS)
+    loan.renewals += 1
+    return loan
+
+
+def overdue(on):
+    """The loans whose due day is earlier than on, the earliest due first."""
+    late = [l for l in LOANS if l.due < on]
+    return sorted(late, key=lambda l: l.due)
