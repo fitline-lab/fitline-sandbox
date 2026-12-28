@@ -64,24 +64,68 @@ def top_books():
     return rated[:config.TOP_COUNT]
 
 
+# Search and availability. They read BOOKS and LOANS, defined below.
+
+def search_books(books, text=None, sort=None, available=None):
+    """The given books that match, in the order asked for.
+
+    text: only books whose title or author contains it, ignoring case.
+    sort: "title" or "author", ignoring case, equal ones by id. None keeps id order.
+    available: True for books that are not lent, False for lent ones, None for all.
+    """
+    books = list(books)
+    if text is not None:
+        needle = text.casefold()
+        books = [b for b in books
+                 if needle in b.title.casefold() or needle in b.author.casefold()]
+    if available is not None:
+        out = {loan.book_id for loan in LOANS}
+        books = [b for b in books if (b.id in out) != available]
+    if sort == "title":
+        books.sort(key=lambda b: (b.title.casefold(), b.id))
+    elif sort == "author":
+        books.sort(key=lambda b: (b.author.casefold(), b.id))
+    return books
+
+
+def authors():
+    """(author, number of books) for each author, by name ignoring case."""
+    counts = {}
+    for book in BOOKS:
+        counts[book.author] = counts.get(book.author, 0) + 1
+    return sorted(counts.items(), key=lambda item: item[0].casefold())
+
+
+def is_out(book_id):
+    """True when the book is lent out now."""
+    return find_loan(book_id) is not None
+
+
 @dataclass
 class Book:
     id: int
     title: str
     author: str
+    isbn: str | None = None
 
 
 BOOKS = []
 STORES.append(BOOKS)
 
 
-def add_book(title, author):
+def add_book(title, author, isbn=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
-    book = Book(len(BOOKS) + 1, title, author)
+    if isbn is not None:
+        isbn = normalize_isbn(isbn)
+        if len(isbn) not in config.ISBN_LENGTHS:
+            raise ValueError("that is not an isbn")
+        if any(book.isbn == isbn for book in BOOKS):
+            raise ValueError("the isbn is taken")
+    book = Book(len(BOOKS) + 1, title, author, isbn)
     BOOKS.append(book)
     return book
 
@@ -91,10 +135,20 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+def normalize_isbn(isbn):
+    return "".join(str(isbn).split()).replace("-", "")
+
+
+def find_book_by_isbn(isbn):
+    isbn = normalize_isbn(isbn)
+    return next((b for b in BOOKS if b.isbn == isbn), None)
+
+
 @dataclass
 class Member:
     id: int
     name: str
+    suspended: bool = False
 
 
 MEMBERS = []
@@ -117,6 +171,12 @@ def find_member(member_id):
     return next((m for m in MEMBERS if m.id == member_id), None)
 
 
+def set_suspended(member, suspended):
+    """Suspend the member, or end the suspension, and return the member."""
+    member.suspended = suspended
+    return member
+
+
 @dataclass
 class Loan:
     book_id: int
@@ -130,6 +190,11 @@ STORES.append(LOANS)
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
+
+
+def loan_count(member_id):
+    """How many books the member has out now."""
+    return sum(1 for l in LOANS if l.member_id == member_id)
 
 
 def lend(book_id, member_id):
