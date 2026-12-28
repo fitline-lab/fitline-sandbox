@@ -12,7 +12,7 @@ class TestTagData(unittest.TestCase):
         models.reset()
 
     def test_tags_are_stripped_lowered_and_kept_once_in_order(self):
-        book = models.add_book("Dune", "Herbert", [" SF ", "classic", "sf", "Classic "])
+        book = models.add_book("Dune", "Herbert", tags=[" SF ", "classic", "sf", "Classic "])
         self.assertEqual(book.tags, ["sf", "classic"])
 
     def test_no_tags_gives_an_empty_list(self):
@@ -22,33 +22,33 @@ class TestTagData(unittest.TestCase):
         for bad in ([""], ["   "], ["two words"], ["x" * (config.MAX_TAG_LENGTH + 1)], "sf", [3]):
             with self.subTest(bad=bad):
                 with self.assertRaisesRegex(ValueError, "^tags must be a list of words$"):
-                    models.add_book("Dune", "Herbert", bad)
+                    models.add_book("Dune", "Herbert", tags=bad)
         self.assertEqual(models.BOOKS, [])
 
     def test_a_tag_of_the_longest_length_is_kept(self):
         tag = "x" * config.MAX_TAG_LENGTH
-        self.assertEqual(models.add_book("Dune", "Herbert", [tag]).tags, [tag])
+        self.assertEqual(models.add_book("Dune", "Herbert", tags=[tag]).tags, [tag])
 
     def test_more_than_max_tags_is_refused(self):
         tags = ["t%d" % i for i in range(config.MAX_TAGS + 1)]
         with self.assertRaisesRegex(ValueError, "^too many tags$"):
-            models.add_book("Dune", "Herbert", tags)
+            models.add_book("Dune", "Herbert", tags=tags)
         self.assertEqual(models.BOOKS, [])
 
     def test_repeats_do_not_count_toward_max_tags(self):
         tags = ["t%d" % i for i in range(config.MAX_TAGS)] * 2
-        self.assertEqual(len(models.add_book("Dune", "Herbert", tags).tags), config.MAX_TAGS)
+        self.assertEqual(len(models.add_book("Dune", "Herbert", tags=tags).tags), config.MAX_TAGS)
 
     def test_settings_are_read_when_used(self):
         with mock.patch.object(config, "MAX_TAGS", 1):
             with self.assertRaisesRegex(ValueError, "^too many tags$"):
-                models.add_book("Dune", "Herbert", ["a", "b"])
+                models.add_book("Dune", "Herbert", tags=["a", "b"])
 
     def test_tag_counts_most_used_first_then_by_name(self):
-        models.add_book("A", "x", ["sf", "classic"])
-        models.add_book("B", "x", ["sf", "bee"])
-        models.add_book("C", "x", ["classic", "ant"])
-        models.add_book("D", "x", ["zeta"])
+        models.add_book("A", "x", tags=["sf", "classic"])
+        models.add_book("B", "x", tags=["sf", "bee"])
+        models.add_book("C", "x", tags=["classic", "ant"])
+        models.add_book("D", "x", tags=["zeta"])
         self.assertEqual(
             models.tag_counts(),
             [("classic", 2), ("sf", 2), ("ant", 1), ("bee", 1), ("zeta", 1)])
@@ -145,7 +145,7 @@ class TestTagCommands(unittest.TestCase):
         self.assertEqual((code, lines), (1, ["not added: too many tags"]))
 
     def test_books_lines_end_with_the_tags_in_brackets(self):
-        models.add_book("Dune", "Herbert", ["sf", "classic"])
+        models.add_book("Dune", "Herbert", tags=["sf", "classic"])
         models.add_book("Emma", "Austen")
         lines = self.run_cli("books")[1]
         self.assertIn("1  Dune, by Herbert [sf, classic]", lines)
@@ -153,14 +153,14 @@ class TestTagCommands(unittest.TestCase):
         self.assertNotIn("2  Emma, by Austen []", lines)
 
     def test_books_with_tag_lists_only_those_books(self):
-        models.add_book("Dune", "Herbert", ["sf"])
-        models.add_book("Emma", "Austen", ["classic"])
+        models.add_book("Dune", "Herbert", tags=["sf"])
+        models.add_book("Emma", "Austen", tags=["classic"])
         lines = self.run_cli("books", "--tag", "SF")[1]
         self.assertEqual(lines, ["1  Dune, by Herbert [sf]"])
 
     def test_tags_prints_each_tag_with_its_count(self):
-        models.add_book("Dune", "Herbert", ["sf", "classic"])
-        models.add_book("Emma", "Austen", ["classic"])
+        models.add_book("Dune", "Herbert", tags=["sf", "classic"])
+        models.add_book("Emma", "Austen", tags=["classic"])
         code, lines = self.run_cli("tags")
         self.assertEqual(code, 0)
         self.assertEqual(lines, ["classic  2", "sf  1"])
