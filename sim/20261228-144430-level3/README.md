@@ -29,6 +29,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /holds`, `GET /holds`, `POST /holds/cancel`: wait for a book that is out.
 - `GET /history`: the loans, also ended ones.
 - `GET /stats`: the library's numbers.
+- `POST /books/update`, `POST /books/remove`, `GET /books/removed`: change and remove books.
 
 ## Commands
 
@@ -60,6 +61,8 @@ Run `python3 -m shelf.cli <command>`.
 - `hold BOOK_ID MEMBER_ID`: wait for a book.
 - `history MEMBER_ID`: what a member had.
 - `stats`: count the library.
+- `remove-book ID`: remove a book.
+- `rename-book ID TITLE`: rename a book.
 
 ## Tests
 
