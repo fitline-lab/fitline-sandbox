@@ -2,7 +2,7 @@
 
 import sys
 
-from shelf import models
+from shelf import models, routes
 
 
 def split_tag_options(args):
@@ -94,7 +94,38 @@ def members_command(args, out):
         line = "%d  %s" % (member.id, member.name)
         if models.is_suspended(member.id):
             line += " (suspended)"
+        if models.owed(member.id):
+            line += " owes %d" % models.owed(member.id)
         print(line, file=out)
+
+
+def fines_command(args, out):
+    owing = models.fines()
+    if not owing:
+        print("no fines", file=out)
+        return 0
+    for member, owes in owing:
+        print("%d  %s  %d" % (member.id, member.name, owes), file=out)
+
+
+def whole_or_text(text):
+    """The number that text spells, or the text itself when it is not a whole number."""
+    try:
+        return int(text)
+    except ValueError:
+        return text
+
+
+def pay_command(args, out):
+    if len(args) < 2:
+        print("usage: pay MEMBER_ID AMOUNT", file=out)
+        return 1
+    body = {"member_id": whole_or_text(args[0]), "amount": whole_or_text(args[1])}
+    status, data = routes.create_payment(body, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("member %d owes %d" % (data["id"], data["owes"]), file=out)
 
 
 def suspended_command(args, out):
@@ -255,6 +286,8 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "fines": (fines_command, "list the members who owe money, the most first"),
+    "pay": (pay_command, "pay off part of what a member owes: pay MEMBER_ID AMOUNT"),
 }
 
 
