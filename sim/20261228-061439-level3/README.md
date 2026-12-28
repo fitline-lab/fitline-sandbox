@@ -10,6 +10,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 - `GET /books`: the books, a page at a time.
 - `POST /books`: add a book.
+- `POST /books/reference`: make a book reference-only or lendable.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
@@ -32,6 +33,9 @@ Run `python3 -m shelf.cli <command>`.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME [--email ADDRESS]`: add a member.
 - `email MEMBER_ID ADDRESS`: set a member email address.
+- `reference ID`: make a book reference-only.
+- `unreference ID`: make a book lendable.
+- `references`: list the reference books.
 - `overdue [DATE]`: list the overdue loans (today by default).
 - `renew BOOK_ID`: move a loan's due day later.
 - `suspend ID`: suspend a member.

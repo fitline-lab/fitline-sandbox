@@ -12,6 +12,7 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "reference": book.reference,
         "isbn": book.isbn,
     }
 
@@ -38,6 +39,11 @@ def loan_json(loan):
 
 def list_books(body, query):
     books = list(models.BOOKS)
+    if "reference" in query:
+        if query["reference"] not in ("yes", "no"):
+            return 400, {"error": "reference must be yes or no"}
+        wanted = query["reference"] == "yes"
+        books = [book for book in books if book.reference == wanted]
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * config.PAGE_SIZE
     return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
@@ -51,6 +57,19 @@ def create_book(body, query):
         return 400, {"error": str(err)}
     return 201, book_json(book)
 
+
+def set_reference(body, query):
+    body = body or {}
+    book_id = body.get("id")
+    if book_id is None:
+        return 400, {"error": "id is needed"}
+    try:
+        book = models.set_reference(book_id, body.get("reference", True))
+    except ValueError as err:
+        message = str(err)
+        status = 404 if message == "no such book" else 409
+        return status, {"error": message}
+    return 200, book_json(book)
 
 def find_by_isbn(body, query):
     book = models.find_isbn(query.get("isbn"))
@@ -118,6 +137,8 @@ def create_loan(body, query):
         return 404, {"error": "no such member"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
+    if models.find_book(book_id).reference:
+        return 409, {"error": "the book stays in the library"}
     if models.is_suspended(member_id):
         return 409, {"error": "the member is suspended"}
     if models.count_loans(member_id) >= config.MAX_LOANS:
@@ -183,6 +204,7 @@ def list_overdue(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("POST", "/books/reference", set_reference),
     ("GET", "/isbn", find_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
