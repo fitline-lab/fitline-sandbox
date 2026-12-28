@@ -15,6 +15,7 @@ def book_json(book):
         "reference": book.reference,
         "available": not models.is_out(book.id),
         "isbn": book.isbn,
+        "tags": list(book.tags),
     }
 
 
@@ -61,6 +62,8 @@ def list_books(body, query):
             return 400, {"error": "reference must be yes or no"}
         wanted = query["reference"] == "yes"
         books = [book for book in books if book.reference == wanted]
+    if query.get("tag") is not None:
+        books = [book for book in books if query["tag"].lower() in book.tags]
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * per_page
     return 200, [book_json(b) for b in books[start:start + per_page]]
@@ -73,7 +76,8 @@ def list_authors(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
+        book = models.add_book(body.get("title"), body.get("author"),
+                               body.get("isbn"), body.get("tags"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
@@ -91,6 +95,9 @@ def set_reference(body, query):
         status = 404 if message == "no such book" else 409
         return status, {"error": message}
     return 200, book_json(book)
+
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": count} for tag, count in models.tag_counts()]
 
 def find_by_isbn(body, query):
     book = models.find_isbn(query.get("isbn"))
@@ -205,6 +212,7 @@ ROUTES = [
     ("POST", "/books", create_book),
     ("POST", "/books/reference", set_reference),
     ("GET", "/authors", list_authors),
+    ("GET", "/tags", list_tags),
     ("GET", "/isbn", find_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
