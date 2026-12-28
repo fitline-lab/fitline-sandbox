@@ -28,7 +28,8 @@ def add_rating_annotation(book, line):
 
 def render_book_line(book):
     """Render the stable portion shared by all book line decorators."""
-    return "%d  %s, by %s" % (book.id, book.title, book.author)
+    book_id = book.id
+    return "%d  %s, by %s" % (book_id, book.title, book.author)
 
 
 def print_books(books, out):
