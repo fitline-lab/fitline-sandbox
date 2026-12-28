@@ -97,7 +97,6 @@ def rate_command(args, out):
 def authors_command(args, out):
     for name, count in models.authors():
         print("%s  %d" % (name, count), file=out)
->>>>>>> origin/main
 
 
 def members_command(args, out):
