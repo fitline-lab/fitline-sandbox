@@ -23,6 +23,7 @@ class Book:
     author: str
     reference: bool = False
     isbn: str | None = None
+    tags: list = field(default_factory=list)
     stars: list = field(default_factory=list)
 
     @property
@@ -44,6 +45,41 @@ STORES.append(BOOKS)
 REFERENCE_BOOKS = []
 STORES.append(REFERENCE_BOOKS)
 
+# Every book id ever given, in order. Its length is the last id given, so an
+# id is never given again, even after its book is removed.
+BOOK_IDS = []
+STORES.append(BOOK_IDS)
+
+# The removed books, the latest removed first. Only config.KEEP_REMOVED are kept.
+REMOVED = []
+STORES.append(REMOVED)
+
+
+def normalize_tag(tag):
+    """A tag as it is stored and as it is looked up: stripped, lower case."""
+    return tag.strip().lower()
+
+
+def clean_tags(tags):
+    """Return the tags made lower case, stripped and without repeats.
+
+    Raise ValueError when tags is not a list of words, or when there are
+    more tags than config.MAX_TAGS.
+    """
+    if not isinstance(tags, (list, tuple)) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    words = []
+    for tag in tags:
+        word = normalize_tag(tag)
+        if (not word or len(word) > config.MAX_TAG_LENGTH
+                or any(c.isspace() for c in word)):
+            raise ValueError("tags must be a list of words")
+        if word not in words:
+            words.append(word)
+    if len(words) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return words
+
 
 def normalize_isbn(isbn):
     if isbn is None:
@@ -51,7 +87,7 @@ def normalize_isbn(isbn):
     return str(isbn).replace("-", "").replace(" ", "")
 
 
-def add_book(title, author, isbn=None):
+def add_book(title, author, isbn=None, tags=()):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
@@ -62,7 +98,9 @@ def add_book(title, author, isbn=None):
         raise ValueError("that is not an isbn")
     if isbn is not None and find_isbn(isbn) is not None:
         raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn=isbn)
+    words = clean_tags(tags)
+    book = Book(len(BOOK_IDS) + 1, title, author, isbn=isbn, tags=words)
+    BOOK_IDS.append(book.id)
     BOOKS.append(book)
     return book
 
@@ -85,6 +123,46 @@ def set_reference(book, reference):
             REFERENCE_BOOKS.remove(book)
         book.reference = False
     return book
+
+UPDATE_FIELDS = ("title", "author", "tags")
+
+
+def update_book(book, changes):
+    """Set the fields in changes (a dict with any of title, author, tags) on the
+    book and return it.
+
+    Raise ValueError when there is nothing to change or a value is not allowed;
+    then the book is not changed.
+    """
+    if not changes:
+        raise ValueError("nothing to change")
+    title = changes.get("title", book.title)
+    author = changes.get("author", book.author)
+    if not isinstance(title, str) or not isinstance(author, str) or not title or not author:
+        raise ValueError("title and author are needed")
+    if len(title) > config.MAX_TITLE_LENGTH:
+        raise ValueError("the title is too long")
+    tags = clean_tags(changes["tags"]) if "tags" in changes else book.tags
+    book.title, book.author, book.tags = title, author, tags
+    return book
+
+
+def remove_book(book_id):
+    """Take the book off the shelf, keep it in the removed books, and return it.
+
+    Raise LookupError when there is no such book, and ValueError when it is out.
+    """
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    if is_out(book_id):
+        raise ValueError("the book is out")
+    BOOKS.remove(book)
+    REMOVED.insert(0, book)
+    del REMOVED[config.KEEP_REMOVED:]
+    return book
+
+
 def is_stars(value):
     """True when value is a whole number from 1 to config.MAX_STARS."""
     return type(value) is int and 1 <= value <= config.MAX_STARS
@@ -105,12 +183,13 @@ def top_books():
 SORT_FIELDS = ("title", "author")
 
 
-def select_books(text=None, sort=None, available=None):
+def select_books(text=None, sort=None, available=None, tag=None):
     """The books that match, in order.
 
     text: the books whose title or author contains it, ignoring case.
     sort: "title" or "author", ignoring case, equal ones by id. None keeps id order.
     available: True for the books not lent, False for the lent ones, None for all.
+    tag: only the books with this tag, ignoring case. None for all.
     Raises ValueError when sort is not a sort field.
     """
     if sort is not None and sort not in SORT_FIELDS:
@@ -119,6 +198,9 @@ def select_books(text=None, sort=None, available=None):
     if text is not None:
         low = text.lower()
         books = [b for b in books if low in b.title.lower() or low in b.author.lower()]
+    if tag is not None:
+        tag = normalize_tag(tag)
+        books = [b for b in books if tag in b.tags]
     if available is not None:
         books = [b for b in books if is_out(b.id) != available]
     if sort is not None:
@@ -141,10 +223,20 @@ def find_isbn(isbn):
     return next((b for b in BOOKS if b.isbn == isbn), None)
 
 
+def tag_counts():
+    """[(tag, number of books)], the most used first, equal numbers by name."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+
+
 @dataclass
 class Member:
     id: int
     name: str
+    owes: int = 0  # cents
     email: str = None
     suspended: bool = False
 
@@ -183,7 +275,7 @@ def add_member(name, email=None):
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
     email = _check_email(email)
-    member = Member(len(MEMBERS) + 1, name, email)
+    member = Member(len(MEMBERS) + 1, name, email=email)
     MEMBERS.append(member)
     return member
 
@@ -255,6 +347,7 @@ def lend(book_id, member_id, on=None):
     lent = date.today() if on is None else on
     loan = Loan(book_id, member_id, lent, lent + timedelta(days=config.LOAN_DAYS))
     LOANS.append(loan)
+    cancel_hold(book_id, member_id)  # borrowing ends the member's hold on this book
     return loan
 
 
@@ -285,8 +378,105 @@ def overdue(on=None):
     return [(l, (on - l.due).days) for l in late]
 
 
+@dataclass
+class Hold:
+    book_id: int
+    member_id: int
+
+
+HOLDS = []
+STORES.append(HOLDS)
+
+
+def holds_of(book_id):
+    """The holds of this book, the oldest first."""
+    return [h for h in HOLDS if h.book_id == book_id]
+
+
+def first_hold(book_id):
+    """The first hold of this book, or None when nobody waits."""
+    return next(iter(holds_of(book_id)), None)
+
+
+def find_hold(book_id, member_id):
+    """The member's hold on this book, or None."""
+    return next((h for h in HOLDS if h.book_id == book_id and h.member_id == member_id), None)
+
+
+def hold_count(member_id):
+    """How many holds the member has now."""
+    return sum(1 for h in HOLDS if h.member_id == member_id)
+
+
+def add_hold(book_id, member_id):
+    """Put the member in the queue for the book. Return the hold and its position (1 is next)."""
+    hold = Hold(book_id, member_id)
+    HOLDS.append(hold)
+    return hold, len(holds_of(book_id))
+
+
+def cancel_hold(book_id, member_id):
+    """Take the member out of the queue for the book. Return the hold, or None when there is none."""
+    hold = find_hold(book_id, member_id)
+    if hold is not None:
+        HOLDS.remove(hold)
+    return hold
+
+
 def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+def fine_for(loan, on):
+    """The fine in cents for returning loan on day on: FINE_PER_DAY for each day after
+    the due day, at most MAX_FINE, and 0 when not late."""
+    late = (on - loan.due).days
+    if late <= 0:
+        return 0
+    return min(late * config.FINE_PER_DAY, config.MAX_FINE)
+
+
+def return_book(book_id, on=None):
+    """Take the book back on the day on (today by default). Add its fine to the
+    member's debt and return (loan, fine).
+
+    Raise LookupError when the book is not out.
+    """
+    on = date.today() if on is None else on
+    loan = find_loan(book_id)
+    if loan is None:
+        raise LookupError("the book is not out")
+    fine = fine_for(loan, on)
+    give_back(book_id)
+    member = find_member(loan.member_id)
+    member.owes += fine
+    return loan, fine
+
+
+def fines():
+    """The members who owe more than 0, the most first, equal ones by id."""
+    owing = [m for m in MEMBERS if m.owes > 0]
+    owing.sort(key=lambda m: (-m.owes, m.id))
+    return owing
+
+
+def pay(member_id, amount):
+    """Take amount cents off the member's debt and return the member.
+
+    Raise LookupError for no such member, and ValueError when amount is not a
+    whole number above 0 or is more than the member owes.
+    """
+    member = find_member(member_id)
+    if member is None:
+        raise LookupError("no such member")
+    if isinstance(amount, float) and amount.is_integer():
+        amount = int(amount)
+    if isinstance(amount, bool) or not isinstance(amount, int) or amount < 1:
+        raise ValueError("amount must be a whole number above 0")
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= amount
+    return member

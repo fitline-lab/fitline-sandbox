@@ -5,6 +5,24 @@ import sys
 from shelf import models, routes
 
 
+def split_tags(args):
+    """Split the --tag WORD options from the other words. Return (words, tags).
+
+    Raise ValueError when a --tag has no word after it.
+    """
+    words, tags = [], []
+    rest = iter(args)
+    for arg in rest:
+        if arg == "--tag":
+            word = next(rest, None)
+            if word is None:
+                raise ValueError("--tag needs a word")
+            tags.append(word)
+        else:
+            words.append(arg)
+    return words, tags
+
+
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
@@ -14,11 +32,13 @@ def print_books(books, out):
             line += " *%.1f" % book.rating
         if not book.reference and models.is_out(book.id):
             line += " (out)"
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
         print(line, file=out)
 
 
 def books_command(args, out):
-    sort, available = None, None
+    sort, available, tags = None, None, []
     words = list(args)
     while words:
         word = words.pop(0)
@@ -26,11 +46,19 @@ def books_command(args, out):
             sort = words.pop(0) if words else ""
         elif word == "--available":
             available = True
+        elif word == "--tag":
+            if not words:
+                print("not listed: --tag needs a word", file=out)
+                return 2
+            tags.append(words.pop(0))
         else:
             print("unknown option: %s" % word, file=out)
             return 2
+    if len(tags) > 1:
+        print("not listed: give one --tag WORD", file=out)
+        return 2
     try:
-        books = models.select_books(None, sort, available)
+        books = models.select_books(None, sort, available, tags[0] if tags else None)
     except ValueError as err:
         print(str(err), file=out)
         return 1
@@ -43,6 +71,10 @@ def references_command(args, out):
         print("no reference books", file=out)
     else:
         print_books(books, out)
+
+def tags_command(args, out):
+    for tag, count in models.tag_counts():
+        print("%s  %d" % (tag, count), file=out)
 
 
 def top_command(args, out):
@@ -77,6 +109,25 @@ def rate_command(args, out):
     print("book %d rated %.1f" % (data["id"], data["rating"]), file=out)
 
 
+def remove_book_command(args, out):
+    book_id = int(args[0]) if args and args[0].isdigit() else (args[0] if args else None)
+    status, data = routes.remove_book({"id": book_id}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("removed book %d" % data["id"], file=out)
+
+
+def rename_book_command(args, out):
+    book_id = int(args[0]) if args and args[0].isdigit() else (args[0] if args else None)
+    title = " ".join(args[1:])
+    status, data = routes.update_book({"id": book_id, "title": title}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("renamed book %d" % data["id"], file=out)
+
+
 def authors_command(args, out):
     for name, count in models.authors():
         print("%s  %d" % (name, count), file=out)
@@ -85,6 +136,8 @@ def authors_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.owes > 0:
+            line += " owes %d" % member.owes
         if member.email:
             line += " <%s>" % member.email
         if member.suspended:
@@ -123,6 +176,36 @@ def unsuspend_command(args, out):
     return set_suspended_command(args, out, False)
 
 
+def fines_command(args, out):
+    owing = models.fines()
+    if not owing:
+        print("no fines", file=out)
+    for member in owing:
+        print("%d  %s  %d" % (member.id, member.name, member.owes), file=out)
+
+
+def pay_command(args, out):
+    if len(args) != 2:
+        print("usage: pay MEMBER_ID AMOUNT", file=out)
+        return 2
+    # Pass a value that is not a number on as it is: models.pay refuses it
+    # with the same message as POST /payments.
+    try:
+        member_id = int(args[0])
+    except ValueError:
+        member_id = args[0]
+    try:
+        amount = int(args[1])
+    except ValueError:
+        amount = args[1]
+    try:
+        member = models.pay(member_id, amount)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("member %d owes %d" % (member.id, member.owes), file=out)
+
+
 def loans_command(args, out):
     for loan in models.LOANS:
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
@@ -157,7 +240,11 @@ def renew_command(args, out):
 
 
 def add_book_command(args, out):
-    words = list(args)
+    try:
+        words, tags = split_tags(args)
+    except ValueError as err:
+        print("not added: %s" % err, file=out)
+        return 1
     isbn = None
     if "--isbn" in words:
         position = words.index("--isbn")
@@ -165,7 +252,7 @@ def add_book_command(args, out):
         del words[position:position + 2]
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, isbn)
+        book = models.add_book(title, author, isbn, tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -220,6 +307,36 @@ def change_reference_command(args, out, reference):
     else:
         print("book %d can be lent" % book_id, file=out)
 
+def holds_command(args, out):
+    if not args:
+        print("usage: holds BOOK_ID", file=out)
+        return 2
+    try:
+        book_id = int(args[0])
+    except ValueError:
+        book_id = None
+    if book_id is None or models.find_book(book_id) is None:
+        print("no such book", file=out)
+        return 1
+    holds = models.holds_of(book_id)
+    if not holds:
+        print("no holds", file=out)
+    for position, hold in enumerate(holds, 1):
+        print("%d  member %d" % (position, hold.member_id), file=out)
+
+
+def hold_command(args, out):
+    try:
+        book_id, member_id = int(args[0]), int(args[1])
+    except (IndexError, ValueError):
+        print("usage: hold BOOK_ID MEMBER_ID", file=out)
+        return 2
+    status, data = routes.create_hold({"book_id": book_id, "member_id": member_id}, {})
+    if status != 201:
+        print(data["error"], file=out)
+        return 1
+    print("hold %d" % data["position"], file=out)
+
 def email_command(args, out):
     member_id = int(args[0]) if args and args[0].isdigit() else None
     member = models.find_member(member_id)
@@ -236,19 +353,24 @@ def email_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books: books [--sort title|author] [--available]"),
+    "books": (books_command,
+              "list the books: books [--tag WORD] [--sort title|author] [--available]"),
     "top": (top_command, "list the best rated books"),
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
     "search": (search_command, "find books by title or author: search WORDS..."),
+    "remove-book": (remove_book_command, "remove a book from the shelf: remove-book ID"),
+    "rename-book": (rename_book_command, "change the title of a book: rename-book ID TITLE..."),
     "authors": (authors_command, "list the authors with their number of books"),
     "members": (members_command, "list the members"),
     "suspended": (suspended_command, "list the suspended members"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "loans": (loans_command, "list the books that are out"),
+    "tags": (tags_command, "list the tags with the number of books: tags"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD, default today"),
     "renew": (renew_command, "renew a loan: renew BOOK_ID"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
+    "add-book": (add_book_command,
+                 "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]..."),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "references": (references_command, "list the reference books"),
@@ -257,6 +379,10 @@ COMMANDS = {
     "unreference": (lambda args, out: change_reference_command(args, out, False),
                     "make a reference book lendable: unreference ID"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
+    "holds": (holds_command, "list the holds on a book, the next first: holds BOOK_ID"),
+    "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
+    "fines": (fines_command, "list the members who owe money, the most first"),
+    "pay": (pay_command, "pay part of a member's debt, in cents: pay MEMBER_ID AMOUNT"),
 }
 
 
