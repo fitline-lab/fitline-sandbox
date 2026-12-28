@@ -8,6 +8,8 @@ from shelf import models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.reference:
+            line += " (reference)"
         print(line, file=out)
 
 
@@ -25,6 +27,14 @@ def members_command(args, out):
 def loans_command(args, out):
     for loan in models.LOANS:
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
+
+
+def references_command(args, out):
+    references = [book for book in models.BOOKS if book.reference]
+    if references:
+        print_books(references, out)
+    else:
+        print("no reference books", file=out)
 
 
 def add_book_command(args, out):
@@ -47,13 +57,45 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def reference_command(args, out):
+    return change_reference_command(args, out, True)
+
+
+def unreference_command(args, out):
+    return change_reference_command(args, out, False)
+
+
+def change_reference_command(args, out, reference):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("id is needed", file=out)
+        return 1
+    book = models.find_book(book_id)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    try:
+        models.set_reference(book, reference)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    if reference:
+        print("book %d stays in the library" % book.id, file=out)
+    else:
+        print("book %d can be lent" % book.id, file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
+    "references": (references_command, "list the reference books"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "reference": (reference_command, "make a book stay in the library: reference ID"),
+    "unreference": (unreference_command, "make a book lendable: unreference ID"),
 }
 
 
