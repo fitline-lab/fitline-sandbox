@@ -1,6 +1,7 @@
 """Data classes and the in-memory stores."""
 
 from dataclasses import dataclass
+from decimal import Decimal, ROUND_HALF_UP
 
 from shelf import config
 
@@ -94,3 +95,58 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+class NoSuchBook(ValueError):
+    """The book id is not a book."""
+
+
+@dataclass
+class Rating:
+    book_id: int
+    stars: int
+
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def check_stars(stars):
+    """Raise ValueError unless stars is a whole number from 1 to MAX_STARS."""
+    if type(stars) is not int or not 1 <= stars <= config.MAX_STARS:
+        raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+
+
+def rate(book_id, stars):
+    """Rate a book and return the book. Raises NoSuchBook or ValueError."""
+    check_stars(stars)
+    book = find_book(book_id)
+    if book is None:
+        raise NoSuchBook("no such book")
+    RATINGS.append(Rating(book_id, stars))
+    return book
+
+
+def rating_of(book):
+    """The average stars of the book, rounded to one decimal; None without ratings."""
+    stars = [r.stars for r in RATINGS if r.book_id == book.id]
+    if not stars:
+        return None
+    average = Decimal(sum(stars)) / Decimal(len(stars))
+    return float(average.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
+def ratings_count(book):
+    """How many ratings the book got."""
+    return sum(1 for r in RATINGS if r.book_id == book.id)
+
+
+def top_books():
+    """The best rated books, highest rating first, equal ones by id."""
+    rated = []
+    for book in BOOKS:
+        rating = rating_of(book)
+        if rating is not None:
+            rated.append((rating, book))
+    rated.sort(key=lambda pair: (-pair[0], pair[1].id))
+    return [book for _, book in rated[:config.TOP_COUNT]]
