@@ -167,15 +167,15 @@ def find_member(member_id):
 
 def set_email(member_id, email):
     member = find_member(member_id)
+    email = email.strip().lower() if isinstance(email, str) else ""
+    if member is None and not email:
+        raise ValueError("that is not an email address")
     if member is None:
         raise ValueError("no such member")
-    email = email.strip().lower() if isinstance(email, str) else ""
     if any(m.email == email and m.id != member.id for m in MEMBERS):
         raise ValueError("the email is taken")
     if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
         raise ValueError("that is not an email address")
-    if any(m.email == email and m.id != member.id for m in MEMBERS):
-        raise ValueError("the email is taken")
     member.email = email
     return member
 
