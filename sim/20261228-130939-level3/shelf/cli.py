@@ -21,7 +21,43 @@ def members_command(args, out):
         line = "%d  %s" % (member.id, member.name)
         if member.email:
             line += " <%s>" % member.email
+        if member.suspended:
+            line += " (suspended)"
         print(line, file=out)
+
+
+def find_member_arg(args):
+    """The member whose id is the first argument, or None."""
+    try:
+        return models.find_member(int(args[0]))
+    except (IndexError, ValueError):
+        return None
+
+
+def set_suspended_command(args, out, suspended):
+    member = find_member_arg(args)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    models.set_suspended(member, suspended)
+    if suspended:
+        print("member %d suspended" % member.id, file=out)
+    else:
+        print("member %d can borrow again" % member.id, file=out)
+
+
+def suspend_command(args, out):
+    return set_suspended_command(args, out, True)
+
+
+def unsuspend_command(args, out):
+    return set_suspended_command(args, out, False)
+
+
+def suspended_command(args, out):
+    for member in models.MEMBERS:
+        if member.suspended:
+            print("%d  %s" % (member.id, member.name), file=out)
 
 
 def loans_command(args, out):
@@ -94,6 +130,9 @@ COMMANDS = {
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by isbn: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME [--email ADDRESS]"),
+    "suspend": (suspend_command, "suspend a member: suspend ID"),
+    "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
+    "suspended": (suspended_command, "list the suspended members"),
 }
 
 
