@@ -94,7 +94,8 @@ def list_books(body, query):
         wanted = query["reference"] == "yes"
         books = [book for book in books if book.reference == wanted]
     if query.get("tag") is not None:
-        books = [book for book in books if query["tag"].lower() in book.tags]
+        tagged = {b.id for b in models.books_with_tag(query["tag"])}
+        books = [b for b in books if b.id in tagged]
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * per_page
     return 200, [book_json(b) for b in books[start:start + per_page]]
