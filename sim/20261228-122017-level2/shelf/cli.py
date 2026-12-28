@@ -36,8 +36,8 @@ def print_books(books, out):
 
 
 def annotate_book(book):
-    line = render_book_line(book)
-    return add_availability_annotation(book, annotate_book_line(book, line))
+    return add_availability_annotation(
+        book, annotate_book_line(book, render_book_line(book)))
 
 
 def annotate_book_line(book, line):
