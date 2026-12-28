@@ -34,10 +34,30 @@ def normalize_isbn(isbn):
     return str(isbn).replace("-", "").replace(" ", "")
 
 
-def add_book(title, author, isbn=None):
+def normalize_tags(tags):
+    if tags is None:
+        return []
+    if not isinstance(tags, list):
+        raise ValueError("tags must be a list of words")
+    result = []
+    for tag in tags:
+        if not isinstance(tag, str):
+            raise ValueError("tags must be a list of words")
+        tag = tag.strip().lower()
+        if not tag or any(char.isspace() for char in tag) or len(tag) > config.MAX_TAG_LENGTH:
+            raise ValueError("tags must be a list of words")
+        if tag not in result:
+            result.append(tag)
+    if len(result) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return result
+
+
+def add_book(title, author, isbn=None, tags=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
+    tags = normalize_tags(tags)
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
     isbn = normalize_isbn(isbn)
@@ -46,7 +66,7 @@ def add_book(title, author, isbn=None):
             raise ValueError("that is not an isbn")
         if find_isbn(isbn) is not None:
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    book = Book(len(BOOKS) + 1, title, author, isbn, tags=tags)
     BOOKS.append(book)
     return book
 

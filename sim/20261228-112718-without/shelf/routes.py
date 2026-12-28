@@ -44,6 +44,9 @@ def list_books(body, query):
         available = available == "yes"
     try:
         books = models.select_books(query.get("q", ""), query.get("sort"), available)
+        if query.get("tag") is not None:
+            tag = query["tag"].strip().lower()
+            books = [book for book in books if tag in book.tags]
     except ValueError as err:
         return 400, {"error": str(err)}
     size = config.PAGE_SIZE
@@ -67,7 +70,7 @@ def list_authors(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
+        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"), body.get("tags"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)

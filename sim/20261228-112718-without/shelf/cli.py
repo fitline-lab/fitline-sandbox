@@ -8,6 +8,8 @@ from shelf import models, routes
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
         if book.damage is not None:
             line += " (damaged)"
         if models.is_out(book.id):
@@ -25,11 +27,16 @@ def books_command(args, out):
         elif args[i] == "--available":
             available = True
             i += 1
+        elif args[i] == "--tag":
+            tag = args[i + 1] if i + 1 < len(args) else ""
+            i += 2
         else:
             print("unknown option: %s" % args[i], file=out)
             return 1
     try:
         books = models.select_books(sort=sort, available=available)
+        if 'tag' in locals():
+            books = [book for book in books if tag.strip().lower() in book.tags]
     except ValueError as err:
         print(str(err), file=out)
         return 1
@@ -127,13 +134,19 @@ def loans_command(args, out):
 def add_book_command(args, out):
     words = list(args)
     isbn = None
-    if "--isbn" in words:
-        i = words.index("--isbn")
-        isbn = words[i + 1] if i + 1 < len(words) else ""
+    tags = []
+    while "--isbn" in words or "--tag" in words:
+        option = "--isbn" if "--isbn" in words else "--tag"
+        i = words.index(option)
+        value = words[i + 1] if i + 1 < len(words) else ""
+        if option == "--isbn":
+            isbn = value
+        else:
+            tags.append(value)
         del words[i:i + 2]
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, isbn)
+        book = models.add_book(title, author, isbn, tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -179,7 +192,8 @@ def email_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books: books [--sort title|author] [--available]"),
+    "books": (books_command, "list the books: books [--sort title|author] [--available] [--tag TAG]"),
+    "tags": (tags_command, "list tags and their book counts"),
     "damaged": (damaged_command, "list damaged books"),
     "repair": (repair_command, "repair a book: repair ID"),
     "search": (search_command, "find the books whose title or author has WORDS: search WORDS..."),
