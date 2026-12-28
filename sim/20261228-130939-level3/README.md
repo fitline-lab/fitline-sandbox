@@ -29,6 +29,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /loans/overdue`: the loans whose due day is earlier than `?on=DATE` (today by default), earliest due first, each with `days_late`.
 - `POST /returns`: take a book back.
 - `GET /authors`: each author and the number of books, by name.
+- `POST /returns` also takes an optional `on` (YYYY-MM-DD), the day of the return, today by default. Its answer has `fine`: FINE_PER_DAY (in cents) for each day after the due day, at most MAX_FINE; the member owes that much more.
+- `POST /payments`: take `amount` (a whole number of cents, above 0) off what `member_id` owes; answers the member.
+- `GET /fines`: the members who owe more than 0, the most first.
 - `GET /books` also takes `q` (title or author contains it), `sort` (`title` or `author`), `available` (`yes` or `no`) and `per_page` (1 to 50).
 - `POST /holds`: wait for a book that is out; answers the place in the queue.
 - `GET /holds?book_id=N`: the queue of holds on a book, oldest first.
@@ -53,6 +56,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
+- `fines`: list the members who owe money, the most first.
+- `pay MEMBER_ID AMOUNT`: take AMOUNT (in cents) off what a member owes.
 - `overdue [DATE]`: list the overdue loans on DATE (YYYY-MM-DD, today by default).
 - `renew BOOK_ID`: renew a loan and print its new due day.
 - `holds BOOK_ID`: list the holds on a book, oldest first.
