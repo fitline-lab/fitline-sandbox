@@ -3,6 +3,7 @@
 A handler takes the request body (a dict, or None) and the query (a dict),
 and returns (status, data).
 """
+import datetime
 
 from shelf import config, models
 
@@ -24,6 +25,9 @@ def member_json(member):
     return {
         "id": member.id,
         "name": member.name,
+        "email": member.email,
+        "suspended": member.suspended,
+        "loans": models.loans_of(member.id),
     }
 
 
@@ -31,7 +35,37 @@ def loan_json(loan):
     return {
         "book_id": loan.book_id,
         "member_id": loan.member_id,
+        "lent": loan.lent.isoformat(),
+        "due": loan.due.isoformat(),
+        "renewals": loan.renewals,
     }
+
+
+def list_log(body, query):
+    try:
+        entries = models.log_entries(query.get("kind"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, [{"number": number, "what": what} for number, what in entries]
+
+
+def clear_log(body, query):
+    cleared = len(models.LOG)
+    models.LOG.clear()
+    return 200, {"cleared": cleared}
+BAD_DAY = "on must be a date, YYYY-MM-DD"
+
+
+def parse_day(text):
+    """The day text names, today when there is none, None when it is no date."""
+    if text is None:
+        return datetime.date.today()
+    try:
+        if len(text) != 10:
+            return None
+        return datetime.date.fromisoformat(text)
+    except (TypeError, ValueError):
+        return None
 
 
 def list_books(body, query):
@@ -101,8 +135,23 @@ def create_book(body, query):
     return 201, book_json(book)
 
 
+def suspend_member(body, query):
+    body = body or {}
+    if body.get("id") is None:
+        return 400, {"error": "id is needed"}
+    member = models.find_member(body["id"])
+    if member is None:
+        return 404, {"error": "no such member"}
+    member.suspended = bool(body.get("suspended", True))
+    return 200, member_json(member)
+
+
 def list_members(body, query):
     members = list(models.MEMBERS)
+    if "email" in query:
+        members = [m for m in members if m.email == query["email"].strip().lower()]
+    if query.get("suspended") == "yes":
+        members = [m for m in members if m.suspended]
     return 200, [member_json(m) for m in members]
 
 
@@ -112,11 +161,47 @@ def list_authors(body, query):
 
 def create_member(body, query):
     body = body or {}
+    email = (body or {}).get("email")
+    if email is not None:
+        try:
+            email = models.clean_email(email)
+        except ValueError as err:
+            return 400, {"error": str(err)}
     try:
         member = models.add_member(body.get("name"))
     except ValueError as err:
         return 400, {"error": str(err)}
+    member.email = email
     return 201, member_json(member)
+
+
+def set_email(body, query):
+    body = body or {}
+    member = models.find_member(body.get("id"))
+    if member is None:
+        return 404, {"error": "no such member"}
+    try:
+        member.email = models.clean_email(body.get("email"), member)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
+def renew_loan(body, query):
+    body = body or {}
+    loan = models.find_loan(body.get("book_id"))
+    if loan is None:
+        return 404, {"error": "the book is not out"}
+    if loan.renewals >= config.MAX_RENEWALS:
+        return 409, {"error": "no renewals left"}
+    loan.renewals += 1
+    loan.due += datetime.timedelta(days=config.LOAN_DAYS)
+    return 200, loan_json(loan)
+
+
+def list_overdue(body, query):
+    day = parse_day(query.get("on"))
+    if day is None:
+        return 400, {"error": BAD_DAY}
+    return 200, [dict(loan_json(l), days_late=(day - l.due).days) for l in models.overdue(day)]
 
 
 def list_loans(body, query):
@@ -138,6 +223,9 @@ def list_damaged(body, query):
 
 
 def create_loan(body, query):
+    day = parse_day((body or {}).get("on"))
+    if day is None:
+        return 400, {"error": BAD_DAY}
     body = body or {}
     book_id, member_id = body.get("book_id"), body.get("member_id")
     if book_id is None or member_id is None:
@@ -152,7 +240,13 @@ def create_loan(body, query):
         return 409, {"error": "the book stays in the library"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
+    borrower = models.find_member(member_id)
+    if borrower.suspended:
+        return 409, {"error": "the member is suspended"}
+    if models.loans_of(member_id) >= config.MAX_LOANS:
+        return 409, {"error": "the member has too many loans"}
     loan = models.lend(book_id, member_id)
+    models.date_loan(loan, day)
     return 201, loan_json(loan)
 
 
@@ -187,8 +281,14 @@ ROUTES = [
     ("POST", "/returns", create_return),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", list_top),
+    ("POST", "/members/email", set_email),
+    ("POST", "/members/suspend", suspend_member),
+    ("POST", "/loans/renew", renew_loan),
+    ("GET", "/loans/overdue", list_overdue),
     ("POST", "/books/reference", mark_reference),
     ("GET", "/authors", list_authors),
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
     ("POST", "/books/repair", repair_book),
     ("GET", "/books/damaged", list_damaged),
 ]

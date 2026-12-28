@@ -1,4 +1,5 @@
 """Data classes and the in-memory stores."""
+import datetime
 
 from dataclasses import dataclass
 
@@ -35,6 +36,7 @@ def add_book(title, author):
         raise ValueError("the title is too long")
     book = Book(len(BOOKS) + 1, title, author)
     BOOKS.append(book)
+    note("books", "added book %d" % book.id)
     return book
 
 
@@ -105,6 +107,8 @@ def author_counts():
 class Member:
     id: int
     name: str
+    email: str = None
+    suspended: bool = False
 
 
 MEMBERS = []
@@ -119,6 +123,7 @@ def add_member(name):
         raise ValueError("the name is too long")
     member = Member(len(MEMBERS) + 1, name)
     MEMBERS.append(member)
+    note("members", "added member %d" % member.id)
     return member
 
 
@@ -127,14 +132,44 @@ def find_member(member_id):
     return next((m for m in MEMBERS if m.id == member_id), None)
 
 
+def clean_email(email, member=None):
+    """The address as it is kept: lower case, and of one member only."""
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    name, at, host = email.partition("@")
+    if not (name and at and host) or "@" in host or len(email.split()) != 1 or len(email) > config.MAX_EMAIL_LENGTH:
+        raise ValueError("that is not an email address")
+    if any(m.email == email and m is not member for m in MEMBERS):
+        raise ValueError("the email is taken")
+    return email
+def loans_of(member_id):
+    """How many books the member has now."""
+    return sum(1 for loan in LOANS if loan.member_id == member_id)
+
+
 @dataclass
 class Loan:
     book_id: int
     member_id: int
+    lent: datetime.date = None
+    due: datetime.date = None
+    renewals: int = 0
 
 
 LOANS = []
 STORES.append(LOANS)
+
+
+def date_loan(loan, day):
+    """Say when the loan started and when it is due."""
+    loan.lent = day
+    loan.due = day + datetime.timedelta(days=config.LOAN_DAYS)
+
+
+def overdue(day):
+    """The loans that were due before day, the oldest first."""
+    return sorted((l for l in LOANS if l.due < day), key=lambda l: l.due)
 
 
 def find_loan(book_id):
@@ -146,6 +181,7 @@ def lend(book_id, member_id):
     """Lend a book and return the loan."""
     loan = Loan(book_id, member_id)
     LOANS.append(loan)
+    note("loans", "lent book %d to member %d" % (book_id, member_id))
     return loan
 
 
@@ -153,9 +189,29 @@ def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    note("loans", "book %d came back" % book_id)
     return loan
 
 
+LOG = []  # (number, kind, what), the newest first
+STORES.append(LOG)
+LOG_NUMBER = []  # the highest number given
+STORES.append(LOG_NUMBER)
+
+
+def note(kind, what):
+    """Write one line in the library's log."""
+    number = LOG_NUMBER.pop() + 1 if LOG_NUMBER else 1
+    LOG_NUMBER.append(number)
+    LOG.insert(0, (number, kind, what))
+    del LOG[config.LOG_LIMIT:]
+
+
+def log_entries(kind=None):
+    """(number, what) of one kind, or of all, the newest first."""
+    if kind not in (None, "books", "members", "loans"):
+        raise ValueError("kind must be books, members or loans")
+    return [(number, what) for number, of, what in LOG if kind in (None, of)]
 def clean_damage(damage):
     """What is wrong with a book, as it is kept."""
     if not isinstance(damage, str) or not 0 < len(damage.strip()) <= config.MAX_DAMAGE_LENGTH:
