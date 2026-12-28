@@ -15,12 +15,15 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
+- `GET /isbn`: the book with an ISBN.
+- `POST /books/rate`, `GET /books/top`: rate books; `GET /books?min_rating=` filters.
 - `POST /members/email`: set a member's email address; `GET /members?email=` finds one.
 - `POST /members/suspend`: suspend a member, or end it; `GET /members?suspended=yes`.
 - `GET /loans/overdue`: the late loans.
 - `POST /loans/renew`: give a loan more time.
 - `POST /books/reference`: keep a book in the library; `GET /books?reference=` filters.
 - `GET /authors`: the authors; `GET /books` takes `q`, `sort`, `available` and `per_page`.
+- `GET /log`, `POST /log/clear`: the library's log.
 - `GET /books/damaged`, `POST /books/repair`: the damaged books, and their repair.
 - `POST /holds`, `GET /holds`, `POST /holds/cancel`: wait for a book that is out.
 - `GET /history`: the loans, also ended ones.
@@ -35,6 +38,9 @@ Run `python3 -m shelf.cli <command>`.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR`: add a book.
 - `add-member NAME`: add a member.
+- `isbn NUMBER`: find a book by its ISBN.
+- `rate BOOK_ID STARS`: rate a book.
+- `top`: list the best rated books.
 - `email MEMBER_ID ADDRESS`: set a member's email address.
 - `suspend ID`, `unsuspend ID`: stop and allow borrowing.
 - `suspended`: list the suspended members.
@@ -44,6 +50,8 @@ Run `python3 -m shelf.cli <command>`.
 - `references`: list the books that stay in the library.
 - `search WORDS`: find books.
 - `authors`: list the authors.
+- `log [KIND]`: what happened.
+- `clear-log`: empty the log.
 - `damaged`: list the damaged books.
 - `repair ID`: mark a book as repaired.
 - `holds BOOK_ID`: list who waits.
