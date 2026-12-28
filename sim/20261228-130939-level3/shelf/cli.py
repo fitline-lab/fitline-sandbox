@@ -8,12 +8,60 @@ from shelf import models, routes
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if models.is_out(book.id):
+            line += " (out)"
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
         print(line, file=out)
 
 
+def split_tags(args):
+    """Split the arguments into the plain words and the words given with --tag."""
+    words, tags = [], []
+    rest = iter(args)
+    for arg in rest:
+        if arg == "--tag":
+            tags.append(next(rest, ""))  # a missing word is an empty tag
+        else:
+            words.append(arg)
+    return words, tags
+
+
+def parse_book_options(args):
+    """Read --sort VALUE (or --sort=VALUE) and --available from args. Return (sort, available)."""
+    sort, available = None, None
+    args = list(args)
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg == "--sort":
+            sort = args[i + 1] if i + 1 < len(args) else ""
+            i += 2
+            continue
+        if arg.startswith("--sort="):
+            sort = arg[len("--sort="):]
+        elif arg == "--available":
+            available = "yes"
+        i += 1
+    return sort, available
+
+
 def books_command(args, out):
-    books = list(models.BOOKS)
+    sort, available = parse_book_options(args)
+    _, tags = split_tags(args)
+    try:
+        books = models.select_books(list(models.BOOKS), sort=sort, available=available)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    for tag in tags:
+        books = models.books_with_tag(tag, books)
     print_books(books, out)
+
+
+def tags_command(args, out):
+    for tag, count in models.tag_counts():
+        print("%s  %d" % (tag, count), file=out)
 
 
 def members_command(args, out):
@@ -66,7 +114,7 @@ def loans_command(args, out):
 
 
 def add_book_command(args, out):
-    words = list(args)
+    words, tags = split_tags(args)
     isbn = None
     if "--isbn" in words:
         index = words.index("--isbn")
@@ -74,7 +122,7 @@ def add_book_command(args, out):
         words[index:index + 2] = []
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, isbn)
+        book = models.add_book(title, author, isbn, tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -189,15 +237,37 @@ def change_reference_command(args, out, reference):
         print("book %d can be lent" % book_id, file=out)
 
 
+def search_command(args, out):
+    books = models.select_books(list(models.BOOKS), q=" ".join(args))
+    if not books:
+        print("no books found", file=out)
+        return 0
+    print_books(books, out)
+
+
+def authors_command(args, out):
+    for author, count in models.authors():
+        print("%s  %d" % (author, count), file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "references": (references_command, "list the reference books"),
-    "books": (books_command, "list the books"),
+    "books": (
+        books_command,
+        "list the books: books [--sort title|author] [--available] [--tag WORD]",
+    ),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
+    "tags": (tags_command, "list the tags in use and how many books have each"),
+    "add-book": (
+        add_book_command,
+        "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]",
+    ),
     "isbn": (isbn_command, "find a book by isbn: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "search": (search_command, "find books by title or author: search WORDS..."),
+    "authors": (authors_command, "list the authors and how many books each has"),
     "reference": (reference_command, "make a book reference-only: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),

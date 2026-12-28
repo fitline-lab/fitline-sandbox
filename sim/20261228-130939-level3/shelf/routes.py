@@ -10,11 +10,27 @@ from shelf import config, models
 def book_json(book):
     return {
         "id": book.id,
+        "available": not models.is_out(book.id),
         "title": book.title,
         "author": book.author,
         "reference": book.reference,
         "isbn": book.isbn,
+        "tags": list(book.tags),
     }
+
+
+def page_size(query):
+    """The per_page value, or config.PAGE_SIZE. Raise ValueError when it is out of range."""
+    raw = query.get("per_page")
+    if raw is None:
+        return config.PAGE_SIZE
+    try:
+        size = int(raw)
+    except ValueError:
+        size = 0
+    if not 1 <= size <= config.MAX_PAGE_SIZE:
+        raise ValueError("per_page must be a number from 1 to %d" % config.MAX_PAGE_SIZE)
+    return size
 
 
 def member_json(member):
@@ -41,18 +57,40 @@ def list_books(body, query):
             return 400, {"error": "reference must be yes or no"}
         want_reference = query["reference"] == "yes"
         books = [book for book in books if book.reference == want_reference]
+    if "tag" in query:
+        books = models.books_with_tag(query["tag"], books)
+    try:
+        books = models.select_books(
+            books,
+            q=query.get("q"),
+            sort=query.get("sort"),
+            available=query.get("available"),
+        )
+        size = page_size(query)
+    except ValueError as err:
+        return 400, {"error": str(err)}
     page = max(int(query.get("page", "1")), 1)
-    start = (page - 1) * config.PAGE_SIZE
-    return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+    start = (page - 1) * size
+    return 200, [book_json(b) for b in books[start:start + size]]
+
+
+def list_authors(body, query):
+    return 200, [{"author": name, "books": n} for name, n in models.authors()]
 
 
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
+        book = models.add_book(
+            body.get("title"), body.get("author"), body.get("isbn"), body.get("tags")
+        )
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
+
+
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": count} for tag, count in models.tag_counts()]
 
 
 def find_isbn(body, query):
@@ -227,6 +265,7 @@ def set_book_reference(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("GET", "/tags", list_tags),
     ("POST", "/books/reference", set_book_reference),
     ("GET", "/isbn", find_isbn),
     ("GET", "/members", list_members),
@@ -236,6 +275,7 @@ ROUTES = [
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("GET", "/authors", list_authors),
     ("POST", "/holds", create_hold),
     ("GET", "/holds", list_holds),
     ("POST", "/holds/cancel", cancel_hold),

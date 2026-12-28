@@ -8,8 +8,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, a page at a time.
-- `POST /books`: add a book.
+- `GET /books`: the books, a page at a time. `?tag=WORD` gives only the books with that tag.
+- `POST /books`: add a book, with an optional `"isbn"` and an optional `"tags"` list of words.
+- `GET /tags`: the tags in use, each with the number of books that have it.
 - `POST /books/reference`: make a book reference-only or lendable again.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members.
@@ -19,6 +20,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
+- `GET /authors`: each author and the number of books, by name.
+- `GET /books` also takes `q` (title or author contains it), `sort` (`title` or `author`), `available` (`yes` or `no`) and `per_page` (1 to 50).
 - `POST /holds`: wait for a book that is out; answers the place in the queue.
 - `GET /holds?book_id=N`: the queue of holds on a book, oldest first.
 - `POST /holds/cancel`: give up a hold.
@@ -27,14 +30,17 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books.
+- `books`: list the books. Options: `--sort title|author`, `--available`, `--tag WORD` (only the books with that tag).
+- `search WORDS...`: find books whose title or author contains the words.
+- `authors`: list the authors and how many books each has.
 - `reference ID`: make a book stay in the library.
 - `unreference ID`: make a book lendable again.
 - `references`: list the reference books.
 - `members`: list the members.
 - `loans`: list the books that are out.
 - `email MEMBER_ID ADDRESS`: set a member email address.
-- `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
+- `tags`: list the tags in use and how many books have each.
+- `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]`: add a book, with an optional ISBN and any number of tags.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME [--email ADDRESS]`: add a member.
 - `suspend ID`: suspend a member.
