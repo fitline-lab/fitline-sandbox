@@ -8,6 +8,8 @@ from shelf import models, routes
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.reference:
+            line += " (reference)"
         rating = models.rating_of(book)
         if rating is not None:
             line += " *%.1f" % rating
@@ -313,6 +315,43 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def reference_command(args, out):
+    book_id = _command_id(args)
+    status, data = routes.set_book_reference({"id": book_id}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("book %d stays in the library" % data["id"], file=out)
+
+
+def unreference_command(args, out):
+    book_id = _command_id(args)
+    status, data = routes.set_book_reference(
+        {"id": book_id, "reference": False}, {}
+    )
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("book %d can be lent" % data["id"], file=out)
+
+
+def _command_id(args):
+    if not args:
+        return None
+    try:
+        return int(args[0])
+    except ValueError:
+        return args[0]
+
+
+def references_command(args, out):
+    books = models.reference_books()
+    if not books:
+        print("no reference books", file=out)
+        return
+    print_books(books, out)
+
+
 def log_command(args, out):
     kind = args[0] if args else None
     if kind is not None and kind not in models.LOG_KINDS:
@@ -393,6 +432,9 @@ COMMANDS = {
     "remove-book": (remove_book_command, "remove a book that is in: remove-book ID"),
     "rename-book": (rename_book_command, "change the title of a book: rename-book ID TITLE..."),
     "add-member": (add_member_command, "add a member: add-member NAME [--email ADDRESS]"),
+    "reference": (reference_command, "keep a book in the library: reference ID"),
+    "unreference": (unreference_command, "make a book lendable: unreference ID"),
+    "references": (references_command, "list the reference books"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
     "renew": (renew_command, "renew a loan, due LOAN_DAYS later: renew BOOK_ID"),
