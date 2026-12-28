@@ -28,7 +28,7 @@ class TestTagsModel(unittest.TestCase):
         models.reset()
 
     def test_tags_are_stripped_lower_cased_and_kept_once(self):
-        book = models.add_book("Dune", "Herbert", [" SF ", "sf", "Classic"])
+        book = models.add_book("Dune", "Herbert", tags=[" SF ", "sf", "Classic"])
         self.assertEqual(book.tags, ["sf", "classic"])
 
     def test_a_book_without_tags_has_none(self):
@@ -37,27 +37,27 @@ class TestTagsModel(unittest.TestCase):
     def test_a_bad_tag_adds_no_book(self):
         for tags in (["a b"], [""], ["   "], ["x" * (config.MAX_TAG_LENGTH + 1)], "sf", [1]):
             with self.assertRaisesRegex(ValueError, "^tags must be a list of words$"):
-                models.add_book("Dune", "Herbert", tags)
+                models.add_book("Dune", "Herbert", tags=tags)
         self.assertEqual(models.BOOKS, [])
 
     def test_the_longest_tag_is_allowed(self):
-        models.add_book("Dune", "Herbert", ["x" * config.MAX_TAG_LENGTH])
+        models.add_book("Dune", "Herbert", tags=["x" * config.MAX_TAG_LENGTH])
         self.assertEqual(len(models.BOOKS), 1)
 
     def test_too_many_tags_adds_no_book(self):
         tags = ["t%d" % i for i in range(config.MAX_TAGS + 1)]
         with self.assertRaisesRegex(ValueError, "^too many tags$"):
-            models.add_book("Dune", "Herbert", tags)
+            models.add_book("Dune", "Herbert", tags=tags)
         self.assertEqual(models.BOOKS, [])
 
     def test_repeats_do_not_count_toward_the_limit(self):
         tags = ["t%d" % i for i in range(config.MAX_TAGS)] + ["T0", "t1"]
-        self.assertEqual(len(models.add_book("Dune", "Herbert", tags).tags), config.MAX_TAGS)
+        self.assertEqual(len(models.add_book("Dune", "Herbert", tags=tags).tags), config.MAX_TAGS)
 
     def test_settings_are_read_when_used(self):
         with mock.patch.object(config, "MAX_TAGS", 1):
             with self.assertRaisesRegex(ValueError, "too many tags"):
-                models.add_book("Dune", "Herbert", ["a", "b"])
+                models.add_book("Dune", "Herbert", tags=["a", "b"])
 
 
 class TestTagsHTTP(unittest.TestCase):
