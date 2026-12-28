@@ -263,7 +263,7 @@ def create_return(body, query):
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
     fine = models.fine_for(models.find_loan(book_id), on)
-    loan = models.give_back(book_id)
+    loan = models.give_back(book_id, on)
     models.add_fine(loan.member_id, fine)
     answer = loan_json(loan)
     answer["fine"] = fine
@@ -319,6 +319,38 @@ def list_overdue(body, query):
         item["days_late"] = days
         answer.append(item)
     return 200, answer
+
+
+def history_json(loan):
+    return {
+        "book_id": loan.book_id,
+        "member_id": loan.member_id,
+        "lent": loan.lent.isoformat(),
+        "returned": None if loan.returned is None else loan.returned.isoformat(),
+    }
+
+
+def list_history(body, query):
+    filters = {}
+    for name in ("member_id", "book_id"):
+        if name in query:
+            try:
+                filters[name] = int(query[name])
+            except ValueError:
+                return 400, {"error": "%s must be a number" % name}
+    return 200, [history_json(l) for l in models.history(**filters)]
+
+
+def get_stats(body, query):
+    popular = [{"book_id": book.id, "title": book.title, "loans": n}
+               for book, n in models.popular_books()]
+    return 200, {
+        "books": len(models.BOOKS),
+        "members": len(models.MEMBERS),
+        "loans": len(models.LOANS),
+        "returns": models.count_returns(),
+        "popular": popular,
+    }
 
 
 def hold_json(hold, position):
@@ -419,6 +451,8 @@ def clear_log(body, query):
 
 # The route table: (method, path, handler).
 ROUTES = [
+    ("GET", "/history", list_history),
+    ("GET", "/stats", get_stats),
     ("GET", "/log", list_log),
     ("POST", "/log/clear", clear_log),
     ("GET", "/books", list_books),
