@@ -13,6 +13,7 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "tags": list(book.tags),
         "isbn": book.isbn,
         "rating": models.rating(book.id),
         "ratings": len(models.stars_of(book.id)),
@@ -71,6 +72,8 @@ def parse_day(text):
 
 def list_books(body, query):
     books = list(models.BOOKS)
+    if "tag" in query:
+        books = [b for b in books if query["tag"].lower() in b.tags]
     if "min_rating" in query:
         lowest = query["min_rating"]
         if not (lowest.isdigit() and 1 <= int(lowest) <= config.MAX_STARS):
@@ -99,6 +102,8 @@ def list_books(body, query):
     return 200, [book_json(b) for b in books[start:start + size]]
 
 
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": number} for tag, number in models.tag_counts()]
 def mark_reference(body, query):
     body = body or {}
     if body.get("id") is None:
@@ -136,7 +141,7 @@ def create_book(body, query):
         except ValueError as err:
             return 400, {"error": str(err)}
     try:
-        book = models.add_book(body.get("title"), body.get("author"))
+        book = models.add_book(body.get("title"), body.get("author"), body.get("tags"))
     except ValueError as err:
         return 400, {"error": str(err)}
     book.isbn = isbn
@@ -343,6 +348,7 @@ ROUTES = [
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("GET", "/tags", list_tags),
     ("GET", "/isbn", show_isbn),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", list_top),
