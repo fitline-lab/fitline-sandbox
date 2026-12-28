@@ -238,6 +238,18 @@ def repair_book(body, query):
 
 def list_damaged(body, query):
     return 200, [book_json(b) for b in models.damaged_books()]
+def list_history(body, query):
+    wanted = {}
+    for name in ("member_id", "book_id"):
+        if name in query:
+            wanted[name] = int(query[name]) if query[name].isdigit() else 0
+    return 200, [{"book_id": loan.book_id, "member_id": loan.member_id, "lent": loan.lent.isoformat(),
+                  "returned": back and back.isoformat()} for loan, back in models.history(**wanted)]
+
+
+def show_stats(body, query):
+    top = [{"book_id": b.id, "title": b.title, "loans": n} for b, n in models.popular()]
+    return 200, dict(models.stats(), popular=top)
 
 
 def create_loan(body, query):
@@ -268,6 +280,7 @@ def create_loan(body, query):
     loan = models.lend(book_id, member_id)
     models.date_loan(loan, day)
     models.drop_hold(book_id, member_id)
+    models.note_loan(loan)
     return 201, loan_json(loan)
 
 
@@ -303,6 +316,9 @@ def cancel_hold(body, query):
 
 def create_return(body, query):
     body = body or {}
+    came_back = parse_day(body.get("on"))
+    if came_back is None:
+        return 400, {"error": BAD_DAY}
     book_id = body.get("book_id")
     damage = body.get("damage")
     if damage is not None:
@@ -319,6 +335,7 @@ def create_return(body, query):
     if damage is not None:
         models.find_book(book_id).damage = damage
     answer["next_member"] = models.next_holder(book_id)
+    models.note_return(loan, came_back)
     return 200, answer
 
 
@@ -348,4 +365,6 @@ ROUTES = [
     ("POST", "/holds", create_hold),
     ("GET", "/holds", list_holds),
     ("POST", "/holds/cancel", cancel_hold),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", show_stats),
 ]
