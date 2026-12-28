@@ -215,3 +215,10 @@ def give_back(book_id, damage=None):
 
 
 # Damage handling is intentionally kept after the loan-renewal helpers.
+
+
+def apply_book_damage(book_id, damage=None):
+    """Mark a book's damage independently of loan return handling."""
+    book = find_book(book_id)
+    book.damage = damage
+    return book
