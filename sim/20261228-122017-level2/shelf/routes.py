@@ -37,6 +37,7 @@ def member_json(member):
         "email": member.email,
         "suspended": member.suspended,
         "loans": models.loan_count(member.id),
+        "owes": member.owes,
     }
 
 
@@ -319,12 +320,34 @@ def create_return(body, query):
         damage = damage.strip()
         if not damage or len(damage) > config.MAX_DAMAGE_LENGTH:
             return 400, {"error": "damage must be a short text"}
-    loan = models.give_back(book_id, damage)
+    try:
+        loan, fine = models.give_back(book_id, body.get("on"), damage)
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 400, {"error": str(err)}
     models.write_log("loans", "book %d came back" % book_id)
     answer = loan_json(loan)
+    answer["fine"] = fine
     queue = models.holds_for(book_id)
     answer["next_member"] = queue[0].member_id if queue else None
     return 200, answer
+
+
+def create_payment(body, query):
+    body = body or {}
+    try:
+        member = models.pay(body.get("member_id"), body.get("amount"))
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
+
+
+def list_fines(body, query):
+    return 200, [{"member_id": m.id, "name": m.name, "owes": m.owes}
+                 for m in models.debtors()]
 
 
 def list_damaged(body, query):
@@ -410,6 +433,8 @@ ROUTES = [
     ("GET", "/books/top", top_books),
     ("POST", "/books/rate", rate_book),
     ("GET", "/authors", list_authors),
+    ("POST", "/payments", create_payment),
+    ("GET", "/fines", list_fines),
     ("GET", "/holds", list_holds),
     ("POST", "/holds", create_hold),
     ("POST", "/holds/cancel", cancel_hold),
