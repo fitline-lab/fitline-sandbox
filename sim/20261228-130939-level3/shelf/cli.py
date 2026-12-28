@@ -89,6 +89,20 @@ def isbn_command(args, out):
     print_books([book], out)
 
 
+def email_command(args, out):
+    member_id = int(args[0]) if args and args[0].isdigit() else None
+    email = args[1] if len(args) > 1 else None
+    if models.find_member(member_id) is None:
+        print("no such member", file=out)
+        return 1
+    try:
+        member = models.set_member_email(member_id, email)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("member %d has email %s" % (member.id, member.email), file=out)
+
+
 def add_member_command(args, out):
     args = list(args)
     email = None
@@ -105,20 +119,6 @@ def add_member_command(args, out):
         print("not added: %s" % err, file=out)
         return 1
     print("added member %d" % member.id, file=out)
-
-
-def email_command(args, out):
-    member_id = int(args[0]) if args and args[0].isdigit() else None
-    email = args[1] if len(args) > 1 else None
-    if models.find_member(member_id) is None:
-        print("no such member", file=out)
-        return 1
-    try:
-        member = models.set_member_email(member_id, email)
-    except ValueError as err:
-        print(str(err), file=out)
-        return 1
-    print("member %d has email %s" % (member.id, member.email), file=out)
 
 
 # The command table: name -> (function, help).
