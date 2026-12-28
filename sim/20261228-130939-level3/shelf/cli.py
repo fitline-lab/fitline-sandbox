@@ -132,7 +132,9 @@ def references_command(args, out):
     if not books:
         print("no reference books", file=out)
     else:
-        print_books(books, out)
+        for book in books:
+            line = "%d  %s, by %s (reference)" % (book.id, book.title, book.author)
+            print(line, file=out)
 
 
 def reference_command(args, out):
