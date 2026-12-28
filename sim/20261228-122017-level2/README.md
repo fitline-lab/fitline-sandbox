@@ -10,12 +10,12 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 - `GET /books`: the books, a page at a time.
 - `POST /books`: add a book.
-- `POST /books/reference`: make a book a reference book or make it lendable.
 - `GET /members`: the members.
 - `POST /members`: add a member.
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
+- `POST /books/reference`: make a book a reference book or make it lendable.
 
 ## Commands
 

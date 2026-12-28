@@ -91,9 +91,9 @@ COMMANDS = {
     "books": (books_command, "list the books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "references": (references_command, "list the reference books"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "references": (references_command, "list the reference books"),
     "reference": (reference_command, "make a book stay in the library: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
 }
