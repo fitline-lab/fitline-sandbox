@@ -48,15 +48,6 @@ def add_book_command(args, out):
     print("added book %d" % book.id, file=out)
 
 
-def add_member_command(args, out):
-    try:
-        member = models.add_member(" ".join(args))
-    except ValueError as err:
-        print("not added: %s" % err, file=out)
-        return 1
-    print("added member %d" % member.id, file=out)
-
-
 def reference_command(args, out):
     return change_reference_command(args, out, True)
 
@@ -86,6 +77,15 @@ def change_reference_command(args, out, reference):
         print("book %d can be lent" % book.id, file=out)
 
 
+def add_member_command(args, out):
+    try:
+        member = models.add_member(" ".join(args))
+    except ValueError as err:
+        print("not added: %s" % err, file=out)
+        return 1
+    print("added member %d" % member.id, file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
@@ -93,10 +93,13 @@ COMMANDS = {
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+}
+
+COMMANDS.update({
     "references": (references_command, "list the reference books"),
     "reference": (reference_command, "make a book stay in the library: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
-}
+})
 
 
 def main(argv=None, out=None):
