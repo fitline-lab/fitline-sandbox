@@ -13,6 +13,7 @@ def book_json(book):
         "available": not models.is_out(book.id),
         "title": book.title,
         "author": book.author,
+        "reference": book.reference,
         "isbn": book.isbn,
     }
 
@@ -49,6 +50,11 @@ def loan_json(loan):
 
 def list_books(body, query):
     books = list(models.BOOKS)
+    if "reference" in query:
+        if query["reference"] not in ("yes", "no"):
+            return 400, {"error": "reference must be yes or no"}
+        want_reference = query["reference"] == "yes"
+        books = [book for book in books if book.reference == want_reference]
     try:
         books = models.select_books(
             books,
@@ -126,6 +132,8 @@ def create_loan(body, query):
         return 404, {"error": "no such book"}
     if models.find_member(member_id) is None:
         return 404, {"error": "no such member"}
+    if models.find_book(book_id).reference:
+        return 409, {"error": "the book stays in the library"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
     member = models.find_member(member_id)
@@ -149,10 +157,25 @@ def create_return(body, query):
     return 200, answer
 
 
+def set_book_reference(body, query):
+    body = body or {}
+    if body.get("id") is None:
+        return 400, {"error": "id is needed"}
+    reference = body.get("reference", True)
+    try:
+        book = models.set_reference(body["id"], reference)
+    except ValueError as err:
+        message = str(err)
+        status = 409 if message in ("the book is out", "too many reference books") else 404
+        return status, {"error": message}
+    return 200, book_json(book)
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("POST", "/books/reference", set_book_reference),
     ("GET", "/isbn", find_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
