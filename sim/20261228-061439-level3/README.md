@@ -8,6 +8,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
+- `GET /log`: the log, newest first. Query: `kind=books|members|loans`.
+- `POST /log/clear`: empty the log.
 - `GET /books`: the books, a page at a time. Query: `q=TEXT` (title or author
   contains TEXT), `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50),
   `tag=WORD` (only the books with that tag, ignoring case), `reference=yes|no`
@@ -60,6 +62,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspended`: list the suspended members.
 - `fines`: list the members who owe money, the most first.
 - `pay MEMBER_ID AMOUNT`: pay off part of a member's fine (amount in cents).
+- `log [books|members|loans]`: show the log, newest first.
+- `clear-log`: empty the log.
 - `holds BOOK_ID`: list the holds on a book, the next one first.
 - `hold BOOK_ID MEMBER_ID`: wait for a book that is out.
 
