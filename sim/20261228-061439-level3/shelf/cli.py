@@ -5,6 +5,23 @@ import sys
 from shelf import models
 
 
+def log_command(args, out):
+    kind = args[0] if args else None
+    if kind is not None and kind not in models.LOG_KINDS:
+        print("kind must be books, members or loans", file=out)
+        return 1
+    entries = models.log_entries(kind)
+    if not entries:
+        print("the log is empty", file=out)
+        return 0
+    for entry in entries:
+        print("%d  %s" % (entry.number, entry.what), file=out)
+
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % models.clear_log(), file=out)
+
+
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
@@ -122,23 +139,6 @@ def add_member_command(args, out):
         print("not added: %s" % err, file=out)
         return 1
     print("added member %d" % member.id, file=out)
-
-
-def log_command(args, out):
-    kind = args[0] if args else None
-    if kind is not None and kind not in models.LOG_KINDS:
-        print("kind must be books, members or loans", file=out)
-        return 1
-    entries = models.log_entries(kind)
-    if not entries:
-        print("the log is empty", file=out)
-        return 0
-    for entry in entries:
-        print("%d  %s" % (entry.number, entry.what), file=out)
-
-
-def clear_log_command(args, out):
-    print("cleared %d entries" % models.clear_log(), file=out)
 
 
 # The command table: name -> (function, help).
