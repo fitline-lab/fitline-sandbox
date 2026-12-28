@@ -28,6 +28,7 @@ def member_json(member):
         "email": member.email,
         "suspended": member.suspended,
         "loans": models.count_loans(member.id),
+        "owes": member.owes,
     }
 
 
@@ -240,18 +241,48 @@ def create_return(body, query):
     book_id = body.get("book_id")
     if book_id is None:
         return 400, {"error": "book_id is needed"}
-    if models.find_loan(book_id) is None:
+    on = body.get("on")
+    try:
+        on = models.parse_date(on) if on is not None else models.today()
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    loan = models.find_loan(book_id)
+    if loan is None:
         return 404, {"error": "the book is not out"}
     damage = body.get("damage")
     if damage is not None:
         damage = str(damage).strip()
         if not 1 <= len(damage) <= config.MAX_DAMAGE_LENGTH:
             return 400, {"error": "damage must be a short text"}
+    fine = models.fine_for(loan, on)
     loan = models.give_back(book_id, damage)
+    member = models.find_member(loan.member_id)
+    if member is not None:
+        member.owes += fine
     answer = loan_json(loan)
+    answer["fine"] = fine
     queue = models.holds_for(book_id)
     answer["next_member"] = queue[0].member_id if queue else None
     return 200, answer
+
+
+def create_payment(body, query):
+    body = body or {}
+    member = models.find_member(body.get("member_id"))
+    if member is None:
+        return 404, {"error": "no such member"}
+    try:
+        models.pay(member, body.get("amount"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
+
+
+def list_fines(body, query):
+    return 200, [
+        {"member_id": m.id, "name": m.name, "owes": m.owes}
+        for m in models.debtors()
+    ]
 
 
 def queue_json(book_id):
@@ -384,6 +415,8 @@ ROUTES = [
     ("POST", "/books/repair", repair_book),
     ("GET", "/books/damaged", list_damaged),
     ("POST", "/members/suspend", suspend_member),
+    ("POST", "/payments", create_payment),
+    ("GET", "/fines", list_fines),
     ("GET", "/holds", list_holds),
     ("POST", "/holds", create_hold),
     ("POST", "/holds/cancel", cancel_hold),

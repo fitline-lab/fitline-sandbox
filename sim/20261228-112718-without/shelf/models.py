@@ -165,6 +165,7 @@ class Member:
     name: str
     email: str = None
     suspended: bool = False
+    owes: int = 0  # cents of fines not yet paid
 
 
 MEMBERS = []
@@ -293,6 +294,39 @@ def give_back(book_id, damage=None):
     book.damage = damage
     write_log("loans", "book %d came back" % book_id)
     return loan
+
+
+def fine_for(loan, on):
+    """The fine in cents for returning the loan on day on: FINE_PER_DAY for each day
+    after the due day, at most MAX_FINE, and 0 when not late."""
+    days_late = (on - parse_date(loan.due)).days
+    if days_late <= 0:
+        return 0
+    return min(days_late * config.FINE_PER_DAY, config.MAX_FINE)
+
+
+def check_amount(amount):
+    """The amount as a whole number of cents. Raise ValueError unless it is one of 1 or more."""
+    if isinstance(amount, float) and amount.is_integer():
+        amount = int(amount)
+    if isinstance(amount, bool) or not isinstance(amount, int) or amount < 1:
+        raise ValueError("amount must be a whole number above 0")
+    return amount
+
+
+def pay(member, amount):
+    """Take amount cents off the member's fines. Raise ValueError when that is more than owed."""
+    amount = check_amount(amount)
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= amount
+    return member
+
+
+def debtors():
+    """The members who owe more than 0, the most first, equal ones by id."""
+    owing = [m for m in MEMBERS if m.owes > 0]
+    return sorted(owing, key=lambda m: (-m.owes, m.id))
 
 
 @dataclass
