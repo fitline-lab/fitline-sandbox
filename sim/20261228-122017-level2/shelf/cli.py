@@ -86,6 +86,22 @@ def suspended_command(args, out):
             print("%d  %s" % (member.id, member.name), file=out)
 
 
+def log_command(args, out):
+    kind = args[0] if args else None
+    if kind is not None and kind not in models.LOG_KINDS:
+        print("kind must be books, members or loans", file=out)
+        return 1
+    entries = models.log_entries(kind)
+    if not entries:
+        print("the log is empty", file=out)
+    for entry in entries:
+        print("%d  %s" % (entry.number, entry.what), file=out)
+
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % models.clear_log(), file=out)
+
+
 def loans_command(args, out):
     for loan in models.LOANS:
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
@@ -131,6 +147,8 @@ COMMANDS = {
     "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
+    "log": (log_command, "list the log, newest first: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "empty the log"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),

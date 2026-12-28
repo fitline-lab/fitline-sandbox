@@ -10,6 +10,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 - `GET /books`: the books, a page at a time. Query values: `q=TEXT` (title or author contains TEXT, ignoring case), `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50, default `PAGE_SIZE`). Each book has `available`.
 - `GET /authors`: the authors, by name ignoring case, with their number of books.
+- `GET /log`: the log, newest first, `[{"number", "what"}]`. `kind=books|members|loans` gives only that kind (loans: lent and came back). Only the newest `LOG_LIMIT` entries are kept.
+- `POST /log/clear`: empty the log, answering `{"cleared": N}`. Numbers go on.
 - `POST /books`: add a book.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
@@ -26,6 +28,8 @@ Run `python3 -m shelf.cli <command>`.
 - `books`: list the books. Options: `--sort title|author`, `--available` (only books not lent). A lent book ends with ` (out)`.
 - `search WORDS...`: find books whose title or author contains the words, or print `no books found`.
 - `authors`: list the authors with their number of books.
+- `log [books|members|loans]`: list the log, newest first, as `NUMBER  WHAT`, optionally only one kind.
+- `clear-log`: empty the log.
 - `members`: list the members.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
