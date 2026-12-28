@@ -156,7 +156,6 @@ class Book:
     isbn: str | None = None
     tags: list = None
     damage: str | None = None
-    reference: bool = False
 
 
 BOOKS = []
@@ -340,7 +339,7 @@ def set_reference(book, reference=True):
 
 
 def _book_is_reference(book):
-    return book.reference
+    return book in REFERENCE_BOOKS
 
 
 def _set_book_reference(book, reference):
