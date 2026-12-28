@@ -1,4 +1,5 @@
 """Data classes and the in-memory stores."""
+import datetime
 
 from dataclasses import dataclass
 
@@ -19,6 +20,7 @@ class Book:
     id: int
     title: str
     author: str
+    damage: str = None
     reference: bool = False
 
 
@@ -78,6 +80,8 @@ def author_counts():
 class Member:
     id: int
     name: str
+    email: str = None
+    suspended: bool = False
 
 
 MEMBERS = []
@@ -101,14 +105,44 @@ def find_member(member_id):
     return next((m for m in MEMBERS if m.id == member_id), None)
 
 
+def clean_email(email, member=None):
+    """The address as it is kept: lower case, and of one member only."""
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    name, at, host = email.partition("@")
+    if not (name and at and host) or "@" in host or len(email.split()) != 1 or len(email) > config.MAX_EMAIL_LENGTH:
+        raise ValueError("that is not an email address")
+    if any(m.email == email and m is not member for m in MEMBERS):
+        raise ValueError("the email is taken")
+    return email
+def loans_of(member_id):
+    """How many books the member has now."""
+    return sum(1 for loan in LOANS if loan.member_id == member_id)
+
+
 @dataclass
 class Loan:
     book_id: int
     member_id: int
+    lent: datetime.date = None
+    due: datetime.date = None
+    renewals: int = 0
 
 
 LOANS = []
 STORES.append(LOANS)
+
+
+def date_loan(loan, day):
+    """Say when the loan started and when it is due."""
+    loan.lent = day
+    loan.due = day + datetime.timedelta(days=config.LOAN_DAYS)
+
+
+def overdue(day):
+    """The loans that were due before day, the oldest first."""
+    return sorted((l for l in LOANS if l.due < day), key=lambda l: l.due)
 
 
 def find_loan(book_id):
@@ -151,3 +185,23 @@ def log_entries(kind=None):
     if kind not in (None, "books", "members", "loans"):
         raise ValueError("kind must be books, members or loans")
     return [(number, what) for number, of, what in LOG if kind in (None, of)]
+def clean_damage(damage):
+    """What is wrong with a book, as it is kept."""
+    if not isinstance(damage, str) or not 0 < len(damage.strip()) <= config.MAX_DAMAGE_LENGTH:
+        raise ValueError("damage must be a short text")
+    return damage.strip()
+
+
+def damaged_books():
+    return [b for b in BOOKS if b.damage]
+
+
+def repair(book_id):
+    """The book is whole again; return it."""
+    broken = find_book(book_id)
+    if broken is None:
+        raise LookupError("no such book")
+    if not broken.damage:
+        raise ValueError("the book is not damaged")
+    broken.damage = None
+    return broken
