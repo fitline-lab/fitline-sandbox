@@ -10,9 +10,9 @@ from shelf import config, models
 def book_json(book):
     return {
         "id": book.id,
+        "title": book.title,
         "rating": models.book_rating(book),
         "ratings": models.rating_count(book),
-        "title": book.title,
         "author": book.author,
     }
 
@@ -33,6 +33,7 @@ def loan_json(loan):
 
 def list_books(body, query):
     books = list(models.BOOKS)
+    page = max(int(query.get("page", "1")), 1)
     if "min_rating" in query:
         try:
             least = int(query["min_rating"])
@@ -41,7 +42,6 @@ def list_books(body, query):
         if least is None or not 1 <= least <= config.MAX_STARS:
             return 400, {"error": "min_rating must be a number from 1 to %d" % config.MAX_STARS}
         books = [b for b in books if (models.book_rating(b) or 0) >= least]
-    page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * config.PAGE_SIZE
     return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
 
