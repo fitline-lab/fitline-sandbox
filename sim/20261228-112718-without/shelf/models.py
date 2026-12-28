@@ -83,6 +83,7 @@ def find_isbn(isbn):
 class Member:
     id: int
     name: str
+    email: str = None
     suspended: bool = False
 
 
@@ -90,13 +91,28 @@ MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def normalize_email(email):
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    if (len(email) > config.MAX_EMAIL_LENGTH or email.count("@") != 1 or
+            any(char.isspace() for char in email) or
+            not all(email.split("@"))):
+        raise ValueError("that is not an email address")
+    return email
+
+
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    if email is not None:
+        email = normalize_email(email)
+        if any(member.email == email for member in MEMBERS):
+            raise ValueError("the email is taken")
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
     return member
 
@@ -104,6 +120,13 @@ def add_member(name):
 def find_member(member_id):
     """The member with this id, or None."""
     return next((m for m in MEMBERS if m.id == member_id), None)
+
+
+def set_member_email(member, email):
+    email = normalize_email(email)
+    if any(other is not member and other.email == email for other in MEMBERS):
+        raise ValueError("the email is taken")
+    member.email = email
 
 
 def set_suspended(member, suspended):
@@ -179,3 +202,38 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+def is_out(book_id):
+    """True when the book is lent to a member now."""
+    return find_loan(book_id) is not None
+
+
+def select_books(text="", sort=None, available=None):
+    """The books that match, in the asked order.
+
+    text: only books whose title or author contains it, ignoring case.
+    sort: None (by id), "title" or "author" (ignoring case, then by id).
+    available: None for all, True for books not lent, False for lent ones.
+    """
+    if sort not in (None, "title", "author"):
+        raise ValueError("sort must be title or author")
+    needle = text.casefold()
+    books = []
+    for book in BOOKS:
+        if needle and needle not in book.title.casefold() and needle not in book.author.casefold():
+            continue
+        if available is not None and is_out(book.id) == available:
+            continue
+        books.append(book)
+    if sort is not None:
+        books.sort(key=lambda b: (getattr(b, sort).casefold(), b.id))
+    return books
+
+
+def author_counts():
+    """(author, number of books) for each author, by name ignoring case."""
+    counts = {}
+    for book in BOOKS:
+        counts[book.author] = counts.get(book.author, 0) + 1
+    return sorted(counts.items(), key=lambda item: (item[0].casefold(), item[0]))
