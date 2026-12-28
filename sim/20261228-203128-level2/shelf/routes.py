@@ -8,14 +8,15 @@ from shelf import config, models
 
 
 def book_json(book):
-    rating, count = models.book_rating(book.id)
-    return {
+    answer = {
         "id": book.id,
         "title": book.title,
         "author": book.author,
-        "rating": rating,
-        "ratings": count,
     }
+    rating, count = models.book_rating(book.id)
+    answer["rating"] = rating
+    answer["ratings"] = count
+    return answer
 
 
 def member_json(member):
@@ -66,21 +67,6 @@ def create_book(body, query):
     return 201, book_json(book)
 
 
-def rate_book(body, query):
-    body = body or {}
-    try:
-        book = models.rate_book(body.get("id"), body.get("stars"))
-    except LookupError as err:
-        return 404, {"error": str(err)}
-    except ValueError as err:
-        return 400, {"error": str(err)}
-    return 200, book_json(book)
-
-
-def top_books(body, query):
-    return 200, [book_json(b) for b in models.top_books()]
-
-
 def list_members(body, query):
     members = list(models.MEMBERS)
     return 200, [member_json(m) for m in members]
@@ -126,15 +112,30 @@ def create_return(body, query):
     return 200, answer
 
 
+def rate_book(body, query):
+    body = body or {}
+    try:
+        book = models.rate_book(body.get("id"), body.get("stars"))
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def top_books(body, query):
+    return 200, [book_json(b) for b in models.top_books()]
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
-    ("POST", "/books/rate", rate_book),
-    ("GET", "/books/top", top_books),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("POST", "/books/rate", rate_book),
+    ("GET", "/books/top", top_books),
 ]
