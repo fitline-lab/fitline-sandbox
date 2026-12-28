@@ -38,9 +38,13 @@ def annotate_book_line(book, line):
 
 
 def add_availability_annotation(book, line):
+    """Add availability without modifying the main print loop."""
     if models.is_out(book.id):
         line += " (out)"
     return line
+
+
+# Reference and rating decorators can wrap this renderer independently.
 
 
 def books_command(args, out):
