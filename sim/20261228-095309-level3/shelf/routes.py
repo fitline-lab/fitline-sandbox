@@ -27,6 +27,7 @@ def member_json(member):
     return {
         "id": member.id,
         "name": member.name,
+        "owes": member.owes,
         "suspended": member.suspended,
         "loans": models.loans_of(member.id),
         "email": member.email,
@@ -301,10 +302,43 @@ def create_loan(body, query):
         return 409, {"error": "the member is suspended"}
     if models.loans_of(member_id) >= config.MAX_LOANS:
         return 409, {"error": "the member has too many loans"}
+    if models.next_holder(book_id) not in (None, member_id):
+        return 409, {"error": "the book is on hold for another member"}
     loan = models.lend(book_id, member_id)
     models.date_loan(loan, day)
+    models.drop_hold(book_id, member_id)
     models.note_loan(loan)
     return 201, loan_json(loan)
+
+
+def create_hold(body, query):
+    body = body or {}
+    book_id, member_id = body.get("book_id"), body.get("member_id")
+    if book_id is None or member_id is None:
+        return 400, {"error": "book_id and member_id are needed"}
+    try:
+        position = models.place_hold(book_id, member_id)
+    except LookupError as err:
+        return 404, {"error": err.args[0]}
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 201, {"book_id": book_id, "member_id": member_id, "position": position}
+
+
+def list_holds(body, query):
+    book_id = query.get("book_id", "")
+    book = models.find_book(int(book_id)) if book_id.isdigit() else None
+    if book is None:
+        return 404, {"error": "no such book"}
+    return 200, [{"book_id": book.id, "member_id": m, "position": i}
+                 for i, m in enumerate(models.holders(book.id), 1)]
+
+
+def cancel_hold(body, query):
+    body = body or {}
+    if not models.drop_hold(body.get("book_id"), body.get("member_id")):
+        return 404, {"error": "no such hold"}
+    return 200, {"book_id": body["book_id"], "member_id": body["member_id"]}
 
 
 def create_return(body, query):
@@ -323,12 +357,33 @@ def create_return(body, query):
         return 400, {"error": "book_id is needed"}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
+    fine_day = parse_day(body.get("on"))
+    if fine_day is None:
+        return 400, {"error": BAD_DAY}
     loan = models.give_back(book_id)
     answer = loan_json(loan)
     if damage is not None:
         models.find_book(book_id).damage = damage
+    answer["next_member"] = models.next_holder(book_id)
     models.note_return(loan, came_back)
+    answer["fine"] = models.charge_fine(loan, fine_day)
     return 200, answer
+
+
+def create_payment(body, query):
+    body = body or {}
+    member = models.find_member(body.get("member_id"))
+    if member is None:
+        return 404, {"error": "no such member"}
+    try:
+        models.pay(member, body.get("amount"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
+
+
+def list_fines(body, query):
+    return 200, [{"member_id": m.id, "name": m.name, "owes": m.owes} for m in models.debtors()]
 
 
 # The route table: (method, path, handler).
@@ -354,9 +409,14 @@ ROUTES = [
     ("POST", "/log/clear", clear_log),
     ("POST", "/books/repair", repair_book),
     ("GET", "/books/damaged", list_damaged),
+    ("POST", "/holds", create_hold),
+    ("GET", "/holds", list_holds),
+    ("POST", "/holds/cancel", cancel_hold),
     ("POST", "/books/update", update_book),
     ("POST", "/books/remove", delete_book),
     ("GET", "/books/removed", list_removed),
     ("GET", "/history", list_history),
     ("GET", "/stats", show_stats),
+    ("POST", "/payments", create_payment),
+    ("GET", "/fines", list_fines),
 ]

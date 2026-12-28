@@ -197,6 +197,7 @@ def author_counts():
 class Member:
     id: int
     name: str
+    owes: int = 0
     suspended: bool = False
     email: str = None
 
@@ -236,6 +237,49 @@ def clean_email(email, member=None):
     if any(m.email == email and m is not member for m in MEMBERS):
         raise ValueError("the email is taken")
     return email
+
+
+HOLDS = []  # (book_id, member_id), the oldest first
+STORES.append(HOLDS)
+
+
+def holders(book_id):
+    """The members who wait for the book, the first first."""
+    return [member for book, member in HOLDS if book == book_id]
+
+
+def next_holder(book_id):
+    return next(iter(holders(book_id)), None)
+
+
+def place_hold(book_id, member_id):
+    """Put the member in the book's queue; return the position, from 1."""
+    if find_book(book_id) is None:
+        raise LookupError("no such book")
+    member = find_member(member_id)
+    if member is None:
+        raise LookupError("no such member")
+    loan = find_loan(book_id)
+    if loan is None and not holders(book_id):
+        raise ValueError("the book is available")
+    if loan is not None and loan.member_id == member_id:
+        raise ValueError("the member has the book")
+    if member_id in holders(book_id):
+        raise ValueError("already on hold")
+    if member.suspended:
+        raise ValueError("the member is suspended")
+    if sum(1 for _, m in HOLDS if m == member_id) >= config.MAX_HOLDS:
+        raise ValueError("the member has too many holds")
+    HOLDS.append((book_id, member_id))
+    return len(holders(book_id))
+
+
+def drop_hold(book_id, member_id):
+    """Remove a hold; say whether there was one."""
+    if (book_id, member_id) not in HOLDS:
+        return False
+    HOLDS.remove((book_id, member_id))
+    return True
 
 
 @dataclass
@@ -355,3 +399,23 @@ def repair(book_id):
         raise ValueError("the book is not damaged")
     broken.damage = None
     return broken
+def charge_fine(loan, day):
+    """Add the fine of a loan returned on day to its member; return it."""
+    days = max((day - loan.due).days, 0)
+    fine = min(days * config.FINE_PER_DAY, config.MAX_FINE)
+    find_member(loan.member_id).owes += fine
+    return fine
+
+
+def pay(member, amount):
+    """Take a payment of a member's fines."""
+    if type(amount) is not int or amount <= 0:
+        raise ValueError("amount must be a whole number above 0")
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= amount
+
+
+def debtors():
+    """The members who owe money, the most first."""
+    return sorted((m for m in MEMBERS if m.owes > 0), key=lambda m: (-m.owes, m.id))
