@@ -13,6 +13,9 @@ A small home library: books, members and loans. See `SPEC.md`.
   `tag=WORD` (only the books with that tag, ignoring case), `per_page=N` (1 to 50).
   Each book has `available`.
 - `POST /books`: add a book, with an optional `"tags"` list of words.
+- `POST /books/rate`: rate a book, `{"id", "stars"}`, with a whole number of stars from 1 to `config.MAX_STARS`.
+- `GET /books/top`: the `config.TOP_COUNT` best rated books, highest rating first.
+- `GET /books?min_rating=N`: only the books rated `N` or more (`N` from 1 to `config.MAX_STARS`).
 - `GET /tags`: the tags in use, with the number of books that have each.
 - `GET /authors`: each author and the number of books.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
@@ -20,10 +23,14 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /members`: add a member.
 - `POST /members/email`: set a member email address.
 - `GET /loans`: the books that are out.
-- `POST /loans`: lend a book.
+- `POST /loans`: lend a book (`on` is the day lent, YYYY-MM-DD, today by default).
+- `POST /loans/renew`: renew a loan, moving its due day `LOAN_DAYS` later.
+- `GET /loans/overdue?on=DATE`: the loans due before `DATE` (today by default), with `days_late`.
 - `POST /returns`: take a book back.
 - `POST /books/reference`: make a book a reference book, or make it lendable again.
 - `POST /members/suspend`: suspend a member, or end the suspension with `"suspended": false`.
+- `GET /log`: the log entries, newest first. Query: `kind=books|members|loans`.
+- `POST /log/clear`: empty the log; answers how many entries it had.
 
 ## Commands
 
@@ -44,9 +51,15 @@ Run `python3 -m shelf.cli <command>`.
 - `references`: list the reference books.
 - `add-member NAME [--email ADDRESS]`: add a member.
 - `email MEMBER_ID ADDRESS`: set a member email address.
+- `rate BOOK_ID STARS`: rate a book.
+- `top`: list the best rated books.
+- `overdue [DATE]`: list the loans due before `DATE` (today by default).
+- `renew BOOK_ID`: renew a loan and print its new due day.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: end a member's suspension.
 - `suspended`: list the suspended members.
+- `log [books|members|loans]`: show the log, newest first.
+- `clear-log`: empty the log.
 
 ## Tests
 

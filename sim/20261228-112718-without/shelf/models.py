@@ -1,17 +1,40 @@
 """Data classes and the in-memory stores."""
 
+import re
 from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
+from decimal import Decimal, ROUND_HALF_UP
 
 from shelf import config
 
 # Every store. reset() empties them all.
 STORES = []
 
+DATE_ERROR = "on must be a date, YYYY-MM-DD"
+_DATE_TEXT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
 
 def reset():
     """Empty every store. Tests call this first."""
+    global _last_log_number
     for store in STORES:
         store.clear()
+    _last_log_number = 0
+
+
+def today():
+    """Today's date."""
+    return date.today()
+
+
+def parse_date(text):
+    """The date that text (YYYY-MM-DD) names. Raise ValueError when it names none."""
+    if not isinstance(text, str) or not _DATE_TEXT.fullmatch(text):
+        raise ValueError(DATE_ERROR)
+    try:
+        return datetime.strptime(text, "%Y-%m-%d").date()
+    except ValueError:
+        raise ValueError(DATE_ERROR) from None
 
 
 @dataclass
@@ -72,6 +95,7 @@ def add_book(title, author, isbn=None, tags=None):
     tags = normalize_tags(tags)
     book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=tags)
     BOOKS.append(book)
+    write_log("books", "added book %d" % book.id)
     return book
 
 
@@ -131,6 +155,7 @@ def add_member(name, email=None):
             raise ValueError("the email is taken")
     member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
+    write_log("members", "added member %d" % member.id)
     return member
 
 
@@ -156,6 +181,9 @@ def set_suspended(member, suspended):
 class Loan:
     book_id: int
     member_id: int
+    lent: str = ""  # the day lent, YYYY-MM-DD
+    due: str = ""  # the day due, YYYY-MM-DD
+    renewals: int = 0
 
 
 LOANS = []
@@ -172,18 +200,107 @@ def count_loans(member_id):
     return sum(1 for l in LOANS if l.member_id == member_id)
 
 
-def lend(book_id, member_id):
-    """Lend a book and return the loan."""
-    loan = Loan(book_id, member_id)
+def lend(book_id, member_id, on=None):
+    """Lend a book and return the loan. on is the day lent (YYYY-MM-DD); today by default."""
+    lent = parse_date(on) if on is not None else today()
+    due = lent + timedelta(days=config.LOAN_DAYS)
+    loan = Loan(book_id, member_id, lent.isoformat(), due.isoformat(), 0)
     LOANS.append(loan)
+    write_log("loans", "lent book %d to member %d" % (book_id, member_id))
     return loan
+
+
+def renew(book_id):
+    """Move the due day of the book's loan LOAN_DAYS later and return the loan.
+
+    Raise LookupError when the book is not out, ValueError when no renewals are left.
+    """
+    loan = find_loan(book_id)
+    if loan is None:
+        raise LookupError("the book is not out")
+    if loan.renewals >= config.MAX_RENEWALS:
+        raise ValueError("no renewals left")
+    due = parse_date(loan.due) + timedelta(days=config.LOAN_DAYS)
+    loan.due = due.isoformat()
+    loan.renewals += 1
+    return loan
+
+
+def overdue(on):
+    """The loans whose due day is earlier than on, earliest due first.
+
+    Return a list of (loan, days late) pairs.
+    """
+    late = []
+    for loan in LOANS:
+        due = parse_date(loan.due)
+        if due < on:
+            late.append((loan, (on - due).days))
+    late.sort(key=lambda pair: pair[0].due)
+    return late
 
 
 def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    write_log("loans", "book %d came back" % book_id)
     return loan
+
+
+class NoSuchBook(ValueError):
+    """The book id is not a book."""
+
+
+@dataclass
+class Rating:
+    book_id: int
+    stars: int
+
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def check_stars(stars):
+    """Raise ValueError unless stars is a whole number from 1 to MAX_STARS."""
+    if type(stars) is not int or not 1 <= stars <= config.MAX_STARS:
+        raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+
+
+def rate(book_id, stars):
+    """Rate a book and return the book. Raises NoSuchBook or ValueError."""
+    check_stars(stars)
+    book = find_book(book_id)
+    if book is None:
+        raise NoSuchBook("no such book")
+    RATINGS.append(Rating(book_id, stars))
+    return book
+
+
+def rating_of(book):
+    """The average stars of the book, rounded to one decimal; None without ratings."""
+    stars = [r.stars for r in RATINGS if r.book_id == book.id]
+    if not stars:
+        return None
+    average = Decimal(sum(stars)) / Decimal(len(stars))
+    return float(average.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
+
+
+def ratings_count(book):
+    """How many ratings the book got."""
+    return sum(1 for r in RATINGS if r.book_id == book.id)
+
+
+def top_books():
+    """The best rated books, highest rating first, equal ones by id."""
+    rated = []
+    for book in BOOKS:
+        rating = rating_of(book)
+        if rating is not None:
+            rated.append((rating, book))
+    rated.sort(key=lambda pair: (-pair[0], pair[1].id))
+    return [book for _, book in rated[:config.TOP_COUNT]]
 
 
 def is_out(book_id):
@@ -219,3 +336,37 @@ def author_counts():
     for book in BOOKS:
         counts[book.author] = counts.get(book.author, 0) + 1
     return sorted(counts.items(), key=lambda item: (item[0].casefold(), item[0]))
+
+
+@dataclass
+class LogEntry:
+    number: int
+    kind: str  # "books", "members" or "loans"
+    what: str
+
+
+LOG_KINDS = ("books", "members", "loans")
+LOG = []
+STORES.append(LOG)
+_last_log_number = 0
+
+
+def write_log(kind, what):
+    """Add an entry to the log, keeping only the newest config.LOG_LIMIT."""
+    global _last_log_number
+    _last_log_number += 1
+    LOG.append(LogEntry(_last_log_number, kind, what))
+    while len(LOG) > config.LOG_LIMIT:
+        del LOG[0]
+
+
+def log_entries(kind=None):
+    """The log entries, newest first; only those of this kind when kind is given."""
+    return [e for e in reversed(LOG) if kind is None or e.kind == kind]
+
+
+def clear_log():
+    """Empty the log and return how many entries it had. Numbers go on."""
+    count = len(LOG)
+    LOG.clear()
+    return count
