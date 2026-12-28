@@ -27,7 +27,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans`: lend a book. Optional `on` (YYYY-MM-DD) is the day it is lent, today by default. A loan has `lent`, `due` (LOAN_DAYS after) and `renewals`.
 - `POST /loans/renew`: renew a loan, moving its due day LOAN_DAYS later (at most MAX_RENEWALS times).
 - `GET /loans/overdue`: the loans whose due day is earlier than `?on=DATE` (today by default), earliest due first, each with `days_late`.
-- `POST /returns`: take a book back. Optional `on` (YYYY-MM-DD) is the day of the return, today by default.
+- `POST /returns` takes an optional `on` (YYYY-MM-DD), the day of the return, today by default.
 - `GET /history`: the loans made, latest first, each with `lent` and `returned` (null while out). `?member_id=N` and `?book_id=N` filter; at most HISTORY_LIMIT.
 - `GET /stats`: the numbers of books, members, loans out now and returns, and `popular`, the books lent most often.
 - `GET /authors`: each author and the number of books, by name.
@@ -47,6 +47,8 @@ Run `python3 -m shelf.cli <command>`.
 - `unreference ID`: make a book lendable again.
 - `references`: list the reference books.
 - `members`: list the members.
+- `history MEMBER_ID`: list a member's loans, latest first, with the day returned or `still out`.
+- `stats`: show the number of books, members, loans and returns.
 - `loans`: list the books that are out.
 - `tags`: list the tags in use and how many books have each.
 - `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]`: add a book, with an optional ISBN and any number of tags.
@@ -59,8 +61,6 @@ Run `python3 -m shelf.cli <command>`.
 - `renew BOOK_ID`: renew a loan and print its new due day.
 - `holds BOOK_ID`: list the holds on a book, oldest first.
 - `hold BOOK_ID MEMBER_ID`: put a member on hold for a book.
-- `history MEMBER_ID`: list a member's loans, latest first, with the day returned or `still out`.
-- `stats`: show the number of books, members, loans and returns.
 
 ## Tests
 
