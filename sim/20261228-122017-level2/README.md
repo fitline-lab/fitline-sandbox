@@ -65,3 +65,12 @@ Run `python3 -m shelf.cli <command>`.
 ## Reference books
 
 - `POST /books/reference`: make a book a reference book or make it lendable.
+
+## Book tags
+
+- `GET /books?tag=WORD`: only the books with that tag, ignoring case.
+- `GET /tags`: the tags in use, with the number of books that have each, most used first.
+- `POST /books`: add a book, with an optional `"tags"` list of words.
+- `books`: use `--tag WORD` to list only tagged books; tags appear in square brackets.
+- `tags`: list the tags with the number of books that have each.
+- `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]...`: add a book, with an optional ISBN and any number of tags.
