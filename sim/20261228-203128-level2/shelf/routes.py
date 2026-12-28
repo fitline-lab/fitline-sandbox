@@ -26,6 +26,9 @@ def loan_json(loan):
     return {
         "book_id": loan.book_id,
         "member_id": loan.member_id,
+        "lent": loan.lent.isoformat(),
+        "due": loan.due.isoformat(),
+        "renewals": loan.renewals,
     }
 
 
@@ -72,10 +75,37 @@ def create_loan(body, query):
         return 404, {"error": "no such book"}
     if models.find_member(member_id) is None:
         return 404, {"error": "no such member"}
+    try:
+        lent = models.on_day(body.get("on"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
-    loan = models.lend(book_id, member_id)
+    loan = models.lend(book_id, member_id, lent)
     return 201, loan_json(loan)
+
+
+def renew_loan(body, query):
+    body = body or {}
+    book_id = body.get("book_id")
+    if book_id is None:
+        return 400, {"error": "book_id is needed"}
+    try:
+        loan = models.renew(book_id)
+    except models.NotOut as err:
+        return 404, {"error": str(err)}
+    except models.NoRenewals as err:
+        return 409, {"error": str(err)}
+    return 200, loan_json(loan)
+
+
+def list_overdue(body, query):
+    try:
+        on = models.on_day(query.get("on"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    late = models.overdue(on)
+    return 200, [dict(loan_json(l), days_late=models.days_late(l, on)) for l in late]
 
 
 def create_return(body, query):
@@ -98,5 +128,7 @@ ROUTES = [
     ("POST", "/members", create_member),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
+    ("POST", "/loans/renew", renew_loan),
+    ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
 ]
