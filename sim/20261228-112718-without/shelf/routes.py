@@ -180,9 +180,41 @@ def create_return(body, query):
         return 400, {"error": "book_id is needed"}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
-    loan = models.give_back(book_id)
+    on = body.get("on")
+    if on is not None:
+        try:
+            models.parse_date(on)
+        except ValueError as err:
+            return 400, {"error": str(err)}
+    loan = models.give_back(book_id, on)
     answer = loan_json(loan)
     return 200, answer
+
+def list_history(body, query):
+    history = list(reversed(models.HISTORY))
+    for key in ("member_id", "book_id"):
+        if key in query:
+            try:
+                value = int(query[key])
+            except ValueError:
+                value = None
+            history = [item for item in history if getattr(item, key) == value]
+    return 200, [{"book_id": item.book_id, "member_id": item.member_id,
+                  "lent": item.lent, "returned": item.returned}
+                 for item in history[:config.HISTORY_LIMIT]]
+
+def list_stats(body, query):
+    counts = {}
+    for item in models.HISTORY:
+        counts[item.book_id] = counts.get(item.book_id, 0) + 1
+    popular = sorted(counts, key=lambda book_id: (-counts[book_id], book_id))
+    return 200, {"books": len(models.BOOKS), "members": len(models.MEMBERS),
+                 "loans": len(models.LOANS),
+                 "returns": sum(item.returned is not None for item in models.HISTORY),
+                 "popular": [{"book_id": book_id,
+                              "title": models.find_book(book_id).title,
+                              "loans": counts[book_id]}
+                             for book_id in popular[:config.POPULAR_COUNT]]}
 
 
 def renew_loan(body, query):
@@ -228,5 +260,7 @@ ROUTES = [
     ("POST", "/loans/renew", renew_loan),
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", list_stats),
     ("POST", "/members/suspend", suspend_member),
 ]
