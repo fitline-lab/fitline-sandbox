@@ -9,14 +9,16 @@ A small home library: books, members and loans. See `SPEC.md`.
 ## HTTP
 
 - `GET /books`: the books, a page at a time.
-- `GET /books/damaged`: the damaged books.
-- `POST /books`: add a book.
-- `POST /books/repair`: repair a book.
+- `POST /books`: add a book, with optional `isbn` and `tags` (a list of words).
+- `GET /books?tag=WORD`: the books with that tag, ignoring case.
+- `GET /tags`: the tags in use, with the number of books that have each.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
 - `GET /loans`: the books that are out.
-- `POST /loans`: lend a book.
+- `POST /loans`: lend a book (`on` is the day lent, today by default).
+- `POST /loans/renew`: move a loan's due day later (`book_id`).
+- `GET /loans/overdue`: the overdue loans, `?on=DATE` (today by default).
 - `POST /returns`: take a book back.
 - `POST /members/suspend`: suspend a member (`suspended` false ends it).
 
@@ -24,14 +26,15 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books.
-- `damaged`: list damaged books.
-- `repair ID`: repair a book.
+- `books [--tag WORD]`: list the books, or only those with a tag.
 - `members`: list the members.
 - `loans`: list the books that are out.
-- `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
+- `tags`: list the tags with the number of books that have each.
+- `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]`: add a book, with an ISBN and tags.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
+- `overdue [DATE]`: list the overdue loans (today by default).
+- `renew BOOK_ID`: move a loan's due day later.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.

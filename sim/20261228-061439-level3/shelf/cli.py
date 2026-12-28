@@ -13,6 +13,26 @@ def print_books(books, out):
         print(line, file=out)
 
 
+def damaged_command(args, out):
+    damaged = [book for book in models.BOOKS if book.damage is not None]
+    if not damaged:
+        print("no damaged books", file=out)
+    else:
+        print_books(damaged, out)
+
+
+def repair_command(args, out):
+    book = models.find_book(int(args[0]) if args else None)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    if book.damage is None:
+        print("the book is not damaged", file=out)
+        return 1
+    book.damage = None
+    print("repaired book %d" % book.id, file=out)
+
+
 def books_command(args, out):
     books = list(models.BOOKS)
     print_books(books, out)
@@ -152,6 +172,8 @@ def add_member_command(args, out):
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
+    "damaged": (damaged_command, "list damaged books"),
+    "repair": (repair_command, "repair a book: repair ID"),
     "damaged": (damaged_command, "list damaged books"),
     "repair": (repair_command, "repair a book: repair ID"),
     "members": (members_command, "list the members"),
