@@ -63,32 +63,6 @@ def loans_command(args, out):
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
 
 
-def log_command(args, out):
-    kind = args[0] if args else None
-    if kind is not None and kind not in ("books", "members", "loans"):
-        print("kind must be books, members or loans", file=out)
-        return 1
-    entries = list(reversed(models.LOG))
-    if kind == "books":
-        entries = [entry for entry in entries if entry.what.startswith("added book ")]
-    elif kind == "members":
-        entries = [entry for entry in entries if entry.what.startswith("added member ")]
-    elif kind == "loans":
-        entries = [entry for entry in entries
-                   if entry.what.startswith("lent book ") or entry.what.startswith("book ")]
-    if not entries:
-        print("the log is empty", file=out)
-    else:
-        for entry in entries:
-            print("%d  %s" % (entry.number, entry.what), file=out)
-
-
-def clear_log_command(args, out):
-    count = len(models.LOG)
-    models.LOG.clear()
-    print("cleared %d entries" % count, file=out)
-
-
 def add_book_command(args, out):
     words = list(args)
     isbn = None
@@ -162,14 +136,38 @@ def change_reference_command(args, out, reference):
         print("book %d can be lent" % book_id, file=out)
 
 
+def log_command(args, out):
+    kind = args[0] if args else None
+    if kind is not None and kind not in ("books", "members", "loans"):
+        print("kind must be books, members or loans", file=out)
+        return 1
+    entries = list(reversed(models.LOG))
+    if kind == "books":
+        entries = [entry for entry in entries if entry.what.startswith("added book ")]
+    elif kind == "members":
+        entries = [entry for entry in entries if entry.what.startswith("added member ")]
+    elif kind == "loans":
+        entries = [entry for entry in entries
+                   if entry.what.startswith("lent book ") or entry.what.startswith("book ")]
+    if not entries:
+        print("the log is empty", file=out)
+    else:
+        for entry in entries:
+            print("%d  %s" % (entry.number, entry.what), file=out)
+
+
+def clear_log_command(args, out):
+    count = len(models.LOG)
+    models.LOG.clear()
+    print("cleared %d entries" % count, file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "references": (references_command, "list the reference books"),
     "books": (books_command, "list the books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "log": (log_command, "show the log: log [books|members|loans]"),
-    "clear-log": (clear_log_command, "clear the log"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by isbn: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
@@ -178,6 +176,8 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "log": (log_command, "show the log: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "clear the log"),
 }
 
 
