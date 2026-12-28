@@ -12,6 +12,7 @@ A small home library: books, members and loans. See `SPEC.md`.
   contains TEXT), `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50).
 - `POST /books`: add a book.
 - `GET /authors`: each author and the number of books by them.
+- `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
 - `GET /loans`: the books that are out.
@@ -27,7 +28,8 @@ Run `python3 -m shelf.cli <command>`.
 - `authors`: list the authors and their number of books.
 - `members`: list the members.
 - `loans`: list the books that are out.
-- `add-book TITLE AUTHOR`: add a book.
+- `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
+- `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
 
 ## Tests
