@@ -14,7 +14,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /members`: the members.
 - `POST /members`: add a member.
 - `GET /loans`: the books that are out.
-- `POST /loans`: lend a book.
+- `POST /loans`: lend a book (`on` is the day lent, today by default).
+- `POST /loans/renew`: renew a loan, moving its due day later.
+- `GET /loans/overdue`: the overdue loans, `?on=DATE` (today by default).
 - `POST /returns`: take a book back, optionally recording damage.
 - `GET /books/damaged`: list damaged books.
 - `POST /books/repair`: repair a damaged book.
@@ -29,6 +31,8 @@ Run `python3 -m shelf.cli <command>`.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
+- `overdue [DATE]`: list the loans whose due day is before DATE (today by default).
+- `renew BOOK_ID`: renew a loan and print its new due day.
 - `damaged`: list damaged books.
 - `repair ID`: repair a book.
 
