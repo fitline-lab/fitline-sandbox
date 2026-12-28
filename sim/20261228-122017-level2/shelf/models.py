@@ -2,6 +2,9 @@
 
 from dataclasses import dataclass
 
+import datetime
+import re
+
 from shelf import config
 
 # Every store. reset() empties them all.
@@ -172,6 +175,25 @@ def find_member(member_id):
     return next((m for m in MEMBERS if m.id == member_id), None)
 
 
+DATE_MESSAGE = "on must be a date, YYYY-MM-DD"
+DATE_PATTERN = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def parse_date(text):
+    """The day that text (YYYY-MM-DD) names. Raise ValueError if it names none."""
+    if not isinstance(text, str) or not DATE_PATTERN.fullmatch(text):
+        raise ValueError(DATE_MESSAGE)
+    try:
+        return datetime.date.fromisoformat(text)
+    except ValueError:
+        raise ValueError(DATE_MESSAGE)
+
+
+def today():
+    """Today's day as YYYY-MM-DD text."""
+    return datetime.date.today().isoformat()
+
+
 def set_suspended(member, suspended):
     """Suspend the member, or end the suspension, and return the member."""
     member.suspended = suspended
@@ -182,6 +204,9 @@ def set_suspended(member, suspended):
 class Loan:
     book_id: int
     member_id: int
+    lent: str
+    due: str
+    renewals: int = 0
 
 
 LOANS = []
@@ -199,22 +224,28 @@ def loan_count(member_id):
 
 
 def lend(book_id, member_id):
-    """Lend a book and return the loan."""
-    loan = Loan(book_id, member_id)
+    """Lend a book today and return the loan."""
+    loan = Loan(book_id, member_id, "", "")
+    set_lent(loan, today())
     LOANS.append(loan)
     return loan
 
 
-def give_back(book_id, damage=None):
-    """End the book's loan and return it, optionally marking damage."""
-    loan = find_loan(book_id)
-    LOANS.remove(loan)
-    book = find_book(book_id)
-    book.damage = damage
+def set_lent(loan, on):
+    """Set the day a loan was lent and its due day."""
+    lent_day = parse_date(on)
+    loan.lent = lent_day.isoformat()
+    loan.due = (lent_day + datetime.timedelta(days=config.LOAN_DAYS)).isoformat()
     return loan
 
 
-# Damage handling is intentionally kept after the loan-renewal helpers.
+def give_back(book_id, damage=None):
+    """End the book's loan and optionally mark damage."""
+    loan = find_loan(book_id)
+    LOANS.remove(loan)
+    if damage is not None:
+        find_book(book_id).damage = damage
+    return loan
 
 
 def apply_book_damage(book_id, damage=None):
@@ -222,3 +253,27 @@ def apply_book_damage(book_id, damage=None):
     book = find_book(book_id)
     book.damage = damage
     return book
+
+
+def renew(book_id):
+    """Move the due day later and return the loan."""
+    loan = find_loan(book_id)
+    if loan is None:
+        raise LookupError("the book is not out")
+    if loan.renewals >= config.MAX_RENEWALS:
+        raise ValueError("no renewals left")
+    due_day = parse_date(loan.due) + datetime.timedelta(days=config.LOAN_DAYS)
+    loan.due = due_day.isoformat()
+    loan.renewals += 1
+    return loan
+
+
+def overdue(on):
+    """Return loans overdue on the given date."""
+    late = []
+    for loan in LOANS:
+        due_day = parse_date(loan.due)
+        if due_day < on:
+            late.append((due_day, loan, (on - due_day).days))
+    late.sort(key=lambda item: item[0])
+    return [(loan, days) for _, loan, days in late]
