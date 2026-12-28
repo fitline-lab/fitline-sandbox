@@ -165,6 +165,32 @@ def show_isbn(body, query):
     return 200, book_json(book)
 
 
+def update_book(body, query):
+    body = body or {}
+    book = models.find_book(body.get("id"))
+    if book is None:
+        return 404, {"error": "no such book"}
+    try:
+        models.edit_book(book, body)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def delete_book(body, query):
+    try:
+        book = models.remove_book((body or {}).get("id"))
+    except LookupError as err:
+        return 404, {"error": err.args[0]}
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def list_removed(body, query):
+    return 200, [book_json(b) for b in models.REMOVED]
+
+
 def list_members(body, query):
     members = list(models.MEMBERS)
     if query.get("suspended") == "yes":
@@ -239,6 +265,18 @@ def repair_book(body, query):
 
 def list_damaged(body, query):
     return 200, [book_json(b) for b in models.damaged_books()]
+def list_history(body, query):
+    wanted = {}
+    for name in ("member_id", "book_id"):
+        if name in query:
+            wanted[name] = int(query[name]) if query[name].isdigit() else 0
+    return 200, [{"book_id": loan.book_id, "member_id": loan.member_id, "lent": loan.lent.isoformat(),
+                  "returned": back and back.isoformat()} for loan, back in models.history(**wanted)]
+
+
+def show_stats(body, query):
+    top = [{"book_id": b.id, "title": b.title, "loans": n} for b, n in models.popular()]
+    return 200, dict(models.stats(), popular=top)
 
 
 def create_loan(body, query):
@@ -266,11 +304,15 @@ def create_loan(body, query):
         return 409, {"error": "the member has too many loans"}
     loan = models.lend(book_id, member_id)
     models.date_loan(loan, day)
+    models.note_loan(loan)
     return 201, loan_json(loan)
 
 
 def create_return(body, query):
     body = body or {}
+    came_back = parse_day(body.get("on"))
+    if came_back is None:
+        return 400, {"error": BAD_DAY}
     book_id = body.get("book_id")
     damage = body.get("damage")
     if damage is not None:
@@ -290,6 +332,7 @@ def create_return(body, query):
     if damage is not None:
         models.find_book(book_id).damage = damage
     answer["fine"] = models.charge_fine(loan, fine_day)
+    models.note_return(loan, came_back)
     return 200, answer
 
 
@@ -334,4 +377,9 @@ ROUTES = [
     ("GET", "/books/damaged", list_damaged),
     ("POST", "/payments", create_payment),
     ("GET", "/fines", list_fines),
+    ("POST", "/books/update", update_book),
+    ("POST", "/books/remove", delete_book),
+    ("GET", "/books/removed", list_removed),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", show_stats),
 ]
