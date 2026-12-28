@@ -139,19 +139,6 @@ def create_return(body, query):
     return 200, answer
 
 
-def list_damaged(body, query):
-    return 200, [book_json(b) for b in models.BOOKS if b.damage is not None]
-
-
-def repair_book(body, query):
-    body = body or {}
-    book = models.find_book(body.get("id"))
-    if book is None:
-        return 404, {"error": "no such book"}
-    if book.damage is None:
-        return 409, {"error": "the book is not damaged"}
-    book.damage = None
-    return 200, book_json(book)
 def create_renewal(body, query):
     body = body or {}
     book_id = body.get("book_id")
@@ -177,6 +164,21 @@ def list_overdue(body, query):
         item["days_late"] = (on - loan.due).days
         answer.append(item)
     return 200, answer
+
+
+def list_damaged(body, query):
+    return 200, [book_json(b) for b in models.BOOKS if b.damage is not None]
+
+
+def repair_book(body, query):
+    body = body or {}
+    book = models.find_book(body.get("id"))
+    if book is None:
+        return 404, {"error": "no such book"}
+    if book.damage is None:
+        return 409, {"error": "the book is not damaged"}
+    book.damage = None
+    return 200, book_json(book)
 
 
 # The route table: (method, path, handler).
