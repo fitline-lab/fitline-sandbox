@@ -128,6 +128,8 @@ def tags_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.email:
+            line += " <%s>" % member.email
         if models.is_suspended(member.id):
             line += " (suspended)"
         print(line, file=out)

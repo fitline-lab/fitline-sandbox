@@ -138,7 +138,7 @@ def add_member(name, email=None):
         raise ValueError("the name is too long")
     email = email.strip().lower() if email else None
     if email and ("@" not in email or any(m.email == email for m in MEMBERS)):
-        raise ValueError("the email is taken" if any(m.email == email for m in MEMBERS) else "that is not an email")
+        raise ValueError("the email is taken" if any(m.email == email for m in MEMBERS) else "that is not an email address")
     member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
     return member
@@ -150,7 +150,7 @@ def set_email(member_id, email):
         raise ValueError("no such member")
     email = email.strip().lower() if email else None
     if not email or "@" not in email:
-        raise ValueError("that is not an email")
+        raise ValueError("that is not an email address")
     if any(m.id != member_id and m.email == email for m in MEMBERS):
         raise ValueError("the email is taken")
     member.email = email
