@@ -34,7 +34,34 @@ def books_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.email:
+            line += " <%s>" % member.email
+        if member.suspended:
+            line += " (suspended)"
         print(line, file=out)
+
+
+def set_suspended(args, out, suspended, said):
+    member = models.find_member(int(args[0]) if args and args[0].isdigit() else None)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    member.suspended = suspended
+    print(said % member.id, file=out)
+
+
+def suspend_command(args, out):
+    return set_suspended(args, out, True, "member %d suspended")
+
+
+def unsuspend_command(args, out):
+    return set_suspended(args, out, False, "member %d can borrow again")
+
+
+def suspended_command(args, out):
+    for member in models.MEMBERS:
+        if member.suspended:
+            print("%d  %s" % (member.id, member.name), file=out)
 
 
 def loans_command(args, out):
@@ -105,11 +132,23 @@ def authors_command(args, out):
 
 
 def add_member_command(args, out):
+    args, email = list(args), None
+    if "--email" in args:
+        at = args.index("--email")
+        email = args[at + 1]
+        del args[at:at + 2]
+    if email is not None:
+        try:
+            email = models.clean_email(email)
+        except ValueError as err:
+            print("not added: %s" % err, file=out)
+            return 1
     try:
         member = models.add_member(" ".join(args))
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
+    member.email = email
     print("added member %d" % member.id, file=out)
 
 
@@ -119,6 +158,17 @@ def isbn_command(args, out):
         print("no such book", file=out)
         return 1
     print_books([book], out)
+def email_command(args, out):
+    who = models.find_member(int(args[0]) if args and args[0].isdigit() else None)
+    if who is None:
+        print("no such member", file=out)
+        return 1
+    try:
+        who.email = models.clean_email(args[1] if len(args) > 1 else None, who)
+    except ValueError as err:
+        print(err, file=out)
+        return 1
+    print("member %d has email %s" % (who.id, who.email), file=out)
 def damaged_command(args, out):
     print_books(models.damaged_books(), out)
     if not models.damaged_books():
@@ -154,6 +204,21 @@ def references_command(args, out):
     print_books(found, out)
     if not found:
         print("no reference books", file=out)
+def log_command(args, out):
+    try:
+        entries = models.log_entries(args[0] if args else None)
+    except ValueError as err:
+        print(err, file=out)
+        return 1
+    for number, what in entries:
+        print("%d  %s" % (number, what), file=out)
+    if not entries:
+        print("the log is empty", file=out)
+
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % len(models.LOG), file=out)
+    models.LOG.clear()
 
 
 # The command table: name -> (function, help).
@@ -164,6 +229,10 @@ COMMANDS = {
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "isbn": (isbn_command, "find a book by its ISBN: isbn NUMBER"),
+    "email": (email_command, "set a member's address: email MEMBER_ID ADDRESS"),
+    "suspend": (suspend_command, "suspend a member: suspend ID"),
+    "unsuspend": (unsuspend_command, "end a suspension: unsuspend ID"),
+    "suspended": (suspended_command, "list the suspended members"),
     "overdue": (overdue_command, "list the late loans: overdue [DATE]"),
     "renew": (renew_command, "give a loan more time: renew BOOK_ID"),
     "reference": (reference_command, "keep a book in the library: reference ID"),
@@ -171,6 +240,8 @@ COMMANDS = {
     "references": (references_command, "list the books that stay in the library"),
     "search": (search_command, "find books: search WORDS"),
     "authors": (authors_command, "list the authors"),
+    "log": (log_command, "what happened: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "empty the log"),
     "damaged": (damaged_command, "list the damaged books"),
     "repair": (repair_command, "mark a book as repaired: repair ID"),
 }
