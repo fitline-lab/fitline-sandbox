@@ -21,6 +21,7 @@ def member_json(member):
     return {
         "id": member.id,
         "name": member.name,
+        "email": member.email,
         "suspended": models.is_suspended(member.id),
         "loans": models.count_loans(member.id),
     }
@@ -69,6 +70,12 @@ def find_by_isbn(body, query):
 
 def list_members(body, query):
     members = list(models.MEMBERS)
+    if "email" in query:
+        try:
+            email = models.normalize_email(query["email"])
+        except (AttributeError, ValueError):
+            return 200, []
+        members = [m for m in members if m.email == email]
     if query.get("suspended") == "yes":
         members = [m for m in members if models.is_suspended(m.id)]
     return 200, [member_json(m) for m in members]
@@ -76,11 +83,27 @@ def list_members(body, query):
 
 def create_member(body, query):
     body = body or {}
+    if "email" in body and body["email"] is None:
+        return 400, {"error": "that is not an email address"}
     try:
-        member = models.add_member(body.get("name"))
+        member = models.add_member(body.get("name"), body.get("email"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, member_json(member)
+
+
+def set_member_email(body, query):
+    body = body or {}
+    member = models.find_member(body.get("id"))
+    if member is None:
+        return 404, {"error": "no such member"}
+    if "email" not in body:
+        return 400, {"error": "that is not an email address"}
+    try:
+        member = models.set_member_email(member, body["email"])
+    except (AttributeError, ValueError) as err:
+        return 400, {"error": str(err) or "that is not an email address"}
+    return 200, member_json(member)
 
 
 def list_loans(body, query):
@@ -173,6 +196,7 @@ ROUTES = [
     ("GET", "/isbn", find_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
+    ("POST", "/members/email", set_member_email),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/loans/renew", create_renewal),
