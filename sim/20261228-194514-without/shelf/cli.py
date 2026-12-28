@@ -8,17 +8,49 @@ from shelf import models, routes
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if models.is_out(book.id):
+            line += " (out)"
         print(line, file=out)
 
 
 def books_command(args, out):
-    books = list(models.BOOKS)
+    sort, available = None, None
+    words = list(args)
+    while words:
+        word = words.pop(0)
+        if word == "--sort":
+            sort = words.pop(0) if words else ""
+        elif word == "--available":
+            available = True
+        else:
+            print("unknown option: %s" % word, file=out)
+            return 2
+    try:
+        books = models.select_books(None, sort, available)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
     print_books(books, out)
+
+
+def search_command(args, out):
+    books = models.select_books(text=" ".join(args))
+    if not books:
+        print("no books found", file=out)
+        return
+    print_books(books, out)
+
+
+def authors_command(args, out):
+    for name, count in models.authors():
+        print("%s  %d" % (name, count), file=out)
 
 
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.email:
+            line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
         print(line, file=out)
@@ -113,8 +145,17 @@ def isbn_command(args, out):
 
 
 def add_member_command(args, out):
+    words = list(args)
+    email = None
+    if "--email" in words:
+        option = words.index("--email")
+        if option + 1 < len(words):
+            email = words[option + 1]
+            del words[option:option + 2]
+        else:
+            del words[option:]
     try:
-        member = models.add_member(" ".join(args))
+        member = models.add_member(" ".join(words), email)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -152,9 +193,25 @@ def hold_command(args, out):
     print("hold %d" % data["position"], file=out)
 
 
+def email_command(args, out):
+    member_id = int(args[0]) if args and args[0].isdigit() else None
+    member = models.find_member(member_id)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    try:
+        models.set_member_email(member, args[1] if len(args) > 1 else None)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("member %d has email %s" % (member.id, member.email), file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books"),
+    "books": (books_command, "list the books: books [--sort title|author] [--available]"),
+    "search": (search_command, "find books by title or author: search WORDS..."),
+    "authors": (authors_command, "list the authors with their number of books"),
     "members": (members_command, "list the members"),
     "suspended": (suspended_command, "list the suspended members"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
@@ -164,7 +221,8 @@ COMMANDS = {
     "renew": (renew_command, "renew a loan: renew BOOK_ID"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
-    "add-member": (add_member_command, "add a member: add-member NAME"),
+    "add-member": (add_member_command, "add a member: add-member NAME... [--email ADDRESS]"),
+    "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "holds": (holds_command, "list the holds on a book, the next first: holds BOOK_ID"),
     "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
 }
