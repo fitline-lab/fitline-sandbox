@@ -10,8 +10,6 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 - `GET /books`: the books, a page at a time. Query values: `q=TEXT` (title or author contains TEXT, ignoring case), `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50, default `PAGE_SIZE`), `tag=WORD` (only the books with that tag, ignoring case). Each book has `available`, `tags` and `isbn`.
 - `GET /authors`: the authors, by name ignoring case, with their number of books.
-- `GET /log`: the log, newest first, `[{"number", "what"}]`. `kind=books|members|loans` gives only that kind (loans: lent and came back). Only the newest `LOG_LIMIT` entries are kept.
-- `POST /log/clear`: empty the log, answering `{"cleared": N}`. Numbers go on.
 - `POST /books`: add a book, with an optional `"tags"` list of words.
 - `GET /tags`: the tags in use, with the number of books that have each, most used first.
 - `GET /isbn`: find a book by ISBN.
@@ -26,6 +24,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to 5.
 - `GET /books/top`: the best rated books (`config.TOP_COUNT` of them).
 - `GET /books?min_rating=N`: only the books rated N stars or more.
+- `GET /log`: the log, newest first, `[{"number", "what"}]`. `kind=books|members|loans` gives only that kind (loans: lent and came back). Only the newest `LOG_LIMIT` entries are kept.
+- `POST /log/clear`: empty the log, answering `{"cleared": N}`. Numbers go on.
 
 ## Commands
 

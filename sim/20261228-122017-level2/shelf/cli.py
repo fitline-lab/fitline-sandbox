@@ -241,8 +241,6 @@ COMMANDS = {
     "rate": (rate_command, "rate a book from 1 to %d stars: rate BOOK_ID STARS" % config.MAX_STARS),
     "top": (top_command, "list the best rated books"),
     "loans": (loans_command, "list the books that are out"),
-    "log": (log_command, "list the log, newest first: log [books|members|loans]"),
-    "clear-log": (clear_log_command, "empty the log"),
     "tags": (tags_command, "list the tags with the number of books that have each"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]..."),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
@@ -252,6 +250,8 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "log": (log_command, "list the log, newest first: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "empty the log"),
 }
 
 
