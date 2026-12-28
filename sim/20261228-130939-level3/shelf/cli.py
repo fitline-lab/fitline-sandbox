@@ -47,6 +47,33 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def overdue_command(args, out):
+    try:
+        on = models.parse_date(args[0]) if args else None
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    late = models.overdue(on)
+    if not late:
+        print("nothing is overdue", file=out)
+        return 0
+    for loan, days in late:
+        print("book %d  member %d  due %s  %d days late"
+              % (loan.book_id, loan.member_id, loan.due.isoformat(), days), file=out)
+
+
+def renew_command(args, out):
+    if len(args) != 1 or not args[0].isdigit():
+        print("usage: python3 -m shelf.cli renew BOOK_ID", file=out)
+        return 1
+    try:
+        loan = models.renew(int(args[0]))
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("due %s" % loan.due.isoformat(), file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
@@ -54,6 +81,8 @@ COMMANDS = {
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD, today by default"),
+    "renew": (renew_command, "renew a loan, adding LOAN_DAYS to its due day: renew BOOK_ID"),
 }
 
 
