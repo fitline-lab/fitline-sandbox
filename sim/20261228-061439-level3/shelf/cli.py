@@ -5,15 +5,40 @@ import sys
 from shelf import models
 
 
+def split_tag_options(args):
+    """Split args into the plain words and the values of the --tag options."""
+    words, tags = [], []
+    i = 0
+    while i < len(args):
+        if args[i] == "--tag":
+            tags.append(args[i + 1] if i + 1 < len(args) else "")
+            i += 2
+        else:
+            words.append(args[i])
+            i += 1
+    return words, tags
+
+
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
         print(line, file=out)
 
 
 def books_command(args, out):
-    books = list(models.BOOKS)
+    _, tags = split_tag_options(args)
+    if tags:
+        books = models.books_with_tag(tags[0])
+    else:
+        books = list(models.BOOKS)
     print_books(books, out)
+
+
+def tags_command(args, out):
+    for tag, count in models.tag_counts():
+        print("%s  %d" % (tag, count), file=out)
 
 
 def members_command(args, out):
@@ -28,10 +53,10 @@ def loans_command(args, out):
 
 
 def add_book_command(args, out):
-    words = list(args)
+    words, tags = split_tag_options(args)
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author)
+        book = models.add_book(title, author, tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -49,10 +74,12 @@ def add_member_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books"),
+    "books": (books_command, "list the books, or those with a tag: books [--tag WORD]"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
+    "tags": (tags_command, "list the tags with the number of books that have each"),
+    "add-book": (add_book_command,
+                 "add a book: add-book TITLE AUTHOR [--tag WORD ...]"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
 }
 
