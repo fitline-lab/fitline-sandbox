@@ -12,6 +12,7 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "reference": book.reference,
     }
 
 
@@ -31,6 +32,12 @@ def loan_json(loan):
 
 def list_books(body, query):
     books = list(models.BOOKS)
+    if "reference" in query:
+        value = query["reference"]
+        if value not in ("yes", "no"):
+            return 400, {"error": "reference must be yes or no"}
+        is_reference = value == "yes"
+        books = [book for book in books if book.reference == is_reference]
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * config.PAGE_SIZE
     return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
@@ -68,14 +75,34 @@ def create_loan(body, query):
     book_id, member_id = body.get("book_id"), body.get("member_id")
     if book_id is None or member_id is None:
         return 400, {"error": "book_id and member_id are needed"}
-    if models.find_book(book_id) is None:
+    book = models.find_book(book_id)
+    if book is None:
         return 404, {"error": "no such book"}
     if models.find_member(member_id) is None:
         return 404, {"error": "no such member"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
+    if book.reference:
+        return 409, {"error": "the book stays in the library"}
     loan = models.lend(book_id, member_id)
     return 201, loan_json(loan)
+
+
+def set_book_reference(body, query):
+    body = body or {}
+    book_id = body.get("id")
+    if book_id is None:
+        return 400, {"error": "id is needed"}
+    book = models.find_book(book_id)
+    if book is None:
+        return 404, {"error": "no such book"}
+    reference = body.get("reference", True)
+    if reference and models.find_loan(book_id) is not None:
+        return 409, {"error": "the book is out"}
+    if reference and not book.reference and len(models.reference_books()) >= config.MAX_REFERENCE_BOOKS:
+        return 409, {"error": "too many reference books"}
+    models.set_reference(book, reference)
+    return 200, book_json(book)
 
 
 def create_return(body, query):
@@ -99,4 +126,5 @@ ROUTES = [
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("POST", "/books/reference", set_book_reference),
 ]
