@@ -19,7 +19,6 @@ class Book:
     id: int
     title: str
     author: str
-    reference: bool = False
 
 
 BOOKS = []
@@ -110,9 +109,22 @@ def set_reference(book, reference=True):
             raise ValueError("too many reference books")
         if not book.reference:
             REFERENCE_BOOKS.append(book)
-        book.reference = True
     else:
         if book.reference:
             REFERENCE_BOOKS.remove(book)
-        book.reference = False
     return book
+
+
+def _book_is_reference(book):
+    return book in REFERENCE_BOOKS
+
+
+def _set_book_reference(book, reference):
+    if reference:
+        if book not in REFERENCE_BOOKS:
+            REFERENCE_BOOKS.append(book)
+    elif book in REFERENCE_BOOKS:
+        REFERENCE_BOOKS.remove(book)
+
+
+Book.reference = property(_book_is_reference, _set_book_reference)
