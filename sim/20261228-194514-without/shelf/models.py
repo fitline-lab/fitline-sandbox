@@ -45,6 +45,7 @@ def find_book(book_id):
 class Member:
     id: int
     name: str
+    suspended: bool = False
 
 
 MEMBERS = []
@@ -65,6 +66,20 @@ def add_member(name):
 def find_member(member_id):
     """The member with this id, or None."""
     return next((m for m in MEMBERS if m.id == member_id), None)
+
+
+def set_suspended(member_id, suspended):
+    """Suspend or unsuspend the member and return them, or None when there is no such member."""
+    member = find_member(member_id)
+    if member is None:
+        return None
+    member.suspended = suspended
+    return member
+
+
+def loan_count(member_id):
+    """How many books the member has out now."""
+    return sum(1 for l in LOANS if l.member_id == member_id)
 
 
 @dataclass
