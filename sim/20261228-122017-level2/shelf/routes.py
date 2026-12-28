@@ -79,12 +79,12 @@ def create_loan(body, query):
         return 404, {"error": "no such book"}
     if models.find_member(member_id) is None:
         return 404, {"error": "no such member"}
-    book = models.find_book(book_id)
-    if book.reference:
-        return 409, {"error": "the book stays in the library"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
     loan = models.lend(book_id, member_id)
+    if models.find_book(book_id).reference:
+        models.LOANS.remove(loan)
+        return 409, {"error": "the book stays in the library"}
     return 201, loan_json(loan)
 
 
