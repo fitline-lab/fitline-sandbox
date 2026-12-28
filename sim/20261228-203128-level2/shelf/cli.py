@@ -48,13 +48,27 @@ def loans_command(args, out):
 
 
 def add_book_command(args, out):
-    title, author = (list(args) + ["", ""])[:2]
+    words = list(args)
+    isbn = None
+    if "--isbn" in words:
+        at = words.index("--isbn")
+        isbn = words[at + 1] if at + 1 < len(words) else ""
+        del words[at:at + 2]
+    title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, tags=parse_tag_options(args[2:]))
+        book = models.add_book(title, author, isbn, tags=parse_tag_options(words[2:]))
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
     print("added book %d" % book.id, file=out)
+
+
+def isbn_command(args, out):
+    book = models.find_isbn(args[0] if args else None)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print_books([book], out)
 
 
 def add_member_command(args, out):
@@ -76,7 +90,8 @@ COMMANDS = {
     "books": (books_command, "list the books, or those with a tag: books [--tag WORD]"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--tag WORD ...]"),
+    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]"),
+    "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "tags": (tags_command, "list the tags and how many books have each"),
 }

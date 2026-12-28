@@ -17,7 +17,7 @@ class TestTagsModel(unittest.TestCase):
         models.reset()
 
     def test_tags_are_stripped_lowered_and_kept_once_in_order(self):
-        book = models.add_book("Dune", "Herbert", [" SF ", "classic", "sf", "Classic "])
+        book = models.add_book("Dune", "Herbert", tags=[" SF ","classic", "sf", "Classic "])
         self.assertEqual(book.tags, ["sf", "classic"])
 
     def test_no_tags_gives_an_empty_list(self):
@@ -27,28 +27,28 @@ class TestTagsModel(unittest.TestCase):
         for tags in ["sf", [1], [None], [""], ["   "], ["two words"], ["x" * (config.MAX_TAG_LENGTH + 1)]]:
             with self.subTest(tags=tags):
                 with self.assertRaises(ValueError) as ctx:
-                    models.add_book("Dune", "Herbert", tags)
+                    models.add_book("Dune", "Herbert", tags=tags)
                 self.assertEqual(str(ctx.exception), "tags must be a list of words")
                 self.assertEqual(models.BOOKS, [])
 
     def test_a_tag_of_the_longest_length_is_fine(self):
         tag = "x" * config.MAX_TAG_LENGTH
-        self.assertEqual(models.add_book("Dune", "Herbert", [tag]).tags, [tag])
+        self.assertEqual(models.add_book("Dune", "Herbert", tags=[tag]).tags, [tag])
 
     def test_too_many_tags_are_refused(self):
         with self.assertRaises(ValueError) as ctx:
-            models.add_book("Dune", "Herbert", ["t%d" % i for i in range(config.MAX_TAGS + 1)])
+            models.add_book("Dune", "Herbert", tags=["t%d" % i for i in range(config.MAX_TAGS + 1)])
         self.assertEqual(str(ctx.exception), "too many tags")
         self.assertEqual(models.BOOKS, [])
 
     def test_repeats_do_not_count_towards_the_maximum(self):
         tags = ["t%d" % i for i in range(config.MAX_TAGS)] + ["T0", "t1"]
-        self.assertEqual(len(models.add_book("Dune", "Herbert", tags).tags), config.MAX_TAGS)
+        self.assertEqual(len(models.add_book("Dune", "Herbert", tags=tags).tags), config.MAX_TAGS)
 
     def test_settings_are_read_when_used(self):
         with mock.patch.object(config, "MAX_TAGS", 1):
             with self.assertRaises(ValueError):
-                models.add_book("Dune", "Herbert", ["a", "b"])
+                models.add_book("Dune", "Herbert", tags=["a", "b"])
 
 
 class TestTagsRoutes(unittest.TestCase):
