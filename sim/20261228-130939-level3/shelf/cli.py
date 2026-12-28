@@ -128,7 +128,7 @@ COMMANDS = {
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by isbn: isbn NUMBER"),
-    "add-member": (add_member_command, "add a member: add-member NAME [--email ADDRESS]"),
+    "add-member": (add_member_command, "add a member: add-member NAME"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
