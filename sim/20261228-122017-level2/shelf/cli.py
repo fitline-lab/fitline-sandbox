@@ -29,14 +29,21 @@ def print_books(books, out):
     buffer = io.StringIO()
     _print_books_without_reference(books, buffer)
     for book, line in zip(books, buffer.getvalue().splitlines()):
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
         if book.reference:
             line += " (reference)"
         print(line, file=out)
 
 
 def books_command(args, out):
-    sort, available = None, None
+    tags = []
     args = list(args)
+    while "--tag" in args:
+        i = args.index("--tag")
+        tags.append(args[i + 1] if i + 1 < len(args) else "")
+        del args[i:i + 2]
+    sort, available = None, None
     while args:
         option = args.pop(0)
         if option.startswith("--sort="):
@@ -52,7 +59,10 @@ def books_command(args, out):
         if sort not in SORTS:
             print("sort must be title or author", file=out)
             return 1
-    print_books(models.search_books(models.BOOKS, None, sort, available), out)
+    books = models.search_books(models.BOOKS, None, sort, available)
+    for tag in tags:
+        books = models.books_with_tag(tag, books)
+    print_books(books, out)
 
 
 def search_command(args, out):
@@ -159,6 +169,14 @@ def top_command(args, out):
 
 def add_book_command(args, out):
     words = list(args)
+    tags = []
+    while "--tag" in words:
+        index = words.index("--tag")
+        if index + 1 >= len(words):
+            print("not added: bad tag", file=out)
+            return 1
+        tags.append(words[index + 1])
+        del words[index:index + 2]
     isbn = None
     if "--isbn" in words:
         index = words.index("--isbn")
@@ -166,7 +184,7 @@ def add_book_command(args, out):
         words = words[:index]
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, isbn)
+        book = models.add_book(title, author, isbn, tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -282,6 +300,7 @@ COMMANDS = {
     "books": (books_command, "list the books: books [--sort title|author] [--available]"),
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
+    "tags": (lambda args, out: ([(print("%s  %d" % x, file=out)) for x in models.tag_counts()] and 0), "list tags"),
     "members": (members_command, "list the members"),
     "rate": (rate_command, "rate a book from 1 to %d stars: rate BOOK_ID STARS" % config.MAX_STARS),
     "top": (top_command, "list the best rated books"),

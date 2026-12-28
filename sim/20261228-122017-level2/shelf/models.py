@@ -154,14 +154,31 @@ class Book:
     title: str
     author: str
     isbn: str | None = None
+    tags: list = None
     damage: str | None = None
+    reference: bool = False
 
 
 BOOKS = []
 STORES.append(BOOKS)
 
 
-def add_book(title, author, isbn=None):
+def clean_tags(tags):
+    if not isinstance(tags, (list, tuple)) or len(tags) > config.MAX_TAGS:
+        raise ValueError("tags must be a list of words")
+    result = []
+    for tag in tags:
+        if not isinstance(tag, str):
+            raise ValueError("tags must be a list of words")
+        tag = tag.strip().lower()
+        if not tag or len(tag) > config.MAX_TAG_LENGTH or not re.fullmatch(r"[A-Za-z0-9-]+", tag):
+            raise ValueError("tags must be a list of words")
+        if tag not in result:
+            result.append(tag)
+    return result
+
+
+def add_book(title, author, isbn=None, tags=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
@@ -173,9 +190,31 @@ def add_book(title, author, isbn=None):
             raise ValueError("that is not an isbn")
         if any(book.isbn == isbn for book in BOOKS):
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    book = Book(len(BOOKS) + 1, title, author, isbn, clean_tags([] if tags is None else tags))
     BOOKS.append(book)
     write_log("books", "added book %d" % book.id)
+    return book
+
+
+def books_with_tag(tag, books=None):
+    wanted = tag.strip().lower()
+    return [b for b in (BOOKS if books is None else books) if wanted in (b.tags or [])]
+
+
+def tag_counts():
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags or []:
+            counts[tag] = counts.get(tag, 0) + 1
+    return counts.items()
+
+
+def set_reference(book, reference=True):
+    if reference and sum(1 for b in BOOKS if b.reference) >= config.MAX_REFERENCE_BOOKS:
+        raise ValueError("too many reference books")
+    if is_out(book.id) and reference:
+        raise ValueError("the book is out")
+    book.reference = reference
     return book
 
 
@@ -301,7 +340,7 @@ def set_reference(book, reference=True):
 
 
 def _book_is_reference(book):
-    return book in REFERENCE_BOOKS
+    return book.reference
 
 
 def _set_book_reference(book, reference):

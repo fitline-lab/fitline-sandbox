@@ -114,7 +114,7 @@ def create_book(body, query):
 
 
 def list_tags(body, query):
-    return 200, [{"tag": tag, "books": count} for tag, count in models.tag_counts()]
+    return 200, [{"tag": tag, "books": count} for tag, count in sorted(models.tag_counts(), key=lambda x: (-x[1], x[0]))]
 
 
 def find_isbn(body, query):
