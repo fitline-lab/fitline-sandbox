@@ -18,6 +18,7 @@ def book_json(book):
         "author": book.author,
         "reference": book.reference,
         "isbn": book.isbn,
+        "tags": list(book.tags),
     }
 
 
@@ -69,6 +70,8 @@ def list_books(body, query):
             return 400, {"error": "reference must be yes or no"}
         want_reference = query["reference"] == "yes"
         books = [book for book in books if book.reference == want_reference]
+    if "tag" in query:
+        books = models.books_with_tag(query["tag"], books)
     try:
         books = models.select_books(
             books,
@@ -91,10 +94,16 @@ def list_authors(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
+        book = models.add_book(
+            body.get("title"), body.get("author"), body.get("isbn"), body.get("tags")
+        )
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
+
+
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": count} for tag, count in models.tag_counts()]
 
 
 def find_isbn(body, query):
@@ -270,6 +279,7 @@ def set_book_reference(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("GET", "/tags", list_tags),
     ("POST", "/books/reference", set_book_reference),
     ("GET", "/isbn", find_isbn),
     ("GET", "/members", list_members),
