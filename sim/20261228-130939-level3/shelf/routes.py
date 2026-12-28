@@ -15,8 +15,7 @@ def book_json(book):
         "author": book.author,
         "reference": book.reference,
         "isbn": book.isbn,
-        "damage": book.damage,
-        "reference": book.reference,
+        "tags": list(book.tags),
     }
 
 
@@ -57,6 +56,8 @@ def list_books(body, query):
             return 400, {"error": "reference must be yes or no"}
         want_reference = query["reference"] == "yes"
         books = [book for book in books if book.reference == want_reference]
+    if "tag" in query:
+        books = models.books_with_tag(query["tag"], books)
     try:
         books = models.select_books(
             books,
@@ -79,10 +80,16 @@ def list_authors(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
+        book = models.add_book(
+            body.get("title"), body.get("author"), body.get("isbn"), body.get("tags")
+        )
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
+
+
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": count} for tag, count in models.tag_counts()]
 
 
 def find_isbn(body, query):
@@ -125,10 +132,6 @@ def list_loans(body, query):
     return 200, [loan_json(l) for l in models.LOANS]
 
 
-def _book_is_damaged(book_id):
-    return models.find_book(book_id).damage is not None
-
-
 def create_loan(body, query):
     body = body or {}
     book_id, member_id = body.get("book_id"), body.get("member_id")
@@ -142,8 +145,6 @@ def create_loan(body, query):
         return 409, {"error": "the book stays in the library"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
-    if _book_is_damaged(book_id):
-        return 409, {"error": "the book is damaged"}
     queue = models.holds_for(book_id)
     if queue and queue[0].member_id != member_id:
         return 409, {"error": "the book is on hold for another member"}
@@ -166,32 +167,13 @@ def create_return(body, query):
         return 400, {"error": "book_id is needed"}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
-    damage = body.get("damage")
-    if damage is not None:
-        damage = damage.strip()
-        if not 1 <= len(damage) <= config.MAX_DAMAGE_LENGTH:
-            return 400, {"error": "damage must be a short text"}
     loan = models.give_back(book_id)
-    models.find_book(book_id).damage = damage
     answer = loan_json(loan)
     queue = models.holds_for(book_id)
     answer["next_member"] = queue[0].member_id if queue else None
     return 200, answer
 
 
-def list_damaged(body, query):
-    return 200, [book_json(b) for b in models.BOOKS if b.damage is not None]
-
-
-def repair_book(body, query):
-    book_id = (body or {}).get("id")
-    book = models.find_book(book_id)
-    if book is None:
-        return 404, {"error": "no such book"}
-    if book.damage is None:
-        return 409, {"error": "the book is not damaged"}
-    book.damage = None
-    return 200, book_json(book)
 def hold_json(hold, position):
     return {
         "book_id": hold.book_id,
@@ -263,14 +245,11 @@ def set_book_reference(body, query):
     return 200, book_json(book)
 
 
-# Renewal and overdue handlers intentionally precede the route table so the
-# routes can be registered without modifying the reference-book section.
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
-    ("GET", "/books/damaged", list_damaged),
-    ("POST", "/books/repair", repair_book),
     ("POST", "/books", create_book),
+    ("GET", "/tags", list_tags),
     ("POST", "/books/reference", set_book_reference),
     ("GET", "/isbn", find_isbn),
     ("GET", "/members", list_members),
