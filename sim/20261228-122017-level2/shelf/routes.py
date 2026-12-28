@@ -17,6 +17,7 @@ def book_json(book):
         "ratings": models.rating_count(book),
         "author": book.author,
         "isbn": book.isbn,
+        "damage": book.damage,
     }
 
 
@@ -33,6 +34,7 @@ def member_json(member):
     return {
         "id": member.id,
         "name": member.name,
+        "email": member.email,
         "suspended": member.suspended,
         "loans": models.loan_count(member.id),
     }
@@ -112,7 +114,7 @@ def create_book(body, query):
 
 
 def list_tags(body, query):
-    return 200, [{"tag": tag, "books": count} for tag, count in models.tag_counts()]
+    return 200, [{"tag": tag, "books": count} for tag, count in sorted(models.tag_counts(), key=lambda x: (-x[1], x[0]))]
 
 
 def find_isbn(body, query):
@@ -124,6 +126,12 @@ def find_isbn(body, query):
 
 def list_members(body, query):
     members = list(models.MEMBERS)
+    if "email" in query:
+        try:
+            email = models.normalize_email(query["email"])
+        except ValueError:
+            return 200, []
+        members = [m for m in members if m.email == email]
     if query.get("suspended") == "yes":
         members = [m for m in members if m.suspended]
     return 200, [member_json(m) for m in members]
@@ -132,11 +140,23 @@ def list_members(body, query):
 def create_member(body, query):
     body = body or {}
     try:
-        member = models.add_member(body.get("name"))
+        member = models.add_member(body.get("name"), body.get("email"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, member_json(member)
 
+
+def set_member_email(body, query):
+    body = body or {}
+    member = models.find_member(body.get("id"))
+    if member is None:
+        return 404, {"error": "no such member"}
+    try:
+        email = models.check_email(body.get("email"), member)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    member.email = email
+    return 200, member_json(member)
 
 def suspend_member(body, query):
     body = body or {}
@@ -170,6 +190,8 @@ def create_loan(body, query):
         return 400, {"error": str(err)}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
+    if models.find_book(book_id).damage is not None:
+        return 409, {"error": "the book is damaged"}
     member = models.find_member(member_id)
     if member.suspended:
         return 409, {"error": "the member is suspended"}
@@ -178,6 +200,7 @@ def create_loan(body, query):
     loan = models.lend(book_id, member_id)
     if on is not None:
         models.set_lent(loan, on)
+    models.write_log("loans", "lent book %d to member %d" % (book_id, member_id))
     return 201, loan_json(loan)
 
 
@@ -231,9 +254,30 @@ def create_return(body, query):
         return 400, {"error": "book_id is needed"}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
-    loan = models.give_back(book_id)
+    damage = body.get("damage")
+    if damage is not None:
+        damage = damage.strip()
+        if not damage or len(damage) > config.MAX_DAMAGE_LENGTH:
+            return 400, {"error": "damage must be a short text"}
+    loan = models.give_back(book_id, damage)
+    models.write_log("loans", "book %d came back" % book_id)
     answer = loan_json(loan)
     return 200, answer
+
+
+def list_damaged(body, query):
+    return 200, [book_json(b) for b in models.BOOKS if b.damage is not None]
+
+
+def repair_book(body, query):
+    book_id = (body or {}).get("id")
+    book = models.find_book(book_id)
+    if book is None:
+        return 404, {"error": "no such book"}
+    if book.damage is None:
+        return 409, {"error": "the book is not damaged"}
+    book.damage = None
+    return 200, book_json(book)
 
 
 _create_loan_without_reference = create_loan
@@ -265,25 +309,42 @@ def list_books(body, query):
         return _list_books_without_reference(body, filtered_query)
     finally:
         models.BOOKS = original_books
+
 def list_authors(body, query):
     return 200, [{"author": author, "books": count} for author, count in models.authors()]
+
+
+def list_log(body, query):
+    kind = query.get("kind")
+    if kind is not None and kind not in models.LOG_KINDS:
+        return 400, {"error": "kind must be books, members or loans"}
+    return 200, [{"number": e.number, "what": e.what} for e in models.log_entries(kind)]
+
+
+def clear_log(body, query):
+    return 200, {"cleared": models.clear_log()}
 
 
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
+    ("GET", "/books/damaged", list_damaged),
+    ("POST", "/books/repair", repair_book),
     ("POST", "/books", create_book),
     ("GET", "/tags", list_tags),
     ("GET", "/isbn", find_isbn),
     ("POST", "/books/reference", set_book_reference),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
+    ("POST", "/members/email", set_member_email),
     ("POST", "/members/suspend", suspend_member),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/loans/renew", create_renew),
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
     ("GET", "/books/top", top_books),
     ("POST", "/books/rate", rate_book),
     ("GET", "/authors", list_authors),
