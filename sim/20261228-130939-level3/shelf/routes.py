@@ -85,6 +85,7 @@ def create_book(body, query):
         )
     except ValueError as err:
         return 400, {"error": str(err)}
+    models.log("added book %d" % book.id)
     return 201, book_json(book)
 
 
@@ -125,6 +126,7 @@ def create_member(body, query):
         member = models.add_member(body.get("name"))
     except ValueError as err:
         return 400, {"error": str(err)}
+    models.log("added member %d" % member.id)
     return 201, member_json(member)
 
 
@@ -245,8 +247,35 @@ def set_book_reference(body, query):
     return 200, book_json(book)
 
 
+def log_json(entry):
+    return {"number": entry.number, "what": entry.what}
+
+
+def list_log(body, query):
+    kind = query.get("kind")
+    if kind is not None and kind not in ("books", "members", "loans"):
+        return 400, {"error": "kind must be books, members or loans"}
+    entries = list(reversed(models.LOG))
+    if kind == "books":
+        entries = [entry for entry in entries if entry.what.startswith("added book ")]
+    elif kind == "members":
+        entries = [entry for entry in entries if entry.what.startswith("added member ")]
+    elif kind == "loans":
+        entries = [entry for entry in entries
+                   if entry.what.startswith("lent book ") or entry.what.startswith("book ")]
+    return 200, [log_json(entry) for entry in entries]
+
+
+def clear_log(body, query):
+    count = len(models.LOG)
+    models.LOG.clear()
+    return 200, {"cleared": count}
+
+
 # The route table: (method, path, handler).
 ROUTES = [
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
     ("GET", "/tags", list_tags),

@@ -155,6 +155,32 @@ def count_loans(member_id):
 
 
 @dataclass
+class LogEntry:
+    number: int
+    what: str
+
+
+LOGS = []
+LOG = LOGS  # Keep the singular name convenient for callers.
+STORES.append(LOGS)
+_next_log_number = 1
+
+
+def log(what):
+    """Record an event and keep only the newest configured entries."""
+    global _next_log_number
+    entry = LogEntry(_next_log_number, what)
+    _next_log_number += 1
+    LOGS.append(entry)
+    limit = config.LOG_LIMIT
+    if limit <= 0:
+        LOGS.clear()
+    elif len(LOGS) > limit:
+        del LOGS[:-limit]
+    return entry
+
+
+@dataclass
 class Loan:
     book_id: int
     member_id: int
@@ -173,6 +199,7 @@ def lend(book_id, member_id):
     """Lend a book and return the loan."""
     loan = Loan(book_id, member_id)
     LOANS.append(loan)
+    log("lent book %d to member %d" % (book_id, member_id))
     return loan
 
 
@@ -180,6 +207,7 @@ def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    log("book %d came back" % book_id)
     return loan
 
 

@@ -124,6 +124,7 @@ def add_book_command(args, out):
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
+    models.log("added book %d" % book.id)
     print("added book %d" % book.id, file=out)
 
 
@@ -171,6 +172,7 @@ def add_member_command(args, out):
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
+    models.log("added member %d" % member.id)
     print("added member %d" % member.id, file=out)
 
 
@@ -212,6 +214,32 @@ def change_reference_command(args, out, reference):
         print("book %d can be lent" % book_id, file=out)
 
 
+def log_command(args, out):
+    kind = args[0] if args else None
+    if kind is not None and kind not in ("books", "members", "loans"):
+        print("kind must be books, members or loans", file=out)
+        return 1
+    entries = list(reversed(models.LOG))
+    if kind == "books":
+        entries = [entry for entry in entries if entry.what.startswith("added book ")]
+    elif kind == "members":
+        entries = [entry for entry in entries if entry.what.startswith("added member ")]
+    elif kind == "loans":
+        entries = [entry for entry in entries
+                   if entry.what.startswith("lent book ") or entry.what.startswith("book ")]
+    if not entries:
+        print("the log is empty", file=out)
+    else:
+        for entry in entries:
+            print("%d  %s" % (entry.number, entry.what), file=out)
+
+
+def clear_log_command(args, out):
+    count = len(models.LOG)
+    models.LOG.clear()
+    print("cleared %d entries" % count, file=out)
+
+
 def search_command(args, out):
     books = models.select_books(list(models.BOOKS), q=" ".join(args))
     if not books:
@@ -227,6 +255,8 @@ def authors_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
+    "log": (log_command, "show the log: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "clear the log"),
     "references": (references_command, "list the reference books"),
     "books": (
         books_command,

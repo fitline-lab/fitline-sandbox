@@ -1,3 +1,10 @@
+## Library log
+
+- `GET /log`: show the library log, optionally filtered by kind.
+- `POST /log/clear`: clear the library log.
+- `log [KIND]`: show the library log.
+- `clear-log`: clear the library log.
+
 # shelf
 
 A small home library: books, members and loans. See `SPEC.md`.
