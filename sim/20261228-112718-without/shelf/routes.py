@@ -14,6 +14,7 @@ def book_json(book):
         "author": book.author,
         "available": not models.is_out(book.id),
         "isbn": book.isbn,
+        "tags": list(book.tags),
     }
 
 
@@ -31,6 +32,9 @@ def loan_json(loan):
     return {
         "book_id": loan.book_id,
         "member_id": loan.member_id,
+        "lent": loan.lent,
+        "due": loan.due,
+        "renewals": loan.renewals,
     }
 
 
@@ -44,6 +48,9 @@ def list_books(body, query):
         books = models.select_books(query.get("q", ""), query.get("sort"), available)
     except ValueError as err:
         return 400, {"error": str(err)}
+    if "tag" in query:
+        tag = query["tag"].strip().lower()
+        books = [b for b in books if tag in b.tags]
     size = config.PAGE_SIZE
     if "per_page" in query:
         try:
@@ -65,10 +72,22 @@ def list_authors(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
+        book = models.add_book(
+            body.get("title"), body.get("author"),
+            isbn=body.get("isbn"), tags=body.get("tags"),
+        )
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
+
+
+def list_tags(body, query):
+    counts = {}
+    for book in models.BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    ordered = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    return 200, [{"tag": tag, "books": n} for tag, n in ordered]
 
 
 def find_book_by_isbn(body, query):
@@ -119,6 +138,12 @@ def create_loan(body, query):
     book_id, member_id = body.get("book_id"), body.get("member_id")
     if book_id is None or member_id is None:
         return 400, {"error": "book_id and member_id are needed"}
+    on = body.get("on")
+    if on is not None:
+        try:
+            models.parse_date(on)
+        except ValueError as err:
+            return 400, {"error": str(err)}
     if models.find_book(book_id) is None:
         return 404, {"error": "no such book"}
     member = models.find_member(member_id)
@@ -133,7 +158,7 @@ def create_loan(body, query):
         return 409, {"error": "the member is suspended"}
     if models.count_loans(member_id) >= config.MAX_LOANS:
         return 409, {"error": "the member has too many loans"}
-    loan = models.lend(book_id, member_id)
+    loan = models.lend(book_id, member_id, on)
     return 201, loan_json(loan)
 
 
@@ -218,10 +243,39 @@ def cancel_hold(body, query):
     return 200, {"book_id": hold.book_id, "member_id": hold.member_id}
 
 
+def renew_loan(body, query):
+    body = body or {}
+    book_id = body.get("book_id")
+    if book_id is None:
+        return 400, {"error": "book_id is needed"}
+    try:
+        loan = models.renew(book_id)
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, loan_json(loan)
+
+
+def list_overdue(body, query):
+    text = query.get("on")
+    try:
+        on = models.parse_date(text) if text is not None else models.today()
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    answer = []
+    for loan, days_late in models.overdue(on):
+        row = loan_json(loan)
+        row["days_late"] = days_late
+        answer.append(row)
+    return 200, answer
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("GET", "/tags", list_tags),
     ("GET", "/authors", list_authors),
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
@@ -229,6 +283,8 @@ ROUTES = [
     ("POST", "/members/email", update_member_email),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
+    ("POST", "/loans/renew", renew_loan),
+    ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
     ("POST", "/members/suspend", suspend_member),
     ("GET", "/holds", list_holds),

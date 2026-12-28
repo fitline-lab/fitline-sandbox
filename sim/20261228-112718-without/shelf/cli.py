@@ -10,11 +10,25 @@ def print_books(books, out):
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
         if models.is_out(book.id):
             line += " (out)"
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
         print(line, file=out)
 
 
+def split_tags(args):
+    """Split the arguments into the words and the values of the --tag options."""
+    words, tags = [], []
+    rest = iter(args)
+    for arg in rest:
+        if arg == "--tag":
+            tags.append(next(rest, ""))
+        else:
+            words.append(arg)
+    return words, tags
+
+
 def books_command(args, out):
-    sort, available = None, None
+    sort, available, tag = None, None, None
     i = 0
     while i < len(args):
         if args[i] == "--sort":
@@ -23,6 +37,9 @@ def books_command(args, out):
         elif args[i] == "--available":
             available = True
             i += 1
+        elif args[i] == "--tag":
+            tag = args[i + 1] if i + 1 < len(args) else ""
+            i += 2
         else:
             print("unknown option: %s" % args[i], file=out)
             return 1
@@ -31,6 +48,9 @@ def books_command(args, out):
     except ValueError as err:
         print(str(err), file=out)
         return 1
+    if tag is not None:
+        tag = tag.strip().lower()
+        books = [b for b in books if tag in b.tags]
     print_books(books, out)
 
 
@@ -44,6 +64,12 @@ def search_command(args, out):
 def authors_command(args, out):
     for author, count in models.author_counts():
         print("%s  %d" % (author, count), file=out)
+
+
+def tags_command(args, out):
+    _, items = routes.list_tags(None, {})
+    for item in items:
+        print("%s  %d" % (item["tag"], item["books"]), file=out)
 
 
 def members_command(args, out):
@@ -98,9 +124,10 @@ def add_book_command(args, out):
         i = words.index("--isbn")
         isbn = words[i + 1] if i + 1 < len(words) else ""
         del words[i:i + 2]
+    words, tags = split_tags(words)
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, isbn)
+        book = models.add_book(title, author, isbn=isbn, tags=tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -159,6 +186,37 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def overdue_command(args, out):
+    words = list(args)
+    try:
+        on = models.parse_date(words[0]) if words else models.today()
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    late = models.overdue(on)
+    if not late:
+        print("nothing is overdue", file=out)
+        return 0
+    for loan, days_late in late:
+        print("book %d  member %d  due %s  %d days late"
+              % (loan.book_id, loan.member_id, loan.due, days_late), file=out)
+
+
+def renew_command(args, out):
+    words = list(args)
+    try:
+        book_id = int(words[0])
+    except (IndexError, ValueError):
+        print("not renewed: BOOK_ID must be a number", file=out)
+        return 1
+    try:
+        loan = models.renew(book_id)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("due %s" % loan.due, file=out)
+
+
 def email_command(args, out):
     member_id = int(args[0]) if args else None
     member = models.find_member(member_id)
@@ -175,15 +233,18 @@ def email_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books: books [--sort title|author] [--available]"),
+    "books": (books_command, "list the books: books [--sort title|author] [--available] [--tag WORD]"),
     "search": (search_command, "find the books whose title or author has WORDS: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
+    "tags": (tags_command, "list the tags in use and how many books have each"),
+    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]..."),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME [--email ADDRESS]"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
+    "renew": (renew_command, "renew a loan, due LOAN_DAYS later: renew BOOK_ID"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
