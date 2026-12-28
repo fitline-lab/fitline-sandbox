@@ -8,9 +8,10 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, a page at a time. Query values: `q=TEXT` (title or author contains TEXT, ignoring case), `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50, default `PAGE_SIZE`). Each book has `available`.
+- `GET /books`: the books, a page at a time. Query values: `q=TEXT` (title or author contains TEXT, ignoring case), `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50, default `PAGE_SIZE`), `tag=WORD` (only the books with that tag, ignoring case). Each book has `available`, `tags` and `isbn`.
 - `GET /authors`: the authors, by name ignoring case, with their number of books.
-- `POST /books`: add a book.
+- `POST /books`: add a book, with an optional `"tags"` list of words.
+- `GET /tags`: the tags in use, with the number of books that have each, most used first.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
@@ -28,7 +29,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books. Options: `--sort title|author`, `--available` (only books not lent). A lent book ends with ` (out)`.
+- `books`: list the books. Options: `--sort title|author`, `--available` (only books not lent), `--tag WORD` (only books with that tag). A lent book has ` (out)` after its author; the tags, if any, come last in square brackets.
 - `search WORDS...`: find books whose title or author contains the words, or print `no books found`.
 - `authors`: list the authors with their number of books.
 - `members`: list the members.
@@ -37,7 +38,8 @@ Run `python3 -m shelf.cli <command>`.
 - `loans`: list the books that are out.
 - `overdue [DATE]`: list the overdue loans (DATE is YYYY-MM-DD, default today).
 - `renew BOOK_ID`: renew a loan, printing its new due day.
-- `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
+- `tags`: list the tags with the number of books that have each.
+- `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]...`: add a book, with an optional ISBN and any number of tags.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
 - `suspend ID`: suspend a member.
