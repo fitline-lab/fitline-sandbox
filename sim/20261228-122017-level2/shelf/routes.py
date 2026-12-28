@@ -92,9 +92,6 @@ def create_loan(body, query):
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
     loan = models.lend(book_id, member_id)
-    if models.find_book(book_id).reference:
-        models.LOANS.remove(loan)
-        return 409, {"error": "the book stays in the library"}
     return 201, loan_json(loan)
 
 
@@ -123,6 +120,17 @@ def create_return(body, query):
     loan = models.give_back(book_id)
     answer = loan_json(loan)
     return 200, answer
+
+
+_create_loan_without_reference = create_loan
+
+
+def create_loan(body, query):
+    body = body or {}
+    book = models.find_book(body.get("book_id"))
+    if book is not None and book.reference:
+        return 409, {"error": "the book stays in the library"}
+    return _create_loan_without_reference(body, query)
 
 
 _list_books_without_reference = list_books
