@@ -352,6 +352,37 @@ def renew_command(args, out):
     print("due %s" % loan.due, file=out)
 
 
+def remove_book_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("no such book", file=out)
+        return 1
+    try:
+        models.remove_book(book_id)
+    except LookupError:
+        print("no such book", file=out)
+        return 1
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("removed book %d" % book_id, file=out)
+
+
+def rename_book_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("no such book", file=out)
+        return 1
+    try:
+        models.update_book(book_id, {"title": " ".join(args[1:])})
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("renamed book %d" % book_id, file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books: books [--tag WORD] [--sort title|author] [--available]"),
@@ -361,6 +392,8 @@ COMMANDS = {
     "members": (members_command, "list the members"),
     "rate": (rate_command, "rate a book from 1 to %d stars: rate BOOK_ID STARS" % config.MAX_STARS),
     "top": (top_command, "list the best rated books"),
+    "remove-book": (remove_book_command, "remove a book that is not out: remove-book ID"),
+    "rename-book": (rename_book_command, "change the title of a book: rename-book ID TITLE..."),
     "loans": (loans_command, "list the books that are out"),
     "log": (log_command, "list the log, newest first: log [books|members|loans]"),
     "clear-log": (clear_log_command, "empty the log"),
