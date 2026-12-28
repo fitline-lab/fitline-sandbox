@@ -19,7 +19,7 @@ class Book:
     id: int
     title: str
     author: str
-    isbn: str | None
+    isbn: str | None = None
     damage: str | None = None
     reference: bool = False
 
