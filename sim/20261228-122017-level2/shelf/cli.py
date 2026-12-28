@@ -19,6 +19,9 @@ def add_rating_annotation(book, line):
     return line
 
 
+# Rating display can be added independently without touching print_books.
+
+
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
