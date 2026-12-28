@@ -16,6 +16,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
 - `POST /members/email`: set a member's email address; `GET /members?email=` finds one.
+- `POST /members/suspend`: suspend a member, or end it; `GET /members?suspended=yes`.
 - `POST /books/reference`: keep a book in the library; `GET /books?reference=` filters.
 - `GET /authors`: the authors; `GET /books` takes `q`, `sort`, `available` and `per_page`.
 - `GET /books/damaged`, `POST /books/repair`: the damaged books, and their repair.
@@ -30,6 +31,8 @@ Run `python3 -m shelf.cli <command>`.
 - `add-book TITLE AUTHOR`: add a book.
 - `add-member NAME`: add a member.
 - `email MEMBER_ID ADDRESS`: set a member's email address.
+- `suspend ID`, `unsuspend ID`: stop and allow borrowing.
+- `suspended`: list the suspended members.
 - `reference ID`, `unreference ID`: keep a book in the library, or not.
 - `references`: list the books that stay in the library.
 - `search WORDS`: find books.

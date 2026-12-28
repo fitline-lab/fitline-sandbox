@@ -79,6 +79,7 @@ class Member:
     id: int
     name: str
     email: str = None
+    suspended: bool = False
 
 
 MEMBERS = []
@@ -112,6 +113,9 @@ def clean_email(email, member=None):
     if any(m.email == email and m is not member for m in MEMBERS):
         raise ValueError("the email is taken")
     return email
+def loans_of(member_id):
+    """How many books the member has now."""
+    return sum(1 for loan in LOANS if loan.member_id == member_id)
 
 
 @dataclass
