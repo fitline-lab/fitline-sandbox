@@ -2,18 +2,55 @@
 
 import sys
 
-from shelf import models
+from shelf import config, models
+
+
+def book_line(book):
+    line = "%d  %s, by %s" % (book.id, book.title, book.author)
+    rating = models.book_rating(book)
+    if rating is not None:
+        line += " *%.1f" % rating
+    return line
 
 
 def print_books(books, out):
     for book in books:
-        line = "%d  %s, by %s" % (book.id, book.title, book.author)
-        print(line, file=out)
+        print(book_line(book), file=out)
 
 
 def books_command(args, out):
     books = list(models.BOOKS)
     print_books(books, out)
+
+
+def rate_command(args, out):
+    if len(args) != 2:
+        print("usage: rate BOOK_ID STARS", file=out)
+        return 1
+    book_id, stars = args
+    try:
+        book_id = int(book_id)
+    except ValueError:
+        pass  # no such book: the model says so below
+    try:
+        stars = int(stars)
+    except ValueError:
+        pass  # not a number: the model says so below
+    try:
+        models.rate_book(book_id, stars)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    book = models.find_book(book_id)
+    print("book %d rated %.1f" % (book.id, models.book_rating(book)), file=out)
+
+
+def top_command(args, out):
+    best = models.top_books()
+    if not best:
+        print("no rated books", file=out)
+        return 0
+    print_books(best, out)
 
 
 def members_command(args, out):
@@ -50,6 +87,8 @@ def add_member_command(args, out):
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
+    "rate": (rate_command, "rate a book from 1 to %d stars: rate BOOK_ID STARS" % config.MAX_STARS),
+    "top": (top_command, "list the best rated books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
