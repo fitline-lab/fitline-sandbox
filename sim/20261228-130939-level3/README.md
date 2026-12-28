@@ -20,6 +20,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /returns`: take a book back.
 - `POST /books/rate`: rate a book, `{"id", "stars"}`, stars from 1 to 5.
 - `GET /books/top`: the best rated books.
+- `GET /authors`: each author and the number of books, by name.
+- `GET /books` also takes `q` (title or author contains it), `sort` (`title` or `author`), `available` (`yes` or `no`) and `per_page` (1 to 50).
 - `POST /holds`: wait for a book that is out; answers the place in the queue.
 - `GET /holds?book_id=N`: the queue of holds on a book, oldest first.
 - `POST /holds/cancel`: give up a hold.
@@ -28,7 +30,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books.
+- `books`: list the books. Options: `--sort title|author`, `--available`.
+- `search WORDS...`: find books whose title or author contains the words.
+- `authors`: list the authors and how many books each has.
 - `reference ID`: make a book stay in the library.
 - `unreference ID`: make a book lendable again.
 - `references`: list the reference books.
