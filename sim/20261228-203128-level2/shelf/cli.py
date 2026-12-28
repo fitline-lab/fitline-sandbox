@@ -8,12 +8,53 @@ from shelf import models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if models.is_out(book):
+            line += " (out)"
         print(line, file=out)
 
 
+BOOKS_USAGE = "usage: books [--sort title|author] [--available]"
+
+
 def books_command(args, out):
+    sort, only_in = None, False
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg == "--sort" and i + 1 < len(args):
+            sort = args[i + 1]
+            i += 2
+        elif arg.startswith("--sort="):
+            sort = arg[len("--sort="):]
+            i += 1
+        elif arg == "--available":
+            only_in = True
+            i += 1
+        else:
+            print(BOOKS_USAGE, file=out)
+            return 1
+    if sort is not None and sort not in ("title", "author"):
+        print("sort must be title or author", file=out)
+        return 1
     books = list(models.BOOKS)
+    if sort is not None:
+        books = models.sorted_books(books, sort)
+    if only_in:
+        books = [b for b in books if not models.is_out(b)]
     print_books(books, out)
+
+
+def search_command(args, out):
+    books = models.search_books(" ".join(args))
+    if not books:
+        print("no books found", file=out)
+        return 0
+    print_books(books, out)
+
+
+def authors_command(args, out):
+    for author, count in models.authors():
+        print("%s  %d" % (author, count), file=out)
 
 
 def members_command(args, out):
@@ -49,7 +90,9 @@ def add_member_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books"),
+    "books": (books_command, "list the books: books [--sort title|author] [--available]"),
+    "search": (search_command, "find books by title or author: search WORDS..."),
+    "authors": (authors_command, "list the authors with their number of books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),

@@ -12,6 +12,7 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "available": not models.is_out(book),
     }
 
 
@@ -31,9 +32,32 @@ def loan_json(loan):
 
 def list_books(body, query):
     books = list(models.BOOKS)
+    if "q" in query:
+        books = [b for b in books if models.matches(b, query["q"])]
+    if "sort" in query:
+        if query["sort"] not in ("title", "author"):
+            return 400, {"error": "sort must be title or author"}
+        books = models.sorted_books(books, query["sort"])
+    if "available" in query:
+        if query["available"] not in ("yes", "no"):
+            return 400, {"error": "available must be yes or no"}
+        want_out = query["available"] == "no"
+        books = [b for b in books if models.is_out(b) == want_out]
+    size = config.PAGE_SIZE
+    if "per_page" in query:
+        try:
+            size = int(query["per_page"])
+        except ValueError:
+            size = 0
+        if not 1 <= size <= config.MAX_PAGE_SIZE:
+            return 400, {"error": "per_page must be a number from 1 to %d" % config.MAX_PAGE_SIZE}
     page = max(int(query.get("page", "1")), 1)
-    start = (page - 1) * config.PAGE_SIZE
-    return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+    start = (page - 1) * size
+    return 200, [book_json(b) for b in books[start:start + size]]
+
+
+def list_authors(body, query):
+    return 200, [{"author": a, "books": n} for a, n in models.authors()]
 
 
 def create_book(body, query):
@@ -94,6 +118,7 @@ def create_return(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("GET", "/authors", list_authors),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
     ("GET", "/loans", list_loans),
