@@ -21,6 +21,8 @@ def member_json(member):
     return {
         "id": member.id,
         "name": member.name,
+        "suspended": models.is_suspended(member.id),
+        "loans": models.count_loans(member.id),
     }
 
 
@@ -74,6 +76,8 @@ def find_by_isbn(body, query):
 
 def list_members(body, query):
     members = list(models.MEMBERS)
+    if query.get("suspended") == "yes":
+        members = [m for m in members if models.is_suspended(m.id)]
     return 200, [member_json(m) for m in members]
 
 
@@ -103,8 +107,26 @@ def create_loan(body, query):
         return 409, {"error": "the book is out"}
     if models.find_book(book_id).reference:
         return 409, {"error": "the book stays in the library"}
+    if models.is_suspended(member_id):
+        return 409, {"error": "the member is suspended"}
+    if models.count_loans(member_id) >= config.MAX_LOANS:
+        return 409, {"error": "the member has too many loans"}
     loan = models.lend(book_id, member_id)
     return 201, loan_json(loan)
+
+
+def suspend_member(body, query):
+    body = body or {}
+    member_id = body.get("id")
+    if member_id is None:
+        return 400, {"error": "id is needed"}
+    suspended = body.get("suspended")
+    if suspended is None:
+        suspended = True
+    member = models.set_suspended(member_id, bool(suspended))
+    if member is None:
+        return 404, {"error": "no such member"}
+    return 200, member_json(member)
 
 
 def create_return(body, query):
@@ -130,4 +152,5 @@ ROUTES = [
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("POST", "/members/suspend", suspend_member),
 ]
