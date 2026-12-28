@@ -15,6 +15,7 @@ def book_json(book):
         "author": book.author,
         "rating": rating,
         "ratings": count,
+        "available": not models.is_out(book.id),
         "isbn": book.isbn,
     }
 
@@ -39,7 +40,7 @@ def loan_json(loan):
 
 
 def list_books(body, query):
-    books = list(models.BOOKS)
+    minimum = None
     if "min_rating" in query:
         try:
             minimum = int(query["min_rating"])
@@ -47,11 +48,34 @@ def list_books(body, query):
             minimum = None
         if not models.valid_stars(minimum):
             return 400, {"error": "min_rating must be a number from 1 to %d" % config.MAX_STARS}
+    sort = query.get("sort")
+    if sort is not None and sort not in ("title", "author"):
+        return 400, {"error": "sort must be title or author"}
+    available = query.get("available")
+    if available is not None:
+        if available not in ("yes", "no"):
+            return 400, {"error": "available must be yes or no"}
+        available = available == "yes"
+    per_page = config.PAGE_SIZE
+    if "per_page" in query:
+        try:
+            per_page = int(query["per_page"])
+        except ValueError:
+            per_page = 0
+        if not 1 <= per_page <= config.MAX_PAGE_SIZE:
+            return 400, {"error": "per_page must be a number from 1 to %d"
+                                  % config.MAX_PAGE_SIZE}
+    books = models.select_books(text=query.get("q"), sort=sort, available=available)
+    if minimum is not None:
         rated = [(b, models.rating_of(b.id)[0]) for b in books]
         books = [b for b, rating in rated if rating is not None and rating >= minimum]
     page = max(int(query.get("page", "1")), 1)
-    start = (page - 1) * config.PAGE_SIZE
-    return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+    start = (page - 1) * per_page
+    return 200, [book_json(b) for b in books[start:start + per_page]]
+
+
+def list_authors(body, query):
+    return 200, [{"author": name, "books": count} for name, count in models.authors()]
 
 
 def create_book(body, query):
@@ -189,6 +213,7 @@ ROUTES = [
     ("POST", "/books", create_book),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", top_books),
+    ("GET", "/authors", list_authors),
     ("GET", "/isbn", find_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
