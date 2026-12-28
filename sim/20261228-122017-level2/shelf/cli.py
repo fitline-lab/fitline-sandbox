@@ -13,10 +13,6 @@ def print_books(books, out):
         print(line, file=out)
 
 
-def print_book_status(book, out):
-    print_books([book], out)
-
-
 def books_command(args, out):
     books = list(models.BOOKS)
     print_books(books, out)
