@@ -5,16 +5,32 @@ import sys
 from shelf import models, routes
 
 
+def split_tag_options(args):
+    """Split args into the plain words and the values of the --tag options."""
+    words, tags = [], []
+    i = 0
+    while i < len(args):
+        if args[i] == "--tag":
+            tags.append(args[i + 1] if i + 1 < len(args) else "")
+            i += 2
+        else:
+            words.append(args[i])
+            i += 1
+    return words, tags
+
+
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
         if models.is_out(book.id):
             line += " (out)"
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
         print(line, file=out)
 
 
 def books_command(args, out):
-    sort, available = None, None
+    sort, available, tag = None, None, None
     args = list(args)
     while args:
         word = args.pop(0)
@@ -24,13 +40,18 @@ def books_command(args, out):
             sort = word[len("--sort="):]
         elif word == "--available":
             available = True
+        elif word == "--tag":
+            tag = args.pop(0) if args else ""
         else:
             print("unknown option: %s" % word, file=out)
             return 2
     if sort is not None and sort not in ("title", "author"):
         print("sort must be title or author", file=out)
         return 1
-    print_books(models.select_books(sort=sort, available=available), out)
+    books = models.select_books(sort=sort, available=available)
+    if tag is not None:
+        books = [b for b in books if tag.lower() in b.tags]
+    print_books(books, out)
 
 
 def search_command(args, out):
@@ -44,6 +65,11 @@ def search_command(args, out):
 def authors_command(args, out):
     for name, count in models.authors():
         print("%s  %d" % (name, count), file=out)
+
+
+def tags_command(args, out):
+    for tag, count in models.tag_counts():
+        print("%s  %d" % (tag, count), file=out)
 
 
 def members_command(args, out):
@@ -125,7 +151,7 @@ def renew_command(args, out):
 
 
 def add_book_command(args, out):
-    words = list(args)
+    words, tags = split_tag_options(args)
     isbn = None
     if "--isbn" in words:
         index = words.index("--isbn")
@@ -133,7 +159,7 @@ def add_book_command(args, out):
         del words[index:index + 2]
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, isbn)
+        book = models.add_book(title, author, isbn, tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -191,14 +217,16 @@ def add_member_command(args, out):
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command,
-              "list the books: books [--sort title|author] [--available]"),
+              "list the books: books [--sort title|author] [--available] [--tag WORD]"),
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
+    "tags": (tags_command, "list the tags with the number of books that have each"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
     "renew": (renew_command, "move a loan's due day later: renew BOOK_ID"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
+    "add-book": (add_book_command,
+                 "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
