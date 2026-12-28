@@ -72,6 +72,10 @@ def list_loans(body, query):
     return 200, [loan_json(l) for l in models.LOANS]
 
 
+def _book_is_damaged(book_id):
+    return models.find_book(book_id).damage is not None
+
+
 def create_loan(body, query):
     body = body or {}
     book_id, member_id = body.get("book_id"), body.get("member_id")
@@ -83,8 +87,7 @@ def create_loan(body, query):
         return 404, {"error": "no such member"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
-    book = models.find_book(book_id)
-    if book.damage is not None:
+    if _book_is_damaged(book_id):
         return 409, {"error": "the book is damaged"}
     loan = models.lend(book_id, member_id)
     return 201, loan_json(loan)
