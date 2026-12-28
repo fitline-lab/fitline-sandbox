@@ -199,6 +199,32 @@ def to_int(text):
     return routes.to_int(text) if text is not None else None
 
 
+def remove_book_command(args, out):
+    if not args:
+        print("id is needed", file=out)
+        return 1
+    book_id = to_int(args[0])
+    try:
+        models.remove_book(book_id)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("removed book %d" % book_id, file=out)
+
+
+def rename_book_command(args, out):
+    if not args:
+        print("id is needed", file=out)
+        return 1
+    book_id = to_int(args[0])
+    try:
+        models.change_book(book_id, {"title": " ".join(args[1:])})
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("renamed book %d" % book_id, file=out)
+
+
 def holds_command(args, out):
     if not args:
         print("book id is needed", file=out)
@@ -287,6 +313,8 @@ COMMANDS = {
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "reference": (reference_command, "make a book reference: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
+    "remove-book": (remove_book_command, "remove a book that is not out: remove-book ID"),
+    "rename-book": (rename_book_command, "change a book's title: rename-book ID TITLE..."),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),

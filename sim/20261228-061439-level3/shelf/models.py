@@ -29,6 +29,15 @@ class Book:
 BOOKS = []
 STORES.append(BOOKS)
 
+# Every id ever given to a book, so that an id is never given to a second book
+# even after its book is removed.
+BOOK_IDS = []
+STORES.append(BOOK_IDS)
+
+# The removed books, the latest removed first.
+REMOVED_BOOKS = []
+STORES.append(REMOVED_BOOKS)
+
 
 def normalize_tags(tags):
     """Check a list of tags and return it stripped, lower case, without repeats."""
@@ -65,7 +74,8 @@ def add_book(title, author, isbn=None, tags=None):
     if isbn is not None and find_isbn(isbn) is not None:
         raise ValueError("the isbn is taken")
     words = normalize_tags([] if tags is None else tags)
-    book = Book(len(BOOKS) + 1, title, author, isbn, tags=words)
+    book = Book(len(BOOK_IDS) + 1, title, author, isbn, tags=words)
+    BOOK_IDS.append(book.id)
     BOOKS.append(book)
     return book
 
@@ -73,6 +83,44 @@ def add_book(title, author, isbn=None, tags=None):
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
+
+
+def change_book(book_id, changes):
+    """Change the title, author and/or tags of a book and return it.
+
+    changes is a dict with only the keys to change. Nothing is changed when
+    a check fails.
+    """
+    book = find_book(book_id)
+    if book is None:
+        raise ValueError("no such book")
+    if not changes:
+        raise ValueError("nothing to change")
+    title = changes.get("title", book.title)
+    author = changes.get("author", book.author)
+    if not title or not author:
+        raise ValueError("title and author are needed")
+    if len(title) > config.MAX_TITLE_LENGTH:
+        raise ValueError("the title is too long")
+    words = normalize_tags(changes["tags"]) if "tags" in changes else book.tags
+    book.title = title
+    book.author = author
+    book.tags = words
+    return book
+
+
+def remove_book(book_id):
+    """Remove a book that is not out, keep it in REMOVED_BOOKS, and return it."""
+    book = find_book(book_id)
+    if book is None:
+        raise ValueError("no such book")
+    if is_out(book_id):
+        raise ValueError("the book is out")
+    BOOKS.remove(book)
+    HOLDS[:] = [h for h in HOLDS if h.book_id != book_id]
+    REMOVED_BOOKS.insert(0, book)
+    del REMOVED_BOOKS[config.KEEP_REMOVED:]
+    return book
 
 
 def set_reference(book_id, reference=True):

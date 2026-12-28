@@ -113,6 +113,39 @@ def set_reference(body, query):
         return status, {"error": message}
     return 200, book_json(book)
 
+
+def update_book(body, query):
+    body = body or {}
+    book_id = body.get("id")
+    if book_id is None:
+        return 400, {"error": "id is needed"}
+    changes = {key: body[key] for key in ("title", "author", "tags") if key in body}
+    try:
+        book = models.change_book(book_id, changes)
+    except ValueError as err:
+        message = str(err)
+        status = 404 if message == "no such book" else 400
+        return status, {"error": message}
+    return 200, book_json(book)
+
+
+def remove_book(body, query):
+    body = body or {}
+    book_id = body.get("id")
+    if book_id is None:
+        return 400, {"error": "id is needed"}
+    try:
+        book = models.remove_book(book_id)
+    except ValueError as err:
+        message = str(err)
+        status = 404 if message == "no such book" else 409
+        return status, {"error": message}
+    return 200, book_json(book)
+
+
+def list_removed(body, query):
+    return 200, [book_json(b) for b in models.REMOVED_BOOKS]
+
 def list_tags(body, query):
     return 200, [{"tag": tag, "books": count} for tag, count in models.tag_counts()]
 
@@ -276,6 +309,9 @@ ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
     ("POST", "/books/reference", set_reference),
+    ("POST", "/books/update", update_book),
+    ("POST", "/books/remove", remove_book),
+    ("GET", "/books/removed", list_removed),
     ("GET", "/authors", list_authors),
     ("GET", "/tags", list_tags),
     ("GET", "/isbn", find_by_isbn),
