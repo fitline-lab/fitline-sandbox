@@ -10,11 +10,55 @@ from shelf import config
 # Every store. reset() empties them all.
 STORES = []
 
+# The number of the last log entry written. It goes on after clear_log().
+_last_log_number = 0
+
 
 def reset():
-    """Empty every store. Tests call this first."""
+    """Empty every store and start the log numbers again. Tests call this first."""
+    global _last_log_number
     for store in STORES:
         store.clear()
+    _last_log_number = 0
+
+
+# The log: what happened, oldest first in LOG. Only the newest config.LOG_LIMIT
+# entries are kept.
+
+LOG_KINDS = ("books", "members", "loans")
+
+
+@dataclass
+class LogEntry:
+    number: int
+    kind: str
+    what: str
+
+
+LOG = []
+STORES.append(LOG)
+
+
+def write_log(kind, what):
+    """Add an entry to the log, dropping the oldest ones past config.LOG_LIMIT."""
+    global _last_log_number
+    _last_log_number += 1
+    LOG.append(LogEntry(_last_log_number, kind, what))
+    extra = len(LOG) - config.LOG_LIMIT
+    if extra > 0:
+        del LOG[:extra]
+
+
+def log_entries(kind=None):
+    """The log entries, newest first; only those of this kind when it is given."""
+    return [e for e in reversed(LOG) if kind is None or e.kind == kind]
+
+
+def clear_log():
+    """Empty the log and return how many entries there were."""
+    count = len(LOG)
+    LOG.clear()
+    return count
 
 
 # Ratings: one Rating per star given to a book. A book's rating is the
@@ -110,13 +154,32 @@ class Book:
     title: str
     author: str
     isbn: str | None = None
+    tags: list = None
+    damage: str | None = None
 
 
 BOOKS = []
 STORES.append(BOOKS)
 
 
-def add_book(title, author, isbn=None):
+def clean_tags(tags):
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    result = []
+    for tag in tags:
+        if not isinstance(tag, str):
+            raise ValueError("tags must be a list of words")
+        tag = tag.strip().lower()
+        if not tag or len(tag) > config.MAX_TAG_LENGTH or any(c.isspace() for c in tag):
+            raise ValueError("tags must be a list of words")
+        if tag not in result:
+            result.append(tag)
+    if len(result) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return result
+
+
+def add_book(title, author, isbn=None, tags=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
@@ -128,8 +191,31 @@ def add_book(title, author, isbn=None):
             raise ValueError("that is not an isbn")
         if any(book.isbn == isbn for book in BOOKS):
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    book = Book(len(BOOKS) + 1, title, author, isbn, clean_tags([] if tags is None else tags))
     BOOKS.append(book)
+    write_log("books", "added book %d" % book.id)
+    return book
+
+
+def books_with_tag(tag, books=None):
+    wanted = tag.strip().lower()
+    return [b for b in (BOOKS if books is None else books) if wanted in (b.tags or [])]
+
+
+def tag_counts():
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags or []:
+            counts[tag] = counts.get(tag, 0) + 1
+    return counts.items()
+
+
+def set_reference(book, reference=True):
+    if reference and sum(1 for b in BOOKS if b.reference) >= config.MAX_REFERENCE_BOOKS:
+        raise ValueError("too many reference books")
+    if is_out(book.id) and reference:
+        raise ValueError("the book is out")
+    book.reference = reference
     return book
 
 
@@ -151,6 +237,7 @@ def find_book_by_isbn(isbn):
 class Member:
     id: int
     name: str
+    email: str = None
     suspended: bool = False
 
 
@@ -158,14 +245,36 @@ MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def normalize_email(email):
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    if (len(email) > config.MAX_EMAIL_LENGTH or email.count("@") != 1 or
+            not email.split("@")[0] or not email.split("@")[1] or
+            any(char.isspace() for char in email)):
+        raise ValueError("that is not an email address")
+    return email
+
+
+def check_email(email, member=None):
+    if email is None:
+        return None
+    email = normalize_email(email)
+    if any(m is not member and m.email == email for m in MEMBERS):
+        raise ValueError("the email is taken")
+    return email
+
+
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    email = check_email(email)
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
+    write_log("members", "added member %d" % member.id)
     return member
 
 
@@ -218,6 +327,39 @@ HISTORY = []
 STORES.append(HISTORY)
 
 
+REFERENCE_BOOKS = []
+STORES.append(REFERENCE_BOOKS)
+
+
+def set_reference(book, reference=True):
+    """Set whether a book stays in the library and return it."""
+    if reference:
+        if find_loan(book.id) is not None:
+            raise ValueError("the book is out")
+        if not book.reference and len(REFERENCE_BOOKS) >= config.MAX_REFERENCE_BOOKS:
+            raise ValueError("too many reference books")
+        if not book.reference:
+            REFERENCE_BOOKS.append(book)
+    else:
+        if book.reference:
+            REFERENCE_BOOKS.remove(book)
+    return book
+
+
+def _book_is_reference(book):
+    return book in REFERENCE_BOOKS
+
+
+def _set_book_reference(book, reference):
+    if reference:
+        if book not in REFERENCE_BOOKS:
+            REFERENCE_BOOKS.append(book)
+    elif book in REFERENCE_BOOKS:
+        REFERENCE_BOOKS.remove(book)
+
+
+Book.reference = property(_book_is_reference, _set_book_reference)
+
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
@@ -238,31 +380,37 @@ def lend(book_id, member_id):
 
 
 def set_lent(loan, on):
-    """Set the day a loan was lent (YYYY-MM-DD) and so its due day. Return the loan."""
+    """Set the day a loan was lent and its due day."""
     lent_day = parse_date(on)
     loan.lent = lent_day.isoformat()
     loan.due = (lent_day + datetime.timedelta(days=config.LOAN_DAYS)).isoformat()
     return loan
 
 
-def give_back(book_id, on=None):
+def give_back(book_id, damage=None, on=None):
     """End the book's loan on the day `on` (YYYY-MM-DD, default today) and return it.
 
-    Raise ValueError, and leave the loan out, when `on` is not a date.
+    Optionally mark the book's damage. Raise ValueError, and leave the loan
+    out, when `on` is not a date.
     """
     returned = parse_date(today() if on is None else on).isoformat()
     loan = find_loan(book_id)
     LOANS.remove(loan)
     loan.returned = returned
+    if damage is not None:
+        find_book(book_id).damage = damage
     return loan
 
 
-def renew(book_id):
-    """Move the due day of the book's loan LOAN_DAYS later and return the loan.
+def apply_book_damage(book_id, damage=None):
+    """Mark a book's damage independently of loan return handling."""
+    book = find_book(book_id)
+    book.damage = damage
+    return book
 
-    Raise LookupError when the book is not out, and ValueError when the loan
-    has no renewals left.
-    """
+
+def renew(book_id):
+    """Move the due day later and return the loan."""
     loan = find_loan(book_id)
     if loan is None:
         raise LookupError("the book is not out")
@@ -275,10 +423,7 @@ def renew(book_id):
 
 
 def overdue(on):
-    """The loans whose due day is before the day `on` (a date), earliest due first.
-
-    Return a list of (loan, days_late) pairs.
-    """
+    """Return loans overdue on the given date."""
     late = []
     for loan in LOANS:
         due_day = parse_date(loan.due)
