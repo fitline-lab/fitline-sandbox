@@ -8,6 +8,8 @@ from shelf import models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.damage is not None:
+            line += " (damaged)"
         print(line, file=out)
 
 
@@ -51,6 +53,26 @@ def isbn_command(args, out):
     print_books([book], out)
 
 
+def damaged_command(args, out):
+    books = [book for book in models.BOOKS if book.damage is not None]
+    if not books:
+        print("no damaged books", file=out)
+    else:
+        print_books(books, out)
+
+
+def repair_command(args, out):
+    book = models.find_book(int(args[0]) if args else 0)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    if book.damage is None:
+        print("the book is not damaged", file=out)
+        return 1
+    book.damage = None
+    print("repaired book %d" % book.id, file=out)
+
+
 def add_member_command(args, out):
     try:
         member = models.add_member(" ".join(args))
@@ -68,6 +90,8 @@ COMMANDS = {
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "damaged": (damaged_command, "list damaged books"),
+    "repair": (repair_command, "repair a book: repair ID"),
 }
 
 
