@@ -13,6 +13,10 @@ def print_books(books, out):
         print(line, file=out)
 
 
+def print_book_status(book, out):
+    print_books([book], out)
+
+
 def books_command(args, out):
     books = list(models.BOOKS)
     print_books(books, out)
@@ -81,7 +85,7 @@ def isbn_command(args, out):
     if book is None:
         print("no such book", file=out)
         return 1
-    print_books([book], out)
+    print_book_status(book, out)
 
 
 def damaged_command(args, out):
