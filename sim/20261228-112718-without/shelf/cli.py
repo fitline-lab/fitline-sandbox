@@ -205,6 +205,35 @@ def isbn_command(args, out):
     print_books([book], out)
 
 
+def _number(args, i):
+    """The argument at i as a number, or None when it is missing or not one."""
+    try:
+        return int(args[i])
+    except (IndexError, ValueError):
+        return None
+
+
+def holds_command(args, out):
+    book = models.find_book(_number(args, 0))
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    queue = models.holds_for(book.id)
+    if not queue:
+        print("no holds", file=out)
+    for position, hold in enumerate(queue, 1):
+        print("%d  member %d" % (position, hold.member_id), file=out)
+
+
+def hold_command(args, out):
+    body = {"book_id": _number(args, 0), "member_id": _number(args, 1)}
+    status, data = routes.create_hold(body, {})
+    if status != 201:
+        print(data["error"], file=out)
+        return 1
+    print("hold %d" % data["position"], file=out)
+
+
 def add_member_command(args, out):
     words = list(args)
     email = None
@@ -304,6 +333,8 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
+    "hold": (hold_command, "hold a book for a member: hold BOOK_ID MEMBER_ID"),
     "log": (log_command, "show the log, newest first: log [books|members|loans]"),
     "clear-log": (clear_log_command, "empty the log"),
 }
