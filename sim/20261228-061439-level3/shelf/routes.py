@@ -235,7 +235,7 @@ def list_overdue(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("GET", "/books/top", list_top),
-    ("POST", "/books/rating", rate_book),
+    ("POST", "/books/rate", rate_book),
     ("POST", "/books", create_book),
     ("POST", "/books/reference", set_reference),
     ("GET", "/authors", list_authors),
