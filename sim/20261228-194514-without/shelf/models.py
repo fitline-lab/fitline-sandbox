@@ -1,6 +1,8 @@
 """Data classes and the in-memory stores."""
 
+import re
 from dataclasses import dataclass
+from datetime import date, timedelta
 
 from shelf import config
 
@@ -99,10 +101,29 @@ def loan_count(member_id):
     return sum(1 for l in LOANS if l.member_id == member_id)
 
 
+DATE_MESSAGE = "on must be a date, YYYY-MM-DD"
+
+
+def parse_day(text):
+    """The date that text (YYYY-MM-DD) names. Raise ValueError when it is not one."""
+    if not isinstance(text, str) or not DATE_PATTERN.match(text):
+        raise ValueError(DATE_MESSAGE)
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        raise ValueError(DATE_MESSAGE) from None
+
+
+DATE_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}\Z")
+
+
 @dataclass
 class Loan:
     book_id: int
     member_id: int
+    lent: date
+    due: date
+    renewals: int = 0
 
 
 LOANS = []
@@ -114,11 +135,39 @@ def find_loan(book_id):
     return next((l for l in LOANS if l.book_id == book_id), None)
 
 
-def lend(book_id, member_id):
-    """Lend a book and return the loan."""
-    loan = Loan(book_id, member_id)
+def lend(book_id, member_id, on=None):
+    """Lend a book on the day on (today by default) and return the loan."""
+    lent = date.today() if on is None else on
+    loan = Loan(book_id, member_id, lent, lent + timedelta(days=config.LOAN_DAYS))
     LOANS.append(loan)
     return loan
+
+
+def renew(book_id):
+    """Move the due day of the book's loan later and return the loan.
+
+    Raise LookupError when the book is not out, and ValueError when the loan
+    has no renewals left.
+    """
+    loan = find_loan(book_id)
+    if loan is None:
+        raise LookupError("the book is not out")
+    if loan.renewals >= config.MAX_RENEWALS:
+        raise ValueError("no renewals left")
+    loan.due = loan.due + timedelta(days=config.LOAN_DAYS)
+    loan.renewals += 1
+    return loan
+
+
+def overdue(on=None):
+    """The loans whose due day is earlier than on (today by default), the earliest due first.
+
+    Return a list of (loan, days_late) pairs.
+    """
+    on = date.today() if on is None else on
+    late = [l for l in LOANS if l.due < on]
+    late.sort(key=lambda l: l.due)
+    return [(l, (on - l.due).days) for l in late]
 
 
 def give_back(book_id):
