@@ -1,9 +1,8 @@
 """Data classes and the in-memory stores."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
-from dataclasses import field
 
 from shelf import config
 
