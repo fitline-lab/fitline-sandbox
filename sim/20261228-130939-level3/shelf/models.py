@@ -19,7 +19,8 @@ class Book:
     id: int
     title: str
     author: str
-    isbn: str | None
+    reference: bool = False
+    isbn: str | None = None
     tags: list = field(default_factory=list)
 
 
@@ -67,8 +68,22 @@ def add_book(title, author, isbn=None, tags=None):
         if any(book.isbn == isbn for book in BOOKS):
             raise ValueError("the isbn is taken")
     tags = clean_tags(tags)
-    book = Book(len(BOOKS) + 1, title, author, isbn, tags)
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=tags)
     BOOKS.append(book)
+    return book
+
+
+def set_reference(book_id, reference=True):
+    """Mark a book as reference-only, or make it lendable again."""
+    book = find_book(book_id)
+    if book is None:
+        raise ValueError("no such book")
+    if reference and find_loan(book_id) is not None:
+        raise ValueError("the book is out")
+    if reference and not book.reference:
+        if sum(b.reference for b in BOOKS) >= config.MAX_REFERENCE_BOOKS:
+            raise ValueError("too many reference books")
+    book.reference = reference
     return book
 
 
@@ -82,10 +97,11 @@ def find_book_by_isbn(isbn):
     return next((b for b in BOOKS if b.isbn == isbn), None)
 
 
-def books_with_tag(tag):
-    """The books that have this tag, ignoring case."""
+def books_with_tag(tag, books=None):
+    """The books, or the given ones, that have this tag, ignoring case."""
     tag = tag.strip().lower()
-    return [b for b in BOOKS if tag in b.tags]
+    books = BOOKS if books is None else books
+    return [b for b in books if tag in b.tags]
 
 
 def tag_counts():
@@ -104,6 +120,7 @@ def tag_counts():
 class Member:
     id: int
     name: str
+    suspended: bool = False
 
 
 MEMBERS = []
@@ -124,6 +141,17 @@ def add_member(name):
 def find_member(member_id):
     """The member with this id, or None."""
     return next((m for m in MEMBERS if m.id == member_id), None)
+
+
+def set_suspended(member, suspended):
+    """Suspend the member, or end the suspension, and return the member."""
+    member.suspended = suspended
+    return member
+
+
+def count_loans(member_id):
+    """How many books the member has out now."""
+    return sum(1 for l in LOANS if l.member_id == member_id)
 
 
 @dataclass
