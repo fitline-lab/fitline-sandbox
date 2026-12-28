@@ -11,7 +11,10 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /books`: the books, a page at a time. Query: `q=TEXT` (title or author
   contains TEXT), `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50),
   `tag=WORD` (only the books with that tag, ignoring case), `reference=yes|no`
-  (only the reference books, or only the lendable ones).
+  (only the reference books, or only the lendable ones). `?min_rating=N` gives
+  only the books rated N or more.
+- `POST /books/rate`: rate a book, `{"id", "stars"}`, stars from 1 to 5.
+- `GET /books/top`: the best rated books (`config.TOP_COUNT`, highest first).
 - `POST /books`: add a book, with optional `isbn` and `tags` (a list of words).
 - `POST /books/reference`: make a book reference-only or lendable (`id`, `reference`).
 - `GET /authors`: each author and the number of books by them.
@@ -44,6 +47,8 @@ Run `python3 -m shelf.cli <command>`.
 - `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]`: add a book, with an ISBN and tags.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
+- `rate BOOK_ID STARS`: rate a book from 1 to 5 stars.
+- `top`: list the top rated books.
 - `reference ID`: make a book reference-only.
 - `unreference ID`: make a book lendable.
 - `references`: list the reference books.
