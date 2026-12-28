@@ -20,6 +20,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /books/reference`: keep a book in the library; `GET /books?reference=` filters.
 - `GET /authors`: the authors; `GET /books` takes `q`, `sort`, `available` and `per_page`.
 - `GET /books/damaged`, `POST /books/repair`: the damaged books, and their repair.
+- `GET /fines`: who owes money.
+- `POST /payments`: pay a fine.
 
 ## Commands
 
@@ -38,6 +40,8 @@ Run `python3 -m shelf.cli <command>`.
 - `authors`: list the authors.
 - `damaged`: list the damaged books.
 - `repair ID`: mark a book as repaired.
+- `fines`: list who owes fines.
+- `pay MEMBER_ID AMOUNT`: pay a fine.
 
 ## Tests
 
