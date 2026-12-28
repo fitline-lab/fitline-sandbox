@@ -1,5 +1,6 @@
 """The command line: python3 -m shelf.cli <command>."""
 
+import io
 import sys
 
 from shelf import config, models
@@ -16,6 +17,20 @@ def print_books(books, out):
         rating = models.book_rating(book)
         if rating is not None:
             line += " *%.1f" % rating
+        print(line, file=out)
+
+
+_print_books_without_reference = print_books
+
+
+def print_books(books, out):
+    """Print book lines, adding the reference marker after other markers."""
+    books = list(books)
+    buffer = io.StringIO()
+    _print_books_without_reference(books, buffer)
+    for book, line in zip(books, buffer.getvalue().splitlines()):
+        if book.reference:
+            line += " (reference)"
         print(line, file=out)
 
 
@@ -173,6 +188,43 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def references_command(args, out):
+    references = [book for book in models.BOOKS if book.reference]
+    if references:
+        print_books(references, out)
+    else:
+        print("no reference books", file=out)
+
+
+def reference_command(args, out):
+    return change_reference_command(args, out, True)
+
+
+def unreference_command(args, out):
+    return change_reference_command(args, out, False)
+
+
+def change_reference_command(args, out, reference):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("id is needed", file=out)
+        return 1
+    book = models.find_book(book_id)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    try:
+        models.set_reference(book, reference)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    if reference:
+        print("book %d stays in the library" % book.id, file=out)
+    else:
+        print("book %d can be lent" % book.id, file=out)
+
+
 def overdue_command(args, out):
     try:
         day = models.parse_date(args[0] if args else models.today())
@@ -224,6 +276,12 @@ COMMANDS = {
     "unsuspend": (unsuspend_command, "let a member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
 }
+
+COMMANDS.update({
+    "references": (references_command, "list the reference books"),
+    "reference": (reference_command, "make a book stay in the library: reference ID"),
+    "unreference": (unreference_command, "make a book lendable: unreference ID"),
+})
 
 
 def main(argv=None, out=None):

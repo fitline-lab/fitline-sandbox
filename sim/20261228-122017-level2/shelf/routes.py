@@ -20,6 +20,15 @@ def book_json(book):
     }
 
 
+_book_json_without_reference = book_json
+
+
+def book_json(book):
+    answer = _book_json_without_reference(book)
+    answer["reference"] = book.reference
+    return answer
+
+
 def member_json(member):
     return {
         "id": member.id,
@@ -167,6 +176,21 @@ def create_loan(body, query):
     return 201, loan_json(loan)
 
 
+def set_book_reference(body, query):
+    body = body or {}
+    book_id = body.get("id")
+    if book_id is None:
+        return 400, {"error": "id is needed"}
+    book = models.find_book(book_id)
+    if book is None:
+        return 404, {"error": "no such book"}
+    try:
+        models.set_reference(book, body.get("reference", True))
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, book_json(book)
+
+
 def create_renew(body, query):
     body = body or {}
     book_id = body.get("book_id")
@@ -228,6 +252,36 @@ def repair_book(body, query):
     return 200, book_json(book)
 
 
+_create_loan_without_reference = create_loan
+
+
+def create_loan(body, query):
+    body = body or {}
+    book = models.find_book(body.get("book_id"))
+    if book is not None and book.reference:
+        return 409, {"error": "the book stays in the library"}
+    return _create_loan_without_reference(body, query)
+
+
+_list_books_without_reference = list_books
+
+
+def list_books(body, query):
+    reference = query.get("reference")
+    if reference is None:
+        return _list_books_without_reference(body, query)
+    if reference not in ("yes", "no"):
+        return 400, {"error": "reference must be yes or no"}
+    wanted = reference == "yes"
+    original_books = models.BOOKS
+    models.BOOKS = [book for book in original_books if book.reference == wanted]
+    try:
+        filtered_query = dict(query)
+        filtered_query.pop("reference", None)
+        return _list_books_without_reference(body, filtered_query)
+    finally:
+        models.BOOKS = original_books
+
 def list_authors(body, query):
     return 200, [{"author": author, "books": count} for author, count in models.authors()]
 
@@ -250,6 +304,7 @@ ROUTES = [
     ("POST", "/books/repair", repair_book),
     ("POST", "/books", create_book),
     ("GET", "/isbn", find_isbn),
+    ("POST", "/books/reference", set_book_reference),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
     ("POST", "/members/suspend", suspend_member),

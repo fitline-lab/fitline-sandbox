@@ -32,6 +32,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 Run `python3 -m shelf.cli <command>`.
 
+- `reference ID`: make a book stay in the library.
+- `unreference ID`: make a book lendable.
+- `references`: list the reference books.
 - `books`: list the books. Options: `--sort title|author`, `--available` (only books not lent). A lent book ends with ` (out)`.
 - `search WORDS...`: find books whose title or author contains the words, or print `no books found`.
 - `authors`: list the authors with their number of books.
@@ -55,3 +58,7 @@ Run `python3 -m shelf.cli <command>`.
 ## Tests
 
     python3 -m unittest discover -s tests -t .
+
+## Reference books
+
+- `POST /books/reference`: make a book a reference book or make it lendable.

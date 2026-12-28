@@ -259,6 +259,39 @@ LOANS = []
 STORES.append(LOANS)
 
 
+REFERENCE_BOOKS = []
+STORES.append(REFERENCE_BOOKS)
+
+
+def set_reference(book, reference=True):
+    """Set whether a book stays in the library and return it."""
+    if reference:
+        if find_loan(book.id) is not None:
+            raise ValueError("the book is out")
+        if not book.reference and len(REFERENCE_BOOKS) >= config.MAX_REFERENCE_BOOKS:
+            raise ValueError("too many reference books")
+        if not book.reference:
+            REFERENCE_BOOKS.append(book)
+    else:
+        if book.reference:
+            REFERENCE_BOOKS.remove(book)
+    return book
+
+
+def _book_is_reference(book):
+    return book in REFERENCE_BOOKS
+
+
+def _set_book_reference(book, reference):
+    if reference:
+        if book not in REFERENCE_BOOKS:
+            REFERENCE_BOOKS.append(book)
+    elif book in REFERENCE_BOOKS:
+        REFERENCE_BOOKS.remove(book)
+
+
+Book.reference = property(_book_is_reference, _set_book_reference)
+
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
