@@ -75,6 +75,22 @@ def find_isbn(body, query):
     return 200, book_json(book)
 
 
+def rate_book(body, query):
+    body = body or {}
+    try:
+        book = models.rate_book(body.get("id"), body.get("stars"))
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def top_books(body, query):
+    books = models.top_books(config.TOP_COUNT)
+    return 200, [book_json(b) for b in books]
+
+
 def list_members(body, query):
     members = list(models.MEMBERS)
     if query.get("suspended") == "yes":
@@ -140,22 +156,6 @@ def create_return(body, query):
     loan = models.give_back(book_id)
     answer = loan_json(loan)
     return 200, answer
-
-
-def rate_book(body, query):
-    body = body or {}
-    try:
-        book = models.rate_book(body.get("id"), body.get("stars"))
-    except LookupError as err:
-        return 404, {"error": str(err)}
-    except ValueError as err:
-        return 400, {"error": str(err)}
-    return 200, book_json(book)
-
-
-def top_books(body, query):
-    books = models.top_books(config.TOP_COUNT)
-    return 200, [book_json(b) for b in books]
 
 
 def set_book_reference(body, query):
