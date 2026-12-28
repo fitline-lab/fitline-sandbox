@@ -176,6 +176,7 @@ COMMANDS = {
     "books": (books_command, "list the books: books [--sort title|author] [--available]"),
     "damaged": (damaged_command, "list damaged books"),
     "repair": (repair_command, "repair a book: repair ID"),
+    "tags": (tags_command, "list the tags in use and how many books have each"),
     "search": (search_command, "find the books whose title or author has WORDS: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),

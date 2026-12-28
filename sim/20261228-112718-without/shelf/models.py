@@ -21,6 +21,7 @@ class Book:
     author: str
     isbn: str | None = None
     damage: str | None = None
+    tags: list = field(default_factory=list)
 
 
 BOOKS = []

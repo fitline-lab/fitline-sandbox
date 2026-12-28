@@ -15,6 +15,7 @@ def book_json(book):
         "available": not models.is_out(book.id),
         "isbn": book.isbn,
         "damage": book.damage,
+        "tags": list(book.tags),
     }
 
 
