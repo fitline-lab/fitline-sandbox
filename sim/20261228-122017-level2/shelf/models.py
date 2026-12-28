@@ -123,12 +123,19 @@ def find_loan(book_id):
     return next((l for l in LOANS if l.book_id == book_id), None)
 
 
-def lend(book_id, member_id, on=None):
-    """Lend a book on the day `on` (YYYY-MM-DD, default today) and return the loan."""
-    lent_day = parse_date(today() if on is None else on)
-    due_day = lent_day + datetime.timedelta(days=config.LOAN_DAYS)
-    loan = Loan(book_id, member_id, lent_day.isoformat(), due_day.isoformat())
+def lend(book_id, member_id):
+    """Lend a book today and return the loan."""
+    loan = Loan(book_id, member_id, "", "")
+    set_lent(loan, today())
     LOANS.append(loan)
+    return loan
+
+
+def set_lent(loan, on):
+    """Set the day a loan was lent (YYYY-MM-DD) and so its due day. Return the loan."""
+    lent_day = parse_date(on)
+    loan.lent = lent_day.isoformat()
+    loan.due = (lent_day + datetime.timedelta(days=config.LOAN_DAYS)).isoformat()
     return loan
 
 

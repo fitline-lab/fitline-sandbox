@@ -88,13 +88,11 @@ def create_loan(body, query):
         models.parse_date(models.today() if on is None else on)
     except ValueError as err:
         return 400, {"error": str(err)}
-    if models.find_book(book_id) is None:
-        return 404, {"error": "no such book"}
-    if models.find_member(member_id) is None:
-        return 404, {"error": "no such member"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
-    loan = models.lend(book_id, member_id, on)
+    loan = models.lend(book_id, member_id)
+    if on is not None:
+        models.set_lent(loan, on)
     return 201, loan_json(loan)
 
 
