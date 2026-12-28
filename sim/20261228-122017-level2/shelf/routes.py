@@ -233,9 +233,9 @@ ROUTES = [
     ("POST", "/loans/renew", create_renew),
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
     ("GET", "/books/top", top_books),
     ("POST", "/books/rate", rate_book),
     ("GET", "/authors", list_authors),
-    ("GET", "/log", list_log),
-    ("POST", "/log/clear", clear_log),
 ]
