@@ -86,6 +86,28 @@ def find_member(member_id):
     return next((m for m in MEMBERS if m.id == member_id), None)
 
 
+# The ids of the suspended members.
+SUSPENDED = []
+STORES.append(SUSPENDED)
+
+
+def is_suspended(member_id):
+    """True when the member is suspended."""
+    return member_id in SUSPENDED
+
+
+def set_suspended(member_id, suspended):
+    """Suspend or unsuspend a member and return it, or None when there is no such member."""
+    member = find_member(member_id)
+    if member is None:
+        return None
+    if suspended and member_id not in SUSPENDED:
+        SUSPENDED.append(member_id)
+    if not suspended and member_id in SUSPENDED:
+        SUSPENDED.remove(member_id)
+    return member
+
+
 @dataclass
 class Loan:
     book_id: int
@@ -115,6 +137,11 @@ def parse_date(text):
         return date.fromisoformat(text)
     except ValueError:
         raise ValueError(message) from None
+
+
+def count_loans(member_id):
+    """How many books the member has out now."""
+    return sum(1 for l in LOANS if l.member_id == member_id)
 
 
 def find_loan(book_id):
