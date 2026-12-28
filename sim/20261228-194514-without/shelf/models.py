@@ -78,6 +78,15 @@ class Book:
 BOOKS = []
 STORES.append(BOOKS)
 
+# Every book id ever given, in order. Its length is the last id given, so an
+# id is never given again, even after its book is removed.
+BOOK_IDS = []
+STORES.append(BOOK_IDS)
+
+# The removed books, the latest removed first. Only config.KEEP_REMOVED are kept.
+REMOVED = []
+STORES.append(REMOVED)
+
 
 def normalize_tag(tag):
     """A tag as it is stored and as it is looked up: stripped, lower case."""
@@ -123,7 +132,8 @@ def add_book(title, author, isbn=None, tags=()):
     if isbn is not None and find_isbn(isbn) is not None:
         raise ValueError("the isbn is taken")
     words = clean_tags(tags)
-    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=words)
+    book = Book(len(BOOK_IDS) + 1, title, author, isbn=isbn, tags=words)
+    BOOK_IDS.append(book.id)
     BOOKS.append(book)
     log("added book %d" % book.id)
     return book
@@ -132,6 +142,45 @@ def add_book(title, author, isbn=None, tags=()):
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
+
+
+UPDATE_FIELDS = ("title", "author", "tags")
+
+
+def update_book(book, changes):
+    """Set the fields in changes (a dict with any of title, author, tags) on the
+    book and return it.
+
+    Raise ValueError when there is nothing to change or a value is not allowed;
+    then the book is not changed.
+    """
+    if not changes:
+        raise ValueError("nothing to change")
+    title = changes.get("title", book.title)
+    author = changes.get("author", book.author)
+    if not isinstance(title, str) or not isinstance(author, str) or not title or not author:
+        raise ValueError("title and author are needed")
+    if len(title) > config.MAX_TITLE_LENGTH:
+        raise ValueError("the title is too long")
+    tags = clean_tags(changes["tags"]) if "tags" in changes else book.tags
+    book.title, book.author, book.tags = title, author, tags
+    return book
+
+
+def remove_book(book_id):
+    """Take the book off the shelf, keep it in the removed books, and return it.
+
+    Raise LookupError when there is no such book, and ValueError when it is out.
+    """
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    if is_out(book_id):
+        raise ValueError("the book is out")
+    BOOKS.remove(book)
+    REMOVED.insert(0, book)
+    del REMOVED[config.KEEP_REMOVED:]
+    return book
 
 
 def is_stars(value):
@@ -304,6 +353,19 @@ LOANS = []
 STORES.append(LOANS)
 
 
+@dataclass
+class Record:
+    """A loan made, kept for the history. returned is None while the book is out."""
+    book_id: int
+    member_id: int
+    lent: date
+    returned: date | None = None
+
+
+HISTORY = []
+STORES.append(HISTORY)
+
+
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
@@ -320,6 +382,7 @@ def lend(book_id, member_id, on=None):
     loan = Loan(book_id, member_id, lent, lent + timedelta(days=config.LOAN_DAYS))
     LOANS.append(loan)
     log("lent book %d to member %d" % (book_id, member_id))
+    HISTORY.append(Record(book_id, member_id, lent))
     cancel_hold(book_id, member_id)  # borrowing ends the member's hold on this book
     return loan
 
@@ -396,12 +459,48 @@ def cancel_hold(book_id, member_id):
     return hold
 
 
-def give_back(book_id):
-    """End the book's loan and return it."""
+def give_back(book_id, on=None):
+    """End the book's loan on the day on (today by default) and return the loan."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
     log("book %d came back" % book_id)
+    returned = date.today() if on is None else on
+    for record in reversed(HISTORY):
+        if record.book_id == book_id and record.returned is None:
+            record.returned = returned
+            break
     return loan
+
+
+def history(member_id=None, book_id=None):
+    """The loans made, the latest first, filtered by member and/or book.
+
+    At most config.HISTORY_LIMIT of them are returned.
+    """
+    records = list(reversed(HISTORY))
+    if member_id is not None:
+        records = [r for r in records if r.member_id == member_id]
+    if book_id is not None:
+        records = [r for r in records if r.book_id == book_id]
+    return records[:config.HISTORY_LIMIT]
+
+
+def popular():
+    """The books lent most often, as (book_id, times lent) pairs, most first, equal ones by book id.
+
+    At most config.POPULAR_COUNT pairs; only books lent at least once appear.
+    """
+    counts = {}
+    for record in HISTORY:
+        counts[record.book_id] = counts.get(record.book_id, 0) + 1
+    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    return ranked[:config.POPULAR_COUNT]
+
+
+def counts():
+    """The numbers of books, members, books out now and returns so far, as a tuple."""
+    returns = sum(1 for r in HISTORY if r.returned is not None)
+    return len(BOOKS), len(MEMBERS), len(LOANS), returns
 
 
 def fine_for(loan, on):
@@ -424,7 +523,7 @@ def return_book(book_id, on=None):
     if loan is None:
         raise LookupError("the book is not out")
     fine = fine_for(loan, on)
-    give_back(book_id)
+    give_back(book_id, on)
     member = find_member(loan.member_id)
     member.owes += fine
     return loan, fine

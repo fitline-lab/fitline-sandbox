@@ -100,6 +100,25 @@ def rate_command(args, out):
     print("book %d rated %.1f" % (data["id"], data["rating"]), file=out)
 
 
+def remove_book_command(args, out):
+    book_id = int(args[0]) if args and args[0].isdigit() else (args[0] if args else None)
+    status, data = routes.remove_book({"id": book_id}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("removed book %d" % data["id"], file=out)
+
+
+def rename_book_command(args, out):
+    book_id = int(args[0]) if args and args[0].isdigit() else (args[0] if args else None)
+    title = " ".join(args[1:])
+    status, data = routes.update_book({"id": book_id, "title": title}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("renamed book %d" % data["id"], file=out)
+
+
 def authors_command(args, out):
     for name, count in models.authors():
         print("%s  %d" % (name, count), file=out)
@@ -239,6 +258,30 @@ def isbn_command(args, out):
     print_books([book], out)
 
 
+def history_command(args, out):
+    if not args:
+        print("usage: history MEMBER_ID", file=out)
+        return 2
+    try:
+        member = models.find_member(int(args[0]))
+    except ValueError:
+        member = None
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    for record in models.history(member_id=member.id):
+        if record.returned is None:
+            end = "still out"
+        else:
+            end = "returned %s" % record.returned.isoformat()
+        print("%s  book %d  %s" % (record.lent.isoformat(), record.book_id, end), file=out)
+
+
+def stats_command(args, out):
+    books, members, loans, returns = models.counts()
+    print("books %d  members %d  loans %d  returns %d" % (books, members, loans, returns), file=out)
+
+
 def add_member_command(args, out):
     words = list(args)
     email = None
@@ -325,6 +368,8 @@ COMMANDS = {
     "top": (top_command, "list the best rated books"),
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
     "search": (search_command, "find books by title or author: search WORDS..."),
+    "remove-book": (remove_book_command, "remove a book from the shelf: remove-book ID"),
+    "rename-book": (rename_book_command, "change the title of a book: rename-book ID TITLE..."),
     "authors": (authors_command, "list the authors with their number of books"),
     "members": (members_command, "list the members"),
     "suspended": (suspended_command, "list the suspended members"),
@@ -341,6 +386,8 @@ COMMANDS = {
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "log": (log_command, "show the log: log [books|members|loans]"),
     "clear-log": (clear_log_command, "clear the log"),
+    "history": (history_command, "list the loans of a member, latest first: history MEMBER_ID"),
+    "stats": (stats_command, "count the books, members, loans and returns"),
     "holds": (holds_command, "list the holds on a book, the next first: holds BOOK_ID"),
     "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
     "fines": (fines_command, "list the members who owe money, the most first"),
