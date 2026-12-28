@@ -1,6 +1,6 @@
 """Data classes and the in-memory stores."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal, ROUND_HALF_UP
 
 from shelf import config
@@ -21,10 +21,34 @@ class Book:
     title: str
     author: str
     isbn: str | None = None
+    tags: list = field(default_factory=list)
 
 
 BOOKS = []
 STORES.append(BOOKS)
+
+
+def normalize_tags(tags):
+    """Check a list of tags and return it stripped, lower case, without repeats.
+
+    tags is None (no tags) or a list of strings. Raise ValueError when a tag
+    is not a word, or when there are too many different tags.
+    """
+    if tags is None:
+        return []
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    result = []
+    for tag in tags:
+        tag = tag.strip().lower()
+        if (not tag or len(tag) > config.MAX_TAG_LENGTH
+                or any(c.isspace() for c in tag)):
+            raise ValueError("tags must be a list of words")
+        if tag not in result:
+            result.append(tag)
+    if len(result) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return result
 
 
 def normalize_isbn(isbn):
@@ -33,7 +57,7 @@ def normalize_isbn(isbn):
     return str(isbn).replace("-", "").replace(" ", "")
 
 
-def add_book(title, author, isbn=None):
+def add_book(title, author, isbn=None, tags=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
@@ -45,7 +69,8 @@ def add_book(title, author, isbn=None):
             raise ValueError("that is not an isbn")
         if find_isbn(isbn) is not None:
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    tags = normalize_tags(tags)
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=tags)
     BOOKS.append(book)
     return book
 
