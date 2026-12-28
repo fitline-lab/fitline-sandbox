@@ -14,12 +14,18 @@ def add_book_annotations(book, line):
     return line
 
 
+def add_rating_annotation(book, line):
+    """Leave rating output in a separate annotation hook for merge safety."""
+    return line
+
+
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
         if models.is_out(book.id):
             line += " (out)"
         line = add_book_annotations(book, line)
+        line = add_rating_annotation(book, line)
         print(line, file=out)
 
 
