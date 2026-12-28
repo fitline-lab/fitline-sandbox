@@ -165,6 +165,19 @@ LOANS = []
 STORES.append(LOANS)
 
 
+@dataclass
+class Record:
+    """A loan made, kept for the history. returned is None while the book is out."""
+    book_id: int
+    member_id: int
+    lent: date
+    returned: date | None = None
+
+
+HISTORY = []
+STORES.append(HISTORY)
+
+
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
@@ -180,6 +193,7 @@ def lend(book_id, member_id, on=None):
     lent = date.today() if on is None else on
     loan = Loan(book_id, member_id, lent, lent + timedelta(days=config.LOAN_DAYS))
     LOANS.append(loan)
+    HISTORY.append(Record(book_id, member_id, lent))
     return loan
 
 
@@ -210,8 +224,44 @@ def overdue(on=None):
     return [(l, (on - l.due).days) for l in late]
 
 
-def give_back(book_id):
-    """End the book's loan and return it."""
+def give_back(book_id, on=None):
+    """End the book's loan on the day on (today by default) and return the loan."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    returned = date.today() if on is None else on
+    for record in reversed(HISTORY):
+        if record.book_id == book_id and record.returned is None:
+            record.returned = returned
+            break
     return loan
+
+
+def history(member_id=None, book_id=None):
+    """The loans made, the latest first, filtered by member and/or book.
+
+    At most config.HISTORY_LIMIT of them are returned.
+    """
+    records = list(reversed(HISTORY))
+    if member_id is not None:
+        records = [r for r in records if r.member_id == member_id]
+    if book_id is not None:
+        records = [r for r in records if r.book_id == book_id]
+    return records[:config.HISTORY_LIMIT]
+
+
+def popular():
+    """The books lent most often, as (book_id, times lent) pairs, most first, equal ones by book id.
+
+    At most config.POPULAR_COUNT pairs; only books lent at least once appear.
+    """
+    counts = {}
+    for record in HISTORY:
+        counts[record.book_id] = counts.get(record.book_id, 0) + 1
+    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    return ranked[:config.POPULAR_COUNT]
+
+
+def counts():
+    """The numbers of books, members, books out now and returns so far, as a tuple."""
+    returns = sum(1 for r in HISTORY if r.returned is not None)
+    return len(BOOKS), len(MEMBERS), len(LOANS), returns
