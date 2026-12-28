@@ -24,6 +24,9 @@ class Book:
     reference: bool = False
 
 
+# Reference status is deliberately kept after the core book fields.
+
+
 BOOKS = []
 STORES.append(BOOKS)
 
