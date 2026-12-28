@@ -181,3 +181,89 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+SORTS = ("title", "author")
+
+
+def select_books(books, q=None, sort=None, available=None):
+    """The books that match, in order.
+
+    books: the books to choose from, for example list(BOOKS).
+    q: text that the title or the author must contain, ignoring case.
+    sort: "title" or "author", ignoring case, equal ones by id; None keeps id order.
+    available: "yes" for books that are not lent, "no" for lent ones; None for all.
+    Raise ValueError when sort or available is not one of the allowed values.
+    """
+    if sort is not None and sort not in SORTS:
+        raise ValueError("sort must be title or author")
+    if available not in (None, "yes", "no"):
+        raise ValueError("available must be yes or no")
+    chosen = sorted(books, key=lambda b: b.id)
+    if q is not None:
+        needle = q.lower()
+        chosen = [b for b in chosen
+                  if needle in b.title.lower() or needle in b.author.lower()]
+    if available is not None:
+        want_out = available == "no"
+        chosen = [b for b in chosen if is_out(b.id) == want_out]
+    if sort is not None:
+        chosen = sorted(chosen, key=lambda b: (getattr(b, sort).lower(), b.id))
+    return chosen
+
+
+def authors():
+    """Each author with the number of books, as (author, count), by name ignoring case.
+
+    The name is the spelling of the author's first book.
+    """
+    counts = {}
+    for book in sorted(BOOKS, key=lambda b: b.id):
+        key = book.author.lower()
+        if key not in counts:
+            counts[key] = [book.author, 0]
+        counts[key][1] += 1
+    return [(name, n) for _, (name, n) in sorted(counts.items())]
+
+
+def is_out(book_id):
+    """True when the book is lent to a member now."""
+    return find_loan(book_id) is not None
+
+
+@dataclass
+class Hold:
+    book_id: int
+    member_id: int
+
+
+HOLDS = []
+STORES.append(HOLDS)
+
+
+def holds_for(book_id):
+    """The queue of holds on this book, the oldest first."""
+    return [h for h in HOLDS if h.book_id == book_id]
+
+
+def find_hold(book_id, member_id):
+    """The member's hold on this book, or None."""
+    return next((h for h in HOLDS if h.book_id == book_id and h.member_id == member_id), None)
+
+
+def count_holds(member_id):
+    """How many holds the member has now, on any book."""
+    return sum(1 for h in HOLDS if h.member_id == member_id)
+
+
+def add_hold(book_id, member_id):
+    """Put the member in the queue for the book and return the hold."""
+    hold = Hold(book_id, member_id)
+    HOLDS.append(hold)
+    return hold
+
+
+def remove_hold(hold):
+    """Take a hold out of the queue and return it."""
+    HOLDS.remove(hold)
+    return hold
