@@ -12,12 +12,12 @@ A small home library: books, members and loans. See `SPEC.md`.
   `q=TEXT` (title or author contains TEXT, ignoring case), `sort=title` or
   `sort=author`, `available=yes` or `available=no`, `per_page=N` (1 to 50).
 - `POST /books`: add a book.
-- `GET /authors`: the authors, with their number of books.
 - `GET /members`: the members.
 - `POST /members`: add a member.
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
+- `GET /authors`: the authors, with their number of books.
 
 ## Commands
 

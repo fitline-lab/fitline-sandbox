@@ -41,30 +41,6 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
-def matches(book, text):
-    """True when text is in the book's title or author, ignoring case."""
-    text = text.casefold()
-    return text in book.title.casefold() or text in book.author.casefold()
-
-
-def search_books(text):
-    """The books that match text, in id order."""
-    return [b for b in BOOKS if matches(b, text)]
-
-
-def sorted_books(books, by):
-    """The books sorted by "title" or "author", ignoring case; equal ones by id."""
-    return sorted(books, key=lambda b: (getattr(b, by).casefold(), b.id))
-
-
-def authors():
-    """(author, number of books) for each author, by name ignoring case."""
-    counts = {}
-    for book in BOOKS:
-        counts[book.author] = counts.get(book.author, 0) + 1
-    return sorted(counts.items(), key=lambda item: (item[0].casefold(), item[0]))
-
-
 @dataclass
 class Member:
     id: int
@@ -123,3 +99,29 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+# Search, sort and author queries over the books.
+
+def matches(book, text):
+    """True when text is in the book's title or author, ignoring case."""
+    text = text.casefold()
+    return text in book.title.casefold() or text in book.author.casefold()
+
+
+def search_books(text):
+    """The books that match text, in id order."""
+    return [b for b in BOOKS if matches(b, text)]
+
+
+def sorted_books(books, by):
+    """The books sorted by "title" or "author", ignoring case; equal ones by id."""
+    return sorted(books, key=lambda b: (getattr(b, by).casefold(), b.id))
+
+
+def authors():
+    """(author, number of books) for each author, by name ignoring case."""
+    counts = {}
+    for book in BOOKS:
+        counts[book.author] = counts.get(book.author, 0) + 1
+    return sorted(counts.items(), key=lambda item: (item[0].casefold(), item[0]))

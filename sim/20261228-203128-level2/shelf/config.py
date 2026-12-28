@@ -5,8 +5,8 @@ HOST = "127.0.0.1"
 PORT = 8080
 
 # Books
-PAGE_SIZE = 20
 MAX_PAGE_SIZE = 50
+PAGE_SIZE = 20
 MAX_TITLE_LENGTH = 200
 
 # Members

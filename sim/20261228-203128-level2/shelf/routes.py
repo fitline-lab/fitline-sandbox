@@ -9,10 +9,10 @@ from shelf import config, models
 
 def book_json(book):
     return {
+        "available": not models.is_out(book),
         "id": book.id,
         "title": book.title,
         "author": book.author,
-        "available": not models.is_out(book),
     }
 
 
@@ -118,10 +118,10 @@ def create_return(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
-    ("GET", "/authors", list_authors),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("GET", "/authors", list_authors),
 ]
