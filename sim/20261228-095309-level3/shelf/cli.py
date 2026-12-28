@@ -8,11 +8,23 @@ from shelf import models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.reference:
+            line += " (reference)"
+        if models.find_loan(book.id) is not None:
+            line += " (out)"
         print(line, file=out)
 
 
 def books_command(args, out):
     books = list(models.BOOKS)
+    if "--available" in args:
+        books = [b for b in books if models.find_loan(b.id) is None]
+    if "--sort" in args:
+        key = args[args.index("--sort") + 1]
+        if key not in ("title", "author"):
+            print("sort must be title or author", file=out)
+            return 1
+        books = models.sort_books(books, key)
     print_books(books, out)
 
 
@@ -63,6 +75,18 @@ def add_book_command(args, out):
     print("added book %d" % book.id, file=out)
 
 
+def search_command(args, out):
+    found = models.search_books(models.BOOKS, " ".join(args))
+    print_books(found, out)
+    if not found:
+        print("no books found", file=out)
+
+
+def authors_command(args, out):
+    for author, number in models.author_counts():
+        print("%s  %d" % (author, number), file=out)
+
+
 def add_member_command(args, out):
     try:
         member = models.add_member(" ".join(args))
@@ -70,6 +94,30 @@ def add_member_command(args, out):
         print("not added: %s" % err, file=out)
         return 1
     print("added member %d" % member.id, file=out)
+
+
+def change_reference(args, out, reference, said):
+    try:
+        book = models.set_reference(int(args[0]) if args and args[0].isdigit() else None, reference)
+    except (LookupError, ValueError) as err:
+        print(err.args[0], file=out)
+        return 1
+    print(said % book.id, file=out)
+
+
+def reference_command(args, out):
+    return change_reference(args, out, True, "book %d stays in the library")
+
+
+def unreference_command(args, out):
+    return change_reference(args, out, False, "book %d can be lent")
+
+
+def references_command(args, out):
+    found = [b for b in models.BOOKS if b.reference]
+    print_books(found, out)
+    if not found:
+        print("no reference books", file=out)
 
 
 # The command table: name -> (function, help).
@@ -82,6 +130,11 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "end a suspension: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "reference": (reference_command, "keep a book in the library: reference ID"),
+    "unreference": (unreference_command, "allow a book to be lent: unreference ID"),
+    "references": (references_command, "list the books that stay in the library"),
+    "search": (search_command, "find books: search WORDS"),
+    "authors": (authors_command, "list the authors"),
 }
 
 
