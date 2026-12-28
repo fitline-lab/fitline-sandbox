@@ -144,7 +144,8 @@ def create_member(body, query):
     try:
         member = models.add_member(body.get("name"), body.get("email"))
     except ValueError as err:
-        return 400, {"error": str(err)}
+        message = "the email is taken" if str(err) == "that is not an email" else str(err)
+        return 400, {"error": message}
     return 201, member_json(member)
 
 
