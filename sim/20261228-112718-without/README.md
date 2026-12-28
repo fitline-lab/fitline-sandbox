@@ -30,6 +30,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans/renew`: renew a loan, moving its due day `LOAN_DAYS` later.
 - `GET /loans/overdue?on=DATE`: the loans due before `DATE` (today by default), with `days_late`.
 - `POST /returns`: take a book back, optionally recording damage (`on` is the day returned, YYYY-MM-DD, today by default).
+- `GET /history`: list recent loans, optionally filtered by `member_id` or `book_id`.
+- `GET /stats`: show library loan statistics and popular books.
   The answer has `fine`, the late fine in cents, which the member owes.
 - `POST /payments`: pay part of a member's fines, with `{"member_id", "amount"}` (whole cents).
 - `GET /fines`: the members who owe money, the most first.
@@ -53,7 +55,10 @@ Run `python3 -m shelf.cli <command>`.
 - `authors`: list the authors and their number of books.
 - `members`: list the members.
 - `loans`: list the books that are out.
-- `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
+- `history MEMBER_ID`: list a member's loan history.
+- `stats`: print library loan statistics.
+- `tags`: list the tags in use, with the number of books that have each.
+- `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book. Add `--tag WORD` after the author, once per tag.
 - `isbn NUMBER`: find a book by ISBN.
 - `remove-book ID`: remove a book that is in.
 - `rename-book ID TITLE...`: change the title of a book.

@@ -207,6 +207,23 @@ def loans_command(args, out):
     for loan in models.LOANS:
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
 
+def history_command(args, out):
+    try:
+        member_id = int(args[0])
+    except (IndexError, ValueError):
+        member_id = None
+    if models.find_member(member_id) is None:
+        print("no such member", file=out)
+        return 1
+    for item in reversed([item for item in models.HISTORY if item.member_id == member_id]):
+        ending = "returned %s" % item.returned if item.returned else "still out"
+        print("%s  book %d  %s" % (item.lent, item.book_id, ending), file=out)
+
+def stats_command(args, out):
+    _, stats = routes.list_stats(None, {})
+    print("books %d  members %d  loans %d  returns %d" %
+          (stats["books"], stats["members"], stats["loans"], stats["returns"]), file=out)
+
 
 def add_book_command(args, out):
     words = list(args)
@@ -424,6 +441,8 @@ COMMANDS = {
     "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
+    "history": (history_command, "list a member's loan history: history MEMBER_ID"),
+    "stats": (stats_command, "show library loan statistics"),
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
     "top": (top_command, "list the best rated books"),
     "tags": (tags_command, "list the tags in use and how many books have each"),

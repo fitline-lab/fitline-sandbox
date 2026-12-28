@@ -241,6 +241,16 @@ class Loan:
 LOANS = []
 STORES.append(LOANS)
 
+@dataclass
+class LoanHistory:
+    book_id: int
+    member_id: int
+    lent: str
+    returned: str = None
+
+HISTORY = []
+STORES.append(HISTORY)
+
 
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
@@ -261,6 +271,7 @@ def lend(book_id, member_id, on=None):
     due = lent + timedelta(days=config.LOAN_DAYS)
     loan = Loan(book_id, member_id, lent.isoformat(), due.isoformat(), 0)
     LOANS.append(loan)
+    HISTORY.append(LoanHistory(book_id, member_id, loan.lent))
     hold = find_hold(book_id, member_id)
     if hold is not None:
         HOLDS.remove(hold)
@@ -298,10 +309,14 @@ def overdue(on):
     return late
 
 
-def give_back(book_id, damage=None):
-    """End the book's loan and return it, recording any damage."""
+def give_back(book_id, on=None, damage=None):
+    """End the book's loan, recording its return date and any damage."""
     loan = find_loan(book_id)
+    returned = parse_date(on) if on is not None else today()
     LOANS.remove(loan)
+    record = next(h for h in reversed(HISTORY)
+                  if h.book_id == book_id and h.returned is None)
+    record.returned = returned.isoformat()
     book = find_book(book_id)
     book.damage = damage
     write_log("loans", "book %d came back" % book_id)

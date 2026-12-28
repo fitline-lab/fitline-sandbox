@@ -268,7 +268,8 @@ def create_return(body, query):
     book_id = body.get("book_id")
     if book_id is None:
         return 400, {"error": "book_id is needed"}
-    on = body.get("on")
+    return_on = body.get("on")
+    on = return_on
     try:
         on = models.parse_date(on) if on is not None else models.today()
     except ValueError as err:
@@ -281,8 +282,8 @@ def create_return(body, query):
         damage = str(damage).strip()
         if not 1 <= len(damage) <= config.MAX_DAMAGE_LENGTH:
             return 400, {"error": "damage must be a short text"}
+    loan = models.give_back(book_id, return_on, damage)
     fine = models.fine_for(loan, on)
-    loan = models.give_back(book_id, damage)
     member = models.find_member(loan.member_id)
     if member is not None:
         member.owes += fine
@@ -291,6 +292,32 @@ def create_return(body, query):
     queue = models.holds_for(book_id)
     answer["next_member"] = queue[0].member_id if queue else None
     return 200, answer
+
+def list_history(body, query):
+    history = list(reversed(models.HISTORY))
+    for key in ("member_id", "book_id"):
+        if key in query:
+            try:
+                value = int(query[key])
+            except ValueError:
+                value = None
+            history = [item for item in history if getattr(item, key) == value]
+    return 200, [{"book_id": item.book_id, "member_id": item.member_id,
+                  "lent": item.lent, "returned": item.returned}
+                 for item in history[:config.HISTORY_LIMIT]]
+
+def list_stats(body, query):
+    counts = {}
+    for item in models.HISTORY:
+        counts[item.book_id] = counts.get(item.book_id, 0) + 1
+    popular = sorted(counts, key=lambda book_id: (-counts[book_id], book_id))
+    return 200, {"books": len(models.BOOKS), "members": len(models.MEMBERS),
+                 "loans": len(models.LOANS),
+                 "returns": sum(item.returned is not None for item in models.HISTORY),
+                 "popular": [{"book_id": book_id,
+                              "title": models.find_book(book_id).title,
+                              "loans": counts[book_id]}
+                             for book_id in popular[:config.POPULAR_COUNT]]}
 
 
 def create_payment(body, query):
@@ -439,6 +466,8 @@ ROUTES = [
     ("POST", "/loans/renew", renew_loan),
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", list_stats),
     ("POST", "/books/reference", set_book_reference),
     ("POST", "/books/repair", repair_book),
     ("GET", "/books/damaged", list_damaged),
