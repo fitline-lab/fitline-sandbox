@@ -123,20 +123,37 @@ STORES.append(RATINGS)
 class Member:
     id: int
     name: str
+    email: str = None
 
 
 MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    email = email.strip().lower() if email else None
+    if email and ("@" not in email or any(m.email == email for m in MEMBERS)):
+        raise ValueError("the email is taken" if any(m.email == email for m in MEMBERS) else "that is not an email")
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
+    return member
+
+
+def set_email(member_id, email):
+    member = find_member(member_id)
+    if member is None:
+        raise ValueError("no such member")
+    email = email.strip().lower() if email else None
+    if not email or "@" not in email:
+        raise ValueError("that is not an email")
+    if any(m.id != member_id and m.email == email for m in MEMBERS):
+        raise ValueError("the email is taken")
+    member.email = email
     return member
 
 
