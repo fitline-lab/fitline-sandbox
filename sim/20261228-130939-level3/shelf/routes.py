@@ -349,6 +349,8 @@ def clear_log(body, query):
 
 # The route table: (method, path, handler).
 ROUTES = [
+    ("GET", "/history", list_history),
+    ("GET", "/stats", get_stats),
     ("GET", "/log", list_log),
     ("POST", "/log/clear", clear_log),
     ("GET", "/books", list_books),
@@ -364,8 +366,6 @@ ROUTES = [
     ("POST", "/loans/renew", create_renewal),
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
-    ("GET", "/history", list_history),
-    ("GET", "/stats", get_stats),
     ("GET", "/authors", list_authors),
     ("POST", "/holds", create_hold),
     ("GET", "/holds", list_holds),
