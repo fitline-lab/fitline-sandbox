@@ -171,6 +171,8 @@ def set_book_reference(body, query):
     return 200, book_json(book)
 
 
+# Renewal and overdue handlers intentionally precede the route table so the
+# routes can be registered without modifying the reference-book section.
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
