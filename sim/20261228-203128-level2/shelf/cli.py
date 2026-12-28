@@ -8,6 +8,8 @@ from shelf import models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.reference:
+            line += " (reference)"
         print(line, file=out)
 
 
@@ -22,6 +24,14 @@ def members_command(args, out):
         print(line, file=out)
 
 
+def references_command(args, out):
+    references = [book for book in models.BOOKS if book.reference]
+    if not references:
+        print("no reference books", file=out)
+    else:
+        print_books(references, out)
+
+
 def loans_command(args, out):
     for loan in models.LOANS:
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
@@ -29,9 +39,14 @@ def loans_command(args, out):
 
 def add_book_command(args, out):
     words = list(args)
+    isbn = None
+    if "--isbn" in words:
+        at = words.index("--isbn")
+        isbn = words[at + 1] if at + 1 < len(words) else ""
+        words = words[:at]
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author)
+        book = models.add_book(title, author, isbn)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -47,13 +62,48 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def reference_command(args, out):
+    return change_reference(args, out, True)
+
+
+def unreference_command(args, out):
+    return change_reference(args, out, False)
+
+
+def change_reference(args, out, reference):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("id is needed", file=out)
+        return 1
+    book = models.find_book(book_id)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    if reference and models.find_loan(book_id) is not None:
+        print("the book is out", file=out)
+        return 1
+    try:
+        models.set_reference(book, reference)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    message = (
+        "book %d stays in the library" if reference else "book %d can be lent"
+    ) % book_id
+    print(message, file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
+    "references": (references_command, "list the reference books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
+    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "reference": (reference_command, "make a book reference: reference ID"),
+    "unreference": (unreference_command, "make a book lendable: unreference ID"),
 }
 
 
