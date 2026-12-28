@@ -230,6 +230,7 @@ def overdue(on):
     late = [l for l in LOANS if l.due < on]
     return sorted(late, key=lambda l: l.due)
 
+
 def is_out(book_id):
     """True when the book is lent to a member now."""
     return find_loan(book_id) is not None
