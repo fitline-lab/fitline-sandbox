@@ -14,6 +14,43 @@ def reset():
         store.clear()
 
 
+# Search and availability. They read BOOKS and LOANS, defined below.
+
+def search_books(books, text=None, sort=None, available=None):
+    """The given books that match, in the order asked for.
+
+    text: only books whose title or author contains it, ignoring case.
+    sort: "title" or "author", ignoring case, equal ones by id. None keeps id order.
+    available: True for books that are not lent, False for lent ones, None for all.
+    """
+    books = list(books)
+    if text is not None:
+        needle = text.casefold()
+        books = [b for b in books
+                 if needle in b.title.casefold() or needle in b.author.casefold()]
+    if available is not None:
+        out = {loan.book_id for loan in LOANS}
+        books = [b for b in books if (b.id in out) != available]
+    if sort == "title":
+        books.sort(key=lambda b: (b.title.casefold(), b.id))
+    elif sort == "author":
+        books.sort(key=lambda b: (b.author.casefold(), b.id))
+    return books
+
+
+def authors():
+    """(author, number of books) for each author, by name ignoring case."""
+    counts = {}
+    for book in BOOKS:
+        counts[book.author] = counts.get(book.author, 0) + 1
+    return sorted(counts.items(), key=lambda item: item[0].casefold())
+
+
+def is_out(book_id):
+    """True when the book is lent out now."""
+    return find_loan(book_id) is not None
+
+
 @dataclass
 class Book:
     id: int
