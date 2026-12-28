@@ -21,7 +21,8 @@ class Book:
     id: int
     title: str
     author: str
-    isbn: str | None
+    reference: bool = False
+    isbn: str | None = None
 
 
 BOOKS = []
@@ -46,8 +47,22 @@ def add_book(title, author, isbn=None):
             raise ValueError("that is not an isbn")
         if any(book.isbn == isbn for book in BOOKS):
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn)
     BOOKS.append(book)
+    return book
+
+
+def set_reference(book_id, reference=True):
+    """Mark a book as reference-only, or make it lendable again."""
+    book = find_book(book_id)
+    if book is None:
+        raise ValueError("no such book")
+    if reference and find_loan(book_id) is not None:
+        raise ValueError("the book is out")
+    if reference and not book.reference:
+        if sum(b.reference for b in BOOKS) >= config.MAX_REFERENCE_BOOKS:
+            raise ValueError("too many reference books")
+    book.reference = reference
     return book
 
 
