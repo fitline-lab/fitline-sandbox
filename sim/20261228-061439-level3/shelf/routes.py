@@ -30,6 +30,9 @@ def loan_json(loan):
     return {
         "book_id": loan.book_id,
         "member_id": loan.member_id,
+        "lent": loan.lent.isoformat(),
+        "due": loan.due.isoformat(),
+        "renewals": loan.renewals,
     }
 
 
@@ -81,6 +84,12 @@ def create_loan(body, query):
     book_id, member_id = body.get("book_id"), body.get("member_id")
     if book_id is None or member_id is None:
         return 400, {"error": "book_id and member_id are needed"}
+    lent = None
+    if body.get("on") is not None:
+        try:
+            lent = models.parse_date(body["on"])
+        except ValueError as err:
+            return 400, {"error": str(err)}
     if models.find_book(book_id) is None:
         return 404, {"error": "no such book"}
     if models.find_member(member_id) is None:
@@ -95,6 +104,7 @@ def create_loan(body, query):
     if models.count_loans(member_id) >= config.MAX_LOANS:
         return 409, {"error": "the member has too many loans"}
     loan = models.lend(book_id, member_id)
+    loan = models.lend(book_id, member_id, lent)
     return 201, loan_json(loan)
 
 
@@ -143,6 +153,31 @@ def repair_book(body, query):
         return 409, {"error": "the book is not damaged"}
     book.damage = None
     return 200, book_json(book)
+def create_renewal(body, query):
+    body = body or {}
+    book_id = body.get("book_id")
+    if book_id is None:
+        return 400, {"error": "book_id is needed"}
+    if models.find_loan(book_id) is None:
+        return 404, {"error": "the book is not out"}
+    try:
+        loan = models.renew(book_id)
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, loan_json(loan)
+
+
+def list_overdue(body, query):
+    try:
+        on = models.parse_date(query["on"]) if "on" in query else models.today()
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    answer = []
+    for loan in models.overdue(on):
+        item = loan_json(loan)
+        item["days_late"] = (on - loan.due).days
+        answer.append(item)
+    return 200, answer
 
 
 # The route table: (method, path, handler).
@@ -156,6 +191,8 @@ ROUTES = [
     ("POST", "/members", create_member),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
+    ("POST", "/loans/renew", create_renewal),
+    ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
     ("POST", "/members/suspend", suspend_member),
 ]
