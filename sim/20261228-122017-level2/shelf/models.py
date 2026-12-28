@@ -423,10 +423,16 @@ class Loan:
     lent: str
     due: str
     renewals: int = 0
+    returned: str | None = None
 
 
 LOANS = []
 STORES.append(LOANS)
+
+# Every loan made, in the order made. A loan stays here after it is returned,
+# with its returned day set.
+HISTORY = []
+STORES.append(HISTORY)
 
 
 REFERENCE_BOOKS = []
@@ -477,6 +483,7 @@ def lend(book_id, member_id):
     loan = Loan(book_id, member_id, "", "")
     set_lent(loan, today())
     LOANS.append(loan)
+    HISTORY.append(loan)
     return loan
 
 
@@ -491,8 +498,8 @@ def set_lent(loan, on):
 def give_back(book_id, on=None, damage=None):
     """End the book's loan on the day `on` (a date, default today).
 
-    Add the late fine to the member's debt and optionally mark the book
-    damaged. Return (loan, fine) in cents.
+    Add the late fine to the member's debt, record the day returned, and
+    optionally mark the book damaged. Return (loan, fine) in cents.
     Raise LookupError when the book is not out, and ValueError when `on` is
     not a date. Nothing changes when either is raised.
     """
@@ -505,6 +512,7 @@ def give_back(book_id, on=None, damage=None):
     if loan_member is not None:
         loan_member.owes += fine
     LOANS.remove(loan)
+    loan.returned = returned.isoformat()
     if damage is not None:
         find_book(book_id).damage = damage
     return loan, fine
@@ -581,3 +589,33 @@ def overdue(on):
             late.append((due_day, loan, (on - due_day).days))
     late.sort(key=lambda item: item[0])
     return [(loan, days) for _, loan, days in late]
+
+
+def history(member_id=None, book_id=None):
+    """The loans made, the latest made first, at most config.HISTORY_LIMIT.
+
+    member_id and book_id, when given, keep only the loans of that member or book.
+    """
+    made = [l for l in HISTORY
+            if (member_id is None or l.member_id == member_id)
+            and (book_id is None or l.book_id == book_id)]
+    made.reverse()
+    return made[:config.HISTORY_LIMIT]
+
+
+def returns_count():
+    """How many books have been returned so far."""
+    return sum(1 for l in HISTORY if l.returned is not None)
+
+
+def popular_books():
+    """(book, number of loans) for the books lent most often, most first.
+
+    Equal ones by book id. Only books lent at least once; at most
+    config.POPULAR_COUNT of them.
+    """
+    counts = {}
+    for loan in HISTORY:
+        counts[loan.book_id] = counts.get(loan.book_id, 0) + 1
+    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    return [(find_book(book_id), count) for book_id, count in ranked[:config.POPULAR_COUNT]]

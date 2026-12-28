@@ -309,6 +309,25 @@ def overdue_command(args, out):
               % (loan.book_id, loan.member_id, loan.due, days), file=out)
 
 
+def history_command(args, out):
+    try:
+        member_id = int(args[0])
+    except (IndexError, ValueError):
+        member_id = None
+    if models.find_member(member_id) is None:
+        print("no such member", file=out)
+        return 1
+    for loan in models.history(member_id=member_id):
+        state = ("returned %s" % loan.returned) if loan.returned else "still out"
+        print("%s  book %d  %s" % (loan.lent, loan.book_id, state), file=out)
+
+
+def stats_command(args, out):
+    print("books %d  members %d  loans %d  returns %d"
+          % (len(models.BOOKS), len(models.MEMBERS), len(models.LOANS),
+             models.returns_count()), file=out)
+
+
 def fines_command(args, out):
     owing = models.debtors()
     if not owing:
@@ -403,6 +422,8 @@ COMMANDS = {
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD, default today"),
     "renew": (renew_command, "renew a loan: renew BOOK_ID"),
+    "history": (history_command, "list the loans a member made, latest first: history MEMBER_ID"),
+    "stats": (stats_command, "print the numbers of books, members, loans and returns"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),

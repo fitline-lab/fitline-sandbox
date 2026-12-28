@@ -340,6 +340,11 @@ def create_return(body, query):
     book_id = body.get("book_id")
     if book_id is None:
         return 400, {"error": "book_id is needed"}
+    on = body.get("on")
+    try:
+        day = models.parse_date(models.today() if on is None else on)
+    except ValueError as err:
+        return 400, {"error": str(err)}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
     damage = body.get("damage")
@@ -348,7 +353,7 @@ def create_return(body, query):
         if not damage or len(damage) > config.MAX_DAMAGE_LENGTH:
             return 400, {"error": "damage must be a short text"}
     try:
-        loan, fine = models.give_back(book_id, body.get("on"), damage)
+        loan, fine = models.give_back(book_id, day.isoformat(), damage)
     except LookupError as err:
         return 404, {"error": str(err)}
     except ValueError as err:
@@ -359,6 +364,39 @@ def create_return(body, query):
     queue = models.holds_for(book_id)
     answer["next_member"] = queue[0].member_id if queue else None
     return 200, answer
+
+
+def history_json(loan):
+    return {
+        "book_id": loan.book_id,
+        "member_id": loan.member_id,
+        "lent": loan.lent,
+        "returned": loan.returned,
+    }
+
+
+def list_history(body, query):
+    ids = {}
+    for name in ("member_id", "book_id"):
+        if name in query:
+            try:
+                ids[name] = int(query[name])
+            except ValueError:
+                return 400, {"error": "%s must be a number" % name}
+    loans = models.history(**ids)
+    return 200, [history_json(l) for l in loans]
+
+
+def stats(body, query):
+    popular = [{"book_id": book.id, "title": book.title, "loans": count}
+               for book, count in models.popular_books()]
+    return 200, {
+        "books": len(models.BOOKS),
+        "members": len(models.MEMBERS),
+        "loans": len(models.LOANS),
+        "returns": models.returns_count(),
+        "popular": popular,
+    }
 
 
 def create_payment(body, query):
@@ -422,6 +460,7 @@ def list_books(body, query):
     finally:
         models.BOOKS = original_books
 
+
 def list_authors(body, query):
     return 200, [{"author": author, "books": count} for author, count in models.authors()]
 
@@ -463,6 +502,8 @@ ROUTES = [
     ("POST", "/books/remove", remove_book),
     ("GET", "/books/removed", list_removed),
     ("GET", "/authors", list_authors),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", stats),
     ("POST", "/payments", create_payment),
     ("GET", "/fines", list_fines),
     ("GET", "/holds", list_holds),
