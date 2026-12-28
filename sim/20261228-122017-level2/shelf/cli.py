@@ -2,7 +2,7 @@
 
 import sys
 
-from shelf import models
+from shelf import config, models
 
 
 SORTS = ("title", "author")
@@ -13,6 +13,9 @@ def print_books(books, out):
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
         if models.is_out(book.id):
             line += " (out)"
+        rating = models.book_rating(book)
+        if rating is not None:
+            line += " *%.1f" % rating
         print(line, file=out)
 
 
@@ -91,6 +94,36 @@ def loans_command(args, out):
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
 
 
+def rate_command(args, out):
+    if len(args) != 2:
+        print("usage: rate BOOK_ID STARS", file=out)
+        return 1
+    book_id, stars = args
+    try:
+        book_id = int(book_id)
+    except ValueError:
+        pass  # no such book: the model says so below
+    try:
+        stars = int(stars)
+    except ValueError:
+        pass  # not a number: the model says so below
+    try:
+        models.rate_book(book_id, stars)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    book = models.find_book(book_id)
+    print("book %d rated %.1f" % (book.id, models.book_rating(book)), file=out)
+
+
+def top_command(args, out):
+    best = models.top_books()
+    if not best:
+        print("no rated books", file=out)
+        return 0
+    print_books(best, out)
+
+
 def add_book_command(args, out):
     words = list(args)
     isbn = None
@@ -130,6 +163,8 @@ COMMANDS = {
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
+    "rate": (rate_command, "rate a book from 1 to %d stars: rate BOOK_ID STARS" % config.MAX_STARS),
+    "top": (top_command, "list the best rated books"),
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
