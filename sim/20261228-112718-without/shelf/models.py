@@ -1,6 +1,6 @@
 """Data classes and the in-memory stores."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from shelf import config
 
@@ -19,19 +19,44 @@ class Book:
     id: int
     title: str
     author: str
+    tags: list = field(default_factory=list)
 
 
 BOOKS = []
 STORES.append(BOOKS)
 
 
-def add_book(title, author):
+def normalize_tags(tags):
+    """Check a list of tags and return it stripped, lower case, without repeats.
+
+    tags is None (no tags) or a list of strings. Raise ValueError when a tag
+    is not a word, or when there are too many different tags.
+    """
+    if tags is None:
+        return []
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    result = []
+    for tag in tags:
+        tag = tag.strip().lower()
+        if (not tag or len(tag) > config.MAX_TAG_LENGTH
+                or any(c.isspace() for c in tag)):
+            raise ValueError("tags must be a list of words")
+        if tag not in result:
+            result.append(tag)
+    if len(result) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return result
+
+
+def add_book(title, author, tags=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
-    book = Book(len(BOOKS) + 1, title, author)
+    tags = normalize_tags(tags)
+    book = Book(len(BOOKS) + 1, title, author, tags)
     BOOKS.append(book)
     return book
 
