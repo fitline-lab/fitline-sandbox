@@ -41,6 +41,15 @@ class Book:
 BOOKS = []
 STORES.append(BOOKS)
 
+# Every book id ever given, in order. Its length is the last id given, so an
+# id is never given again, even after its book is removed.
+BOOK_IDS = []
+STORES.append(BOOK_IDS)
+
+# The removed books, the latest removed first. Only config.KEEP_REMOVED are kept.
+REMOVED = []
+STORES.append(REMOVED)
+
 
 def normalize_tag(tag):
     """A tag as it is stored and as it is looked up: stripped, lower case."""
@@ -86,7 +95,8 @@ def add_book(title, author, isbn=None, tags=()):
     if isbn is not None and find_isbn(isbn) is not None:
         raise ValueError("the isbn is taken")
     words = clean_tags(tags)
-    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=words)
+    book = Book(len(BOOK_IDS) + 1, title, author, isbn=isbn, tags=words)
+    BOOK_IDS.append(book.id)
     BOOKS.append(book)
     return book
 
@@ -94,6 +104,45 @@ def add_book(title, author, isbn=None, tags=()):
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
+
+
+UPDATE_FIELDS = ("title", "author", "tags")
+
+
+def update_book(book, changes):
+    """Set the fields in changes (a dict with any of title, author, tags) on the
+    book and return it.
+
+    Raise ValueError when there is nothing to change or a value is not allowed;
+    then the book is not changed.
+    """
+    if not changes:
+        raise ValueError("nothing to change")
+    title = changes.get("title", book.title)
+    author = changes.get("author", book.author)
+    if not isinstance(title, str) or not isinstance(author, str) or not title or not author:
+        raise ValueError("title and author are needed")
+    if len(title) > config.MAX_TITLE_LENGTH:
+        raise ValueError("the title is too long")
+    tags = clean_tags(changes["tags"]) if "tags" in changes else book.tags
+    book.title, book.author, book.tags = title, author, tags
+    return book
+
+
+def remove_book(book_id):
+    """Take the book off the shelf, keep it in the removed books, and return it.
+
+    Raise LookupError when there is no such book, and ValueError when it is out.
+    """
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    if is_out(book_id):
+        raise ValueError("the book is out")
+    BOOKS.remove(book)
+    REMOVED.insert(0, book)
+    del REMOVED[config.KEEP_REMOVED:]
+    return book
 
 
 def is_stars(value):

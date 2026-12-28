@@ -100,6 +100,25 @@ def rate_command(args, out):
     print("book %d rated %.1f" % (data["id"], data["rating"]), file=out)
 
 
+def remove_book_command(args, out):
+    book_id = int(args[0]) if args and args[0].isdigit() else (args[0] if args else None)
+    status, data = routes.remove_book({"id": book_id}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("removed book %d" % data["id"], file=out)
+
+
+def rename_book_command(args, out):
+    book_id = int(args[0]) if args and args[0].isdigit() else (args[0] if args else None)
+    title = " ".join(args[1:])
+    status, data = routes.update_book({"id": book_id, "title": title}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("renamed book %d" % data["id"], file=out)
+
+
 def authors_command(args, out):
     for name, count in models.authors():
         print("%s  %d" % (name, count), file=out)
@@ -278,6 +297,8 @@ COMMANDS = {
     "top": (top_command, "list the best rated books"),
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
     "search": (search_command, "find books by title or author: search WORDS..."),
+    "remove-book": (remove_book_command, "remove a book from the shelf: remove-book ID"),
+    "rename-book": (rename_book_command, "change the title of a book: rename-book ID TITLE..."),
     "authors": (authors_command, "list the authors with their number of books"),
     "members": (members_command, "list the members"),
     "suspended": (suspended_command, "list the suspended members"),

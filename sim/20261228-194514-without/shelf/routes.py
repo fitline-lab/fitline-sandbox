@@ -103,6 +103,34 @@ def create_book(body, query):
     return 201, book_json(book)
 
 
+def update_book(body, query):
+    body = body or {}
+    book = models.find_book(body.get("id"))
+    if book is None:
+        return 404, {"error": "no such book"}
+    changes = {k: body[k] for k in models.UPDATE_FIELDS if k in body}
+    try:
+        models.update_book(book, changes)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def remove_book(body, query):
+    body = body or {}
+    try:
+        book = models.remove_book(body.get("id"))
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def list_removed_books(body, query):
+    return 200, [book_json(b) for b in models.REMOVED]
+
+
 def list_tags(body, query):
     return 200, [{"tag": tag, "books": count} for tag, count in models.tag_counts()]
 
@@ -263,6 +291,9 @@ ROUTES = [
     ("POST", "/books", create_book),
     ("GET", "/tags", list_tags),
     ("POST", "/books/rate", rate_book),
+    ("POST", "/books/update", update_book),
+    ("POST", "/books/remove", remove_book),
+    ("GET", "/books/removed", list_removed_books),
     ("GET", "/books/top", top_books),
     ("GET", "/authors", list_authors),
     ("GET", "/isbn", find_book_by_isbn),
