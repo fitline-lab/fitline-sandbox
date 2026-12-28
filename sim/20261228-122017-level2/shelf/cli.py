@@ -9,7 +9,8 @@ SORTS = ("title", "author")
 
 
 def add_book_annotations(book, line):
-    if book.damage is not None:
+    damage = book.damage
+    if damage is not None:
         line += " (damaged)"
     return line
 
