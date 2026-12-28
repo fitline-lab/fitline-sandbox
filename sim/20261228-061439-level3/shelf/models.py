@@ -1,9 +1,9 @@
 """Data classes and the in-memory stores."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
-from dataclasses import field
+from decimal import ROUND_HALF_UP, Decimal
 
 from shelf import config
 
@@ -26,6 +26,22 @@ class Book:
     reference: bool = False
     tags: list = field(default_factory=list)
 
+
+RATINGS = []
+
+
+def add_rating(book_id, stars):
+    if models_book := find_book(book_id):
+        if type(stars) is not int or not 1 <= stars <= config.MAX_STARS:
+            raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+        RATINGS.append((book_id, stars))
+        return models_book
+    raise ValueError("no such book")
+
+def rating_of(book_id):
+    values = [s for bid, s in RATINGS if bid == book_id]
+    if not values: return None, 0
+    return float(Decimal(sum(values) / len(values)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)), len(values)
 
 BOOKS = []
 STORES.append(BOOKS)

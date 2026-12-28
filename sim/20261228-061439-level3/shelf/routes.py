@@ -16,6 +16,8 @@ def book_json(book):
         "available": not models.is_out(book.id),
         "isbn": book.isbn,
         "tags": list(book.tags),
+        "rating": models.rating_of(book.id)[0],
+        "ratings": models.rating_of(book.id)[1],
     }
 
 
@@ -57,6 +59,14 @@ def list_books(body, query):
             return 400, {"error": "per_page must be a number from 1 to %d"
                                   % config.MAX_PAGE_SIZE}
     books = models.select_books(text=query.get("q"), sort=sort, available=available)
+    if "min_rating" in query:
+        try:
+            minimum = int(query["min_rating"])
+        except (TypeError, ValueError):
+            minimum = 0
+        if not 1 <= minimum <= config.MAX_STARS:
+            return 400, {"error": "min_rating must be a number from 1 to %d" % config.MAX_STARS}
+        books = [b for b in books if models.rating_of(b.id)[0] is not None and models.rating_of(b.id)[0] >= minimum]
     if "reference" in query:
         if query["reference"] not in ("yes", "no"):
             return 400, {"error": "reference must be yes or no"}
@@ -95,6 +105,21 @@ def set_reference(body, query):
         status = 404 if message == "no such book" else 409
         return status, {"error": message}
     return 200, book_json(book)
+
+def rate_book(body, query):
+    body = body or {}
+    try:
+        book = models.add_rating(body.get("id"), body.get("stars"))
+    except ValueError as err:
+        return 404 if str(err) == "no such book" else 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def list_top(body, query):
+    rated = [b for b in models.BOOKS if models.rating_of(b.id)[0] is not None]
+    rated.sort(key=lambda b: (-models.rating_of(b.id)[0], b.id))
+    return 200, [book_json(b) for b in rated[:config.TOP_COUNT]]
+
 
 def list_tags(body, query):
     return 200, [{"tag": tag, "books": count} for tag, count in models.tag_counts()]
@@ -209,6 +234,8 @@ def list_overdue(body, query):
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
+    ("GET", "/books/top", list_top),
+    ("POST", "/books/rating", rate_book),
     ("POST", "/books", create_book),
     ("POST", "/books/reference", set_reference),
     ("GET", "/authors", list_authors),
