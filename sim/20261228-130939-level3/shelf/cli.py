@@ -220,6 +220,30 @@ def search_command(args, out):
     print_books(books, out)
 
 
+def remove_book_command(args, out):
+    book_id = int_arg(args, 0)
+    if book_id is None:
+        print("no such book", file=out)
+        return 1
+    status, data = routes.remove_book({"id": book_id}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("removed book %d" % book_id, file=out)
+
+
+def rename_book_command(args, out):
+    book_id = int_arg(args, 0)
+    if book_id is None:
+        print("no such book", file=out)
+        return 1
+    status, data = routes.update_book({"id": book_id, "title": " ".join(args[1:])}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("renamed book %d" % book_id, file=out)
+
+
 def authors_command(args, out):
     for author, count in models.authors():
         print("%s  %d" % (author, count), file=out)
@@ -250,6 +274,8 @@ COMMANDS = {
     "suspended": (suspended_command, "list the suspended members"),
     "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
     "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
+    "remove-book": (remove_book_command, "remove a book from the library: remove-book ID"),
+    "rename-book": (rename_book_command, "change a book's title: rename-book ID TITLE..."),
 }
 
 
