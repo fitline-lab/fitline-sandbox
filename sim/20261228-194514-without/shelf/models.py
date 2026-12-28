@@ -65,6 +65,7 @@ class Member:
     id: int
     name: str
     email: str = None
+    suspended: bool = False
 
 
 MEMBERS = []
@@ -114,6 +115,20 @@ def find_member(member_id):
 def set_member_email(member, email):
     member.email = _check_email(email, excluding=member)
     return member
+
+def set_suspended(member_id, suspended):
+    """Suspend or unsuspend the member and return them, or None when there is no such member."""
+    member = find_member(member_id)
+    if member is None:
+        return None
+    member.suspended = suspended
+    return member
+
+
+def loan_count(member_id):
+    """How many books the member has out now."""
+    return sum(1 for l in LOANS if l.member_id == member_id)
+
 
 DATE_MESSAGE = "on must be a date, YYYY-MM-DD"
 
