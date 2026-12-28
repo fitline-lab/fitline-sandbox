@@ -94,3 +94,57 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+@dataclass
+class Rating:
+    book_id: int
+    stars: int
+
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def parse_stars(value):
+    """The value as a number of stars, or None when it is not a whole number from 1 to MAX_STARS."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    if not isinstance(value, int):
+        return None
+    if 1 <= value <= config.MAX_STARS:
+        return value
+    return None
+
+
+def book_rating(book_id):
+    """The average stars of a book rounded to one decimal (None without any), and how many ratings it got."""
+    stars = [r.stars for r in RATINGS if r.book_id == book_id]
+    if not stars:
+        return None, 0
+    return round(sum(stars) / len(stars), 1), len(stars)
+
+
+def rate_book(book_id, stars):
+    """Rate a book and return it. Raise LookupError for no such book, ValueError for bad stars."""
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    value = parse_stars(stars)
+    if value is None:
+        raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+    RATINGS.append(Rating(book.id, value))
+    return book
+
+
+def top_books():
+    """The best rated books, the highest rating first, equal ones by id. At most TOP_COUNT."""
+    rated = []
+    for book in BOOKS:
+        rating, _ = book_rating(book.id)
+        if rating is not None:
+            rated.append((-rating, book.id, book))
+    rated.sort(key=lambda item: (item[0], item[1]))
+    return [book for _, _, book in rated[:config.TOP_COUNT]]
