@@ -137,7 +137,38 @@ def members_command(args, out):
             line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
+        if member.owes > 0:
+            line += " owes %d" % member.owes
         print(line, file=out)
+
+
+def fines_command(args, out):
+    debtors = models.debtors()
+    if not debtors:
+        print("no fines", file=out)
+        return 0
+    for member in debtors:
+        print("%d  %s  %d" % (member.id, member.name, member.owes), file=out)
+
+
+def pay_command(args, out):
+    # Numbers are read as numbers; anything else is passed on as is, so the
+    # route gives the same message for it as it does over HTTP.
+    def number(text):
+        try:
+            return int(text)
+        except ValueError:
+            return text
+
+    body = {
+        "member_id": number(args[0]) if args else None,
+        "amount": number(args[1]) if len(args) > 1 else None,
+    }
+    _, data = routes.create_payment(body, {})
+    if "error" in data:
+        print(data["error"], file=out)
+        return 1
+    print("member %d owes %d" % (data["id"], data["owes"]), file=out)
 
 
 def suspended_command(args, out):
@@ -212,6 +243,39 @@ def add_book_command(args, out):
         print("not added: %s" % err, file=out)
         return 1
     print("added book %d" % book.id, file=out)
+
+
+def remove_book_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        book_id = None
+    try:
+        book = models.remove_book(book_id)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print("removed book %d" % book.id, file=out)
+
+
+def rename_book_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        book_id = None
+    title = " ".join(args[1:])
+    if models.find_book(book_id) is None:
+        print("no such book", file=out)
+        return 1
+    try:
+        book = models.update_book(book_id, {"title": title})
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("renamed book %d" % book.id, file=out)
 
 
 def isbn_command(args, out):
@@ -345,6 +409,8 @@ COMMANDS = {
     "tags": (tags_command, "list the tags in use and how many books have each"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]..."),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
+    "remove-book": (remove_book_command, "remove a book that is in: remove-book ID"),
+    "rename-book": (rename_book_command, "change the title of a book: rename-book ID TITLE..."),
     "add-member": (add_member_command, "add a member: add-member NAME [--email ADDRESS]"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
@@ -352,6 +418,8 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "fines": (fines_command, "list the members who owe money, the most first"),
+    "pay": (pay_command, "pay part of a member's fines: pay MEMBER_ID AMOUNT"),
     "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
     "hold": (hold_command, "hold a book for a member: hold BOOK_ID MEMBER_ID"),
     "log": (log_command, "show the log, newest first: log [books|members|loans]"),

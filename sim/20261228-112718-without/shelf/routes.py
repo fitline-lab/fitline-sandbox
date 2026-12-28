@@ -28,6 +28,7 @@ def member_json(member):
         "email": member.email,
         "suspended": member.suspended,
         "loans": models.count_loans(member.id),
+        "owes": member.owes,
     }
 
 
@@ -107,6 +108,35 @@ def create_book(body, query):
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
+
+
+def update_book(body, query):
+    body = body or {}
+    book = models.find_book(body.get("id"))
+    if book is None:
+        return 404, {"error": "no such book"}
+    changes = {key: body[key] for key in ("title", "author", "tags") if key in body}
+    try:
+        book = models.update_book(book.id, changes)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def remove_book(body, query):
+    body = body or {}
+    book_id = body.get("id")
+    if models.find_book(book_id) is None:
+        return 404, {"error": "no such book"}
+    try:
+        book = models.remove_book(book_id)
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def list_removed_books(body, query):
+    return 200, [book_json(b) for b in models.REMOVED]
 
 
 def list_tags(body, query):
@@ -211,21 +241,27 @@ def create_return(body, query):
     book_id = body.get("book_id")
     if book_id is None:
         return 400, {"error": "book_id is needed"}
-    if models.find_loan(book_id) is None:
+    return_on = body.get("on")
+    on = return_on
+    try:
+        on = models.parse_date(on) if on is not None else models.today()
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    loan = models.find_loan(book_id)
+    if loan is None:
         return 404, {"error": "the book is not out"}
-    on = body.get("on")
-    if on is not None:
-        try:
-            models.parse_date(on)
-        except ValueError as err:
-            return 400, {"error": str(err)}
     damage = body.get("damage")
     if damage is not None:
         damage = str(damage).strip()
         if not 1 <= len(damage) <= config.MAX_DAMAGE_LENGTH:
             return 400, {"error": "damage must be a short text"}
-    loan = models.give_back(book_id, on, damage)
+    loan = models.give_back(book_id, return_on, damage)
+    fine = models.fine_for(loan, on)
+    member = models.find_member(loan.member_id)
+    if member is not None:
+        member.owes += fine
     answer = loan_json(loan)
+    answer["fine"] = fine
     queue = models.holds_for(book_id)
     answer["next_member"] = queue[0].member_id if queue else None
     return 200, answer
@@ -255,6 +291,25 @@ def list_stats(body, query):
                               "title": models.find_book(book_id).title,
                               "loans": counts[book_id]}
                              for book_id in popular[:config.POPULAR_COUNT]]}
+
+
+def create_payment(body, query):
+    body = body or {}
+    member = models.find_member(body.get("member_id"))
+    if member is None:
+        return 404, {"error": "no such member"}
+    try:
+        models.pay(member, body.get("amount"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
+
+
+def list_fines(body, query):
+    return 200, [
+        {"member_id": m.id, "name": m.name, "owes": m.owes}
+        for m in models.debtors()
+    ]
 
 
 def queue_json(book_id):
@@ -368,6 +423,9 @@ def list_damaged(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("POST", "/books/update", update_book),
+    ("POST", "/books/remove", remove_book),
+    ("GET", "/books/removed", list_removed_books),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", top_books),
     ("GET", "/tags", list_tags),
@@ -386,6 +444,8 @@ ROUTES = [
     ("POST", "/books/repair", repair_book),
     ("GET", "/books/damaged", list_damaged),
     ("POST", "/members/suspend", suspend_member),
+    ("POST", "/payments", create_payment),
+    ("GET", "/fines", list_fines),
     ("GET", "/holds", list_holds),
     ("POST", "/holds", create_hold),
     ("POST", "/holds/cancel", cancel_hold),

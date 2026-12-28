@@ -13,6 +13,9 @@ A small home library: books, members and loans. See `SPEC.md`.
   `tag=WORD` (only the books with that tag, ignoring case), `per_page=N` (1 to 50).
   Each book has `available`.
 - `POST /books`: add a book, with an optional `"tags"` list of words.
+- `POST /books/update`: change the `title`, `author` and/or `tags` of a book, by `id`.
+- `POST /books/remove`: remove a book, by `id`. A book that is out cannot be removed.
+- `GET /books/removed`: the books removed, the latest removed first (the last `KEEP_REMOVED` are kept).
 - `POST /books/rate`: rate a book, `{"id", "stars"}`, with a whole number of stars from 1 to `config.MAX_STARS`.
 - `GET /books/top`: the `config.TOP_COUNT` best rated books, highest rating first.
 - `GET /books?min_rating=N`: only the books rated `N` or more (`N` from 1 to `config.MAX_STARS`).
@@ -26,10 +29,12 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans`: lend a book (`on` is the day lent, YYYY-MM-DD, today by default).
 - `POST /loans/renew`: renew a loan, moving its due day `LOAN_DAYS` later.
 - `GET /loans/overdue?on=DATE`: the loans due before `DATE` (today by default), with `days_late`.
-- `POST /returns`: take a book back.
+- `POST /returns`: take a book back, optionally recording damage (`on` is the day returned, YYYY-MM-DD, today by default).
 - `GET /history`: list recent loans, optionally filtered by `member_id` or `book_id`.
 - `GET /stats`: show library loan statistics and popular books.
-- `POST /returns`: take a book back, optionally recording damage.
+  The answer has `fine`, the late fine in cents, which the member owes.
+- `POST /payments`: pay part of a member's fines, with `{"member_id", "amount"}` (whole cents).
+- `GET /fines`: the members who owe money, the most first.
 - `POST /books/repair`: repair a damaged book.
 - `GET /books/damaged`: list damaged books.
 - `POST /members/suspend`: suspend a member, or end the suspension with `"suspended": false`.
@@ -54,6 +59,8 @@ Run `python3 -m shelf.cli <command>`.
 - `tags`: list the tags in use, with the number of books that have each.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book. Add `--tag WORD` after the author, once per tag.
 - `isbn NUMBER`: find a book by ISBN.
+- `remove-book ID`: remove a book that is in.
+- `rename-book ID TITLE...`: change the title of a book.
 - `add-member NAME [--email ADDRESS]`: add a member.
 - `email MEMBER_ID ADDRESS`: set a member email address.
 - `damaged`: list damaged books.
@@ -65,6 +72,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: end a member's suspension.
 - `suspended`: list the suspended members.
+- `fines`: list the members who owe money, the most first.
+- `pay MEMBER_ID AMOUNT`: pay part of a member's fines and print what is left.
 - `holds BOOK_ID`: list the holds on a book, oldest first.
 - `hold BOOK_ID MEMBER_ID`: put a member on the hold queue for a book.
 - `log [books|members|loans]`: show the log, newest first.
