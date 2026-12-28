@@ -47,6 +47,7 @@ class Book:
     title: str
     author: str
     isbn: str | None = None
+    damage: str | None = None
     tags: list = field(default_factory=list)
 
 
@@ -56,29 +57,6 @@ STORES.append(BOOKS)
 # The books removed, the latest removed first.
 REMOVED = []
 STORES.append(REMOVED)
-
-
-def normalize_tags(tags):
-    """Check a list of tags and return it stripped, lower case, without repeats.
-
-    tags is None (no tags) or a list of strings. Raise ValueError when a tag
-    is not a word, or when there are too many different tags.
-    """
-    if tags is None:
-        return []
-    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
-        raise ValueError("tags must be a list of words")
-    result = []
-    for tag in tags:
-        tag = tag.strip().lower()
-        if (not tag or len(tag) > config.MAX_TAG_LENGTH
-                or any(c.isspace() for c in tag)):
-            raise ValueError("tags must be a list of words")
-        if tag not in result:
-            result.append(tag)
-    if len(result) > config.MAX_TAGS:
-        raise ValueError("too many tags")
-    return result
 
 
 def normalize_isbn(isbn):
@@ -93,6 +71,25 @@ def check_title_author(title, author):
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
+
+
+def normalize_tags(tags):
+    if tags is None:
+        return []
+    if not isinstance(tags, list):
+        raise ValueError("tags must be a list of words")
+    result = []
+    for tag in tags:
+        if not isinstance(tag, str):
+            raise ValueError("tags must be a list of words")
+        tag = tag.strip().lower()
+        if not tag or any(char.isspace() for char in tag) or len(tag) > config.MAX_TAG_LENGTH:
+            raise ValueError("tags must be a list of words")
+        if tag not in result:
+            result.append(tag)
+    if len(result) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return result
 
 
 def add_book(title, author, isbn=None, tags=None):
@@ -282,10 +279,12 @@ def overdue(on):
     return late
 
 
-def give_back(book_id):
-    """End the book's loan and return it."""
+def give_back(book_id, damage=None):
+    """End the book's loan and return it, recording any damage."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    book = find_book(book_id)
+    book.damage = damage
     write_log("loans", "book %d came back" % book_id)
     return loan
 
