@@ -123,7 +123,6 @@ def add_member_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "books": (books_command, "list the books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
@@ -133,6 +132,7 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
 }
 
 
