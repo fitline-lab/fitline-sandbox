@@ -87,13 +87,13 @@ def email_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
+    "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "books": (books_command, "list the books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by isbn: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME [--email ADDRESS]"),
-    "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
 }
 
 

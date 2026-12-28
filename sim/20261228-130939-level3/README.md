@@ -25,10 +25,10 @@ Run `python3 -m shelf.cli <command>`.
 - `books`: list the books.
 - `members`: list the members.
 - `loans`: list the books that are out.
- - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
- - `isbn NUMBER`: find a book by ISBN.
-- `add-member NAME [--email ADDRESS]`: add a member.
 - `email MEMBER_ID ADDRESS`: set a member email address.
+- `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
+- `isbn NUMBER`: find a book by ISBN.
+- `add-member NAME [--email ADDRESS]`: add a member.
 
 ## Tests
 
