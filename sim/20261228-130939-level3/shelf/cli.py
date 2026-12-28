@@ -2,7 +2,7 @@
 
 import sys
 
-from shelf import models
+from shelf import models, routes
 
 
 def print_books(books, out):
@@ -103,6 +103,36 @@ def email_command(args, out):
     print("member %d has email %s" % (member.id, member.email), file=out)
 
 
+def int_arg(args, index):
+    """The argument at index as a number, or None."""
+    try:
+        return int(args[index])
+    except (IndexError, ValueError):
+        return None
+
+
+def holds_command(args, out):
+    book_id = int_arg(args, 0)
+    if models.find_book(book_id) is None:
+        print("no such book", file=out)
+        return 1
+    queue = models.holds_for(book_id)
+    if not queue:
+        print("no holds", file=out)
+    for position, hold in enumerate(queue, 1):
+        print("%d  member %d" % (position, hold.member_id), file=out)
+
+
+def hold_command(args, out):
+    status, data = routes.create_hold(
+        {"book_id": int_arg(args, 0), "member_id": int_arg(args, 1)}, {}
+    )
+    if status != 201:
+        print(data["error"], file=out)
+        return 1
+    print("hold %d" % data["position"], file=out)
+
+
 def add_member_command(args, out):
     args = list(args)
     email = None
@@ -121,18 +151,61 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def references_command(args, out):
+    books = [book for book in models.BOOKS if book.reference]
+    if not books:
+        print("no reference books", file=out)
+    else:
+        for book in books:
+            line = "%d  %s, by %s (reference)" % (book.id, book.title, book.author)
+            print(line, file=out)
+
+
+def reference_command(args, out):
+    return change_reference_command(args, out, True)
+
+
+def unreference_command(args, out):
+    return change_reference_command(args, out, False)
+
+
+def change_reference_command(args, out, reference):
+    if not args:
+        print("id is needed", file=out)
+        return 1
+    try:
+        book_id = int(args[0])
+    except ValueError:
+        print("no such book", file=out)
+        return 1
+    try:
+        models.set_reference(book_id, reference)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    if reference:
+        print("book %d stays in the library" % book_id, file=out)
+    else:
+        print("book %d can be lent" % book_id, file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
+    "references": (references_command, "list the reference books"),
     "books": (books_command, "list the books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by isbn: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "reference": (reference_command, "make a book reference-only: reference ID"),
+    "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
+    "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
+    "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
 }
 
 

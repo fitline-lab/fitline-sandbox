@@ -19,7 +19,8 @@ class Book:
     id: int
     title: str
     author: str
-    isbn: str | None
+    reference: bool = False
+    isbn: str | None = None
 
 
 BOOKS = []
@@ -44,8 +45,22 @@ def add_book(title, author, isbn=None):
             raise ValueError("that is not an isbn")
         if any(book.isbn == isbn for book in BOOKS):
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn)
     BOOKS.append(book)
+    return book
+
+
+def set_reference(book_id, reference=True):
+    """Mark a book as reference-only, or make it lendable again."""
+    book = find_book(book_id)
+    if book is None:
+        raise ValueError("no such book")
+    if reference and find_loan(book_id) is not None:
+        raise ValueError("the book is out")
+    if reference and not book.reference:
+        if sum(b.reference for b in BOOKS) >= config.MAX_REFERENCE_BOOKS:
+            raise ValueError("too many reference books")
+    book.reference = reference
     return book
 
 
@@ -152,3 +167,41 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+@dataclass
+class Hold:
+    book_id: int
+    member_id: int
+
+
+HOLDS = []
+STORES.append(HOLDS)
+
+
+def holds_for(book_id):
+    """The queue of holds on this book, the oldest first."""
+    return [h for h in HOLDS if h.book_id == book_id]
+
+
+def find_hold(book_id, member_id):
+    """The member's hold on this book, or None."""
+    return next((h for h in HOLDS if h.book_id == book_id and h.member_id == member_id), None)
+
+
+def count_holds(member_id):
+    """How many holds the member has now, on any book."""
+    return sum(1 for h in HOLDS if h.member_id == member_id)
+
+
+def add_hold(book_id, member_id):
+    """Put the member in the queue for the book and return the hold."""
+    hold = Hold(book_id, member_id)
+    HOLDS.append(hold)
+    return hold
+
+
+def remove_hold(hold):
+    """Take a hold out of the queue and return it."""
+    HOLDS.remove(hold)
+    return hold
