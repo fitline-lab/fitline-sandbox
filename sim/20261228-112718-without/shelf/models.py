@@ -180,3 +180,38 @@ def top_books():
             rated.append((rating, book))
     rated.sort(key=lambda pair: (-pair[0], pair[1].id))
     return [book for _, book in rated[:config.TOP_COUNT]]
+
+
+def is_out(book_id):
+    """True when the book is lent to a member now."""
+    return find_loan(book_id) is not None
+
+
+def select_books(text="", sort=None, available=None):
+    """The books that match, in the asked order.
+
+    text: only books whose title or author contains it, ignoring case.
+    sort: None (by id), "title" or "author" (ignoring case, then by id).
+    available: None for all, True for books not lent, False for lent ones.
+    """
+    if sort not in (None, "title", "author"):
+        raise ValueError("sort must be title or author")
+    needle = text.casefold()
+    books = []
+    for book in BOOKS:
+        if needle and needle not in book.title.casefold() and needle not in book.author.casefold():
+            continue
+        if available is not None and is_out(book.id) == available:
+            continue
+        books.append(book)
+    if sort is not None:
+        books.sort(key=lambda b: (getattr(b, sort).casefold(), b.id))
+    return books
+
+
+def author_counts():
+    """(author, number of books) for each author, by name ignoring case."""
+    counts = {}
+    for book in BOOKS:
+        counts[book.author] = counts.get(book.author, 0) + 1
+    return sorted(counts.items(), key=lambda item: (item[0].casefold(), item[0]))

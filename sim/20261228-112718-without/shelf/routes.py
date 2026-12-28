@@ -12,6 +12,7 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "available": not models.is_out(book.id),
         "isbn": book.isbn,
         "rating": models.rating_of(book),
         "ratings": models.ratings_count(book),
@@ -35,7 +36,15 @@ def loan_json(loan):
 
 
 def list_books(body, query):
-    books = list(models.BOOKS)
+    available = query.get("available")
+    if available is not None:
+        if available not in ("yes", "no"):
+            return 400, {"error": "available must be yes or no"}
+        available = available == "yes"
+    try:
+        books = models.select_books(query.get("q", ""), query.get("sort"), available)
+    except ValueError as err:
+        return 400, {"error": str(err)}
     if "min_rating" in query:
         try:
             minimum = int(query["min_rating"])
@@ -46,9 +55,22 @@ def list_books(body, query):
             return 400, {"error": message}
         books = [b for b in books
                  if models.rating_of(b) is not None and models.rating_of(b) >= minimum]
+    size = config.PAGE_SIZE
+    if "per_page" in query:
+        try:
+            size = int(query["per_page"])
+        except ValueError:
+            size = 0
+        if not 1 <= size <= config.MAX_PAGE_SIZE:
+            message = "per_page must be a number from 1 to %d" % config.MAX_PAGE_SIZE
+            return 400, {"error": message}
     page = max(int(query.get("page", "1")), 1)
-    start = (page - 1) * config.PAGE_SIZE
-    return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+    start = (page - 1) * size
+    return 200, [book_json(b) for b in books[start:start + size]]
+
+
+def list_authors(body, query):
+    return 200, [{"author": name, "books": count} for name, count in models.author_counts()]
 
 
 def rate_book(body, query):
@@ -154,6 +176,7 @@ ROUTES = [
     ("POST", "/books", create_book),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", top_books),
+    ("GET", "/authors", list_authors),
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),

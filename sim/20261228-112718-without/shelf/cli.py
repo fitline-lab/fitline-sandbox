@@ -11,6 +11,8 @@ def print_books(books, out):
         rating = models.rating_of(book)
         if rating is not None:
             line += " *%.1f" % rating
+        if models.is_out(book.id):
+            line += " (out)"
         print(line, file=out)
 
 
@@ -44,8 +46,36 @@ def top_command(args, out):
 
 
 def books_command(args, out):
-    books = list(models.BOOKS)
+    sort, available = None, None
+    i = 0
+    while i < len(args):
+        if args[i] == "--sort":
+            sort = args[i + 1] if i + 1 < len(args) else ""
+            i += 2
+        elif args[i] == "--available":
+            available = True
+            i += 1
+        else:
+            print("unknown option: %s" % args[i], file=out)
+            return 1
+    try:
+        books = models.select_books(sort=sort, available=available)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
     print_books(books, out)
+
+
+def search_command(args, out):
+    books = models.select_books(" ".join(args))
+    if not books:
+        print("no books found", file=out)
+    print_books(books, out)
+
+
+def authors_command(args, out):
+    for author, count in models.author_counts():
+        print("%s  %d" % (author, count), file=out)
 
 
 def members_command(args, out):
@@ -126,7 +156,9 @@ def add_member_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books"),
+    "books": (books_command, "list the books: books [--sort title|author] [--available]"),
+    "search": (search_command, "find the books whose title or author has WORDS: search WORDS..."),
+    "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
