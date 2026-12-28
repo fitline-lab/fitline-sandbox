@@ -10,11 +10,11 @@ from shelf import config, models
 def book_json(book):
     rating, count = models.rating_of(book.id)
     return {
+        "rating": rating,
+        "ratings": count,
         "id": book.id,
         "title": book.title,
         "author": book.author,
-        "rating": rating,
-        "ratings": count,
     }
 
 
@@ -124,11 +124,11 @@ def create_return(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
-    ("POST", "/books/rate", rate_book),
-    ("GET", "/books/top", top_books),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("POST", "/books/rate", rate_book),
+    ("GET", "/books/top", top_books),
 ]
