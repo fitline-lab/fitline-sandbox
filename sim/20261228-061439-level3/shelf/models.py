@@ -22,6 +22,7 @@ class Book:
     title: str
     author: str
     isbn: str | None
+    reference: bool = False
     tags: list = field(default_factory=list)
 
 
@@ -64,7 +65,7 @@ def add_book(title, author, isbn=None, tags=None):
     if isbn is not None and find_isbn(isbn) is not None:
         raise ValueError("the isbn is taken")
     words = normalize_tags([] if tags is None else tags)
-    book = Book(len(BOOKS) + 1, title, author, isbn, words)
+    book = Book(len(BOOKS) + 1, title, author, isbn, tags=words)
     BOOKS.append(book)
     return book
 
@@ -73,6 +74,19 @@ def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
 
+
+def set_reference(book_id, reference=True):
+    """Set whether a book stays in the library and return it."""
+    book = find_book(book_id)
+    if book is None:
+        raise ValueError("no such book")
+    if reference and find_loan(book_id) is not None:
+        raise ValueError("the book is out")
+    if reference and not book.reference:
+        if sum(b.reference for b in BOOKS) >= config.MAX_REFERENCE_BOOKS:
+            raise ValueError("too many reference books")
+    book.reference = reference
+    return book
 
 def books_with_tag(tag):
     """The books that have this tag, ignoring case."""

@@ -12,6 +12,7 @@ A small home library: books, members and loans. See `SPEC.md`.
   contains TEXT), `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50),
   `tag=WORD` (only the books with that tag, ignoring case).
 - `POST /books`: add a book, with optional `isbn` and `tags` (a list of words).
+- `POST /books/reference`: make a book reference-only or lendable.
 - `GET /tags`: the tags in use, with the number of books that have each.
 - `GET /authors`: each author and the number of books by them.
 - `GET /isbn`: find a book by ISBN.
@@ -31,12 +32,16 @@ Run `python3 -m shelf.cli <command>`.
 - `books`: list the books. Options: `--sort title|author`, `--available`, `--tag WORD`.
 - `search WORDS...`: find the books whose title or author contains the words.
 - `authors`: list the authors and their number of books.
+- `tag-books --tag WORD`: list the books with a tag.
 - `members`: list the members.
 - `loans`: list the books that are out.
 - `tags`: list the tags with the number of books that have each.
 - `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]`: add a book, with an ISBN and tags.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
+- `reference ID`: make a book reference-only.
+- `unreference ID`: make a book lendable.
+- `references`: list the reference books.
 - `overdue [DATE]`: list the overdue loans (today by default).
 - `renew BOOK_ID`: move a loan's due day later.
 - `suspend ID`: suspend a member.

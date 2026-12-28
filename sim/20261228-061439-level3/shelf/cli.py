@@ -24,6 +24,8 @@ def print_books(books, out):
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
         if models.is_out(book.id):
             line += " (out)"
+        if book.reference:
+            line += " (reference)"
         if book.tags:
             line += " [%s]" % ", ".join(book.tags)
         print(line, file=out)
@@ -55,11 +57,6 @@ def books_command(args, out):
     print_books(books, out)
 
 
-def tags_command(args, out):
-    for tag, count in models.tag_counts():
-        print("%s  %d" % (tag, count), file=out)
-
-
 def search_command(args, out):
     books = models.select_books(text=" ".join(args))
     if not books:
@@ -68,9 +65,31 @@ def search_command(args, out):
     print_books(books, out)
 
 
+def references_command(args, out):
+    books = [book for book in models.BOOKS if book.reference]
+    if not books:
+        print("no reference books", file=out)
+    else:
+        print_books(books, out)
+
+
 def authors_command(args, out):
     for name, count in models.authors():
         print("%s  %d" % (name, count), file=out)
+
+
+def tag_books_command(args, out):
+    _, tags = split_tag_options(args)
+    if tags:
+        books = models.books_with_tag(tags[0])
+    else:
+        books = list(models.BOOKS)
+    print_books(books, out)
+
+
+def tags_command(args, out):
+    for tag, count in models.tag_counts():
+        print("%s  %d" % (tag, count), file=out)
 
 
 def members_command(args, out):
@@ -184,21 +203,59 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def reference_command(args, out):
+    if not args:
+        print("id is needed", file=out)
+        return 1
+    try:
+        book_id = int(args[0])
+    except ValueError:
+        print("no such book", file=out)
+        return 1
+    try:
+        models.set_reference(book_id, True)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("book %d stays in the library" % book_id, file=out)
+
+
+def unreference_command(args, out):
+    if not args:
+        print("id is needed", file=out)
+        return 1
+    try:
+        book_id = int(args[0])
+    except ValueError:
+        print("no such book", file=out)
+        return 1
+    try:
+        models.set_reference(book_id, False)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("book %d can be lent" % book_id, file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command,
               "list the books: books [--sort title|author] [--available] [--tag WORD]"),
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
+    "references": (references_command, "list the reference books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "tags": (tags_command, "list the tags with the number of books that have each"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
     "renew": (renew_command, "move a loan's due day later: renew BOOK_ID"),
     "add-book": (add_book_command,
                  "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]"),
+    "tags": (tags_command, "list the tags with the number of books that have each"),
+    "tag-books": (tag_books_command, "list the books with a tag: tag-books --tag WORD"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "reference": (reference_command, "make a book reference: reference ID"),
+    "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),

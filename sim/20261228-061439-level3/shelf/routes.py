@@ -12,6 +12,7 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "reference": book.reference,
         "available": not models.is_out(book.id),
         "isbn": book.isbn,
         "tags": list(book.tags),
@@ -56,6 +57,11 @@ def list_books(body, query):
             return 400, {"error": "per_page must be a number from 1 to %d"
                                   % config.MAX_PAGE_SIZE}
     books = models.select_books(text=query.get("q"), sort=sort, available=available)
+    if "reference" in query:
+        if query["reference"] not in ("yes", "no"):
+            return 400, {"error": "reference must be yes or no"}
+        wanted = query["reference"] == "yes"
+        books = [book for book in books if book.reference == wanted]
     if query.get("tag") is not None:
         tagged = {b.id for b in models.books_with_tag(query["tag"])}
         books = [b for b in books if b.id in tagged]
@@ -78,9 +84,21 @@ def create_book(body, query):
     return 201, book_json(book)
 
 
+def set_reference(body, query):
+    body = body or {}
+    book_id = body.get("id")
+    if book_id is None:
+        return 400, {"error": "id is needed"}
+    try:
+        book = models.set_reference(book_id, body.get("reference", True))
+    except ValueError as err:
+        message = str(err)
+        status = 404 if message == "no such book" else 409
+        return status, {"error": message}
+    return 200, book_json(book)
+
 def list_tags(body, query):
     return 200, [{"tag": tag, "books": count} for tag, count in models.tag_counts()]
-
 
 def find_by_isbn(body, query):
     book = models.find_isbn(query.get("isbn"))
@@ -126,6 +144,8 @@ def create_loan(body, query):
         return 404, {"error": "no such member"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
+    if models.find_book(book_id).reference:
+        return 409, {"error": "the book stays in the library"}
     if models.is_suspended(member_id):
         return 409, {"error": "the member is suspended"}
     if models.count_loans(member_id) >= config.MAX_LOANS:
@@ -191,8 +211,9 @@ def list_overdue(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
-    ("GET", "/tags", list_tags),
+    ("POST", "/books/reference", set_reference),
     ("GET", "/authors", list_authors),
+    ("GET", "/tags", list_tags),
     ("GET", "/isbn", find_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
