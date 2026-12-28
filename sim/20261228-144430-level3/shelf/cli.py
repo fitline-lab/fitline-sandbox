@@ -108,18 +108,46 @@ def renew_command(args, out):
     print("due %s" % loan.due.isoformat(), file=out)
 
 
+def history_command(args, out):
+    if not args or not args[0].isdigit() or models.find_member(int(args[0])) is None:
+        print("no such member", file=out)
+        return 1
+    for loan, back in models.history(member_id=int(args[0])):
+        state = "returned %s" % back.isoformat() if back else "still out"
+        print("%s  book %d  %s" % (loan.lent.isoformat(), loan.book_id, state), file=out)
+
+
+def stats_command(args, out):
+    s = models.stats()
+    print("books %d  members %d  loans %d  returns %d"
+          % (s["books"], s["members"], s["loans"], s["returns"]), file=out)
+
+
 def add_book_command(args, out):
     words, tags = list(args), []
     while "--tag" in words:
         at = words.index("--tag")
         tags.append(words[at + 1])
         del words[at:at + 2]
+    args, isbn = list(args), None
+    if "--isbn" in args:
+        at = args.index("--isbn")
+        isbn = args[at + 1]
+        del args[at:at + 2]
+    if isbn is not None:
+        try:
+            isbn = models.clean_isbn(isbn)
+        except ValueError as err:
+            print("not added: %s" % err, file=out)
+            return 1
+    words = list(args)
     title, author = (words + ["", ""])[:2]
     try:
         book = models.add_book(title, author, tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
+    book.isbn = isbn
     print("added book %d" % book.id, file=out)
 
 
@@ -156,6 +184,12 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def isbn_command(args, out):
+    book = models.find_isbn(models.plain_isbn(" ".join(args)))
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print_books([book], out)
 def rate_command(args, out):
     book_id, stars = [int(a) if a.isdigit() else None for a in (list(args) + ["", ""])[:2]]
     try:
@@ -241,6 +275,7 @@ COMMANDS = {
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "tags": (tags_command, "list the tags"),
+    "isbn": (isbn_command, "find a book by its ISBN: isbn NUMBER"),
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
     "top": (top_command, "list the best rated books"),
     "email": (email_command, "set a member's address: email MEMBER_ID ADDRESS"),
@@ -258,6 +293,8 @@ COMMANDS = {
     "clear-log": (clear_log_command, "empty the log"),
     "damaged": (damaged_command, "list the damaged books"),
     "repair": (repair_command, "mark a book as repaired: repair ID"),
+    "history": (history_command, "what a member had: history MEMBER_ID"),
+    "stats": (stats_command, "count the library"),
 }
 
 
