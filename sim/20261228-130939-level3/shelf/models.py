@@ -1,6 +1,8 @@
 """Data classes and the in-memory stores."""
 
+import re
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 
 from shelf import config
 
@@ -171,6 +173,20 @@ def find_member(member_id):
     return next((m for m in MEMBERS if m.id == member_id), None)
 
 
+NOT_A_DATE = "on must be a date, YYYY-MM-DD"
+_DATE_TEXT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def parse_date(text):
+    """The day that YYYY-MM-DD text names. Raise ValueError when it is not one."""
+    if not isinstance(text, str) or not _DATE_TEXT.fullmatch(text):
+        raise ValueError(NOT_A_DATE)
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        raise ValueError(NOT_A_DATE) from None
+
+
 def set_suspended(member, suspended):
     """Suspend the member, or end the suspension, and return the member."""
     member.suspended = suspended
@@ -183,9 +199,38 @@ def count_loans(member_id):
 
 
 @dataclass
+class LogEntry:
+    number: int
+    what: str
+
+
+LOGS = []
+LOG = LOGS  # Keep the singular name convenient for callers.
+STORES.append(LOGS)
+_next_log_number = 1
+
+
+def log(what):
+    """Record an event and keep only the newest configured entries."""
+    global _next_log_number
+    entry = LogEntry(_next_log_number, what)
+    _next_log_number += 1
+    LOGS.append(entry)
+    limit = config.LOG_LIMIT
+    if limit <= 0:
+        LOGS.clear()
+    elif len(LOGS) > limit:
+        del LOGS[:-limit]
+    return entry
+
+
+@dataclass
 class Loan:
     book_id: int
     member_id: int
+    lent: date
+    due: date
+    renewals: int = 0
 
 
 LOANS = []
@@ -197,17 +242,44 @@ def find_loan(book_id):
     return next((l for l in LOANS if l.book_id == book_id), None)
 
 
-def lend(book_id, member_id):
-    """Lend a book and return the loan."""
-    loan = Loan(book_id, member_id)
+def lend(book_id, member_id, on=None):
+    """Lend a book on the day `on` (today by default) and return the loan."""
+    lent = date.today() if on is None else on
+    loan = Loan(book_id, member_id, lent, lent + timedelta(days=config.LOAN_DAYS))
     LOANS.append(loan)
+    log("lent book %d to member %d" % (book_id, member_id))
     return loan
+
+
+def renew(book_id):
+    """Move the due day of the book's loan on by LOAN_DAYS and return the loan.
+
+    Raise LookupError when the book is not out, ValueError when the loan has
+    no renewals left.
+    """
+    loan = find_loan(book_id)
+    if loan is None:
+        raise LookupError("the book is not out")
+    if loan.renewals >= config.MAX_RENEWALS:
+        raise ValueError("no renewals left")
+    loan.due += timedelta(days=config.LOAN_DAYS)
+    loan.renewals += 1
+    return loan
+
+
+def overdue(on=None):
+    """The loans whose due day is earlier than `on` (today by default), the
+    earliest due first, as (loan, days late) pairs."""
+    on = date.today() if on is None else on
+    late = sorted((l for l in LOANS if l.due < on), key=lambda l: l.due)
+    return [(loan, (on - loan.due).days) for loan in late]
 
 
 def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    log("book %d came back" % book_id)
     return loan
 
 
@@ -257,6 +329,48 @@ def authors():
 def is_out(book_id):
     """True when the book is lent to a member now."""
     return find_loan(book_id) is not None
+
+
+@dataclass
+class Rating:
+    book_id: int
+    stars: int
+
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def rate_book(book_id, stars):
+    """Rate a book and return it. LookupError: no such book. ValueError: bad stars."""
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    if isinstance(stars, float) and stars.is_integer():
+        stars = int(stars)
+    if type(stars) is not int or not 1 <= stars <= config.MAX_STARS:
+        raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+    RATINGS.append(Rating(book_id, stars))
+    return book
+
+
+def rating_of(book_id):
+    """(average stars rounded to one decimal or None, how many ratings)."""
+    stars = [r.stars for r in RATINGS if r.book_id == book_id]
+    if not stars:
+        return None, 0
+    return round(sum(stars) / len(stars), 1), len(stars)
+
+
+def top_books(count):
+    """The count best rated books, highest rating first, equal ones by id."""
+    rated = []
+    for book in BOOKS:
+        rating = rating_of(book.id)[0]
+        if rating is not None:
+            rated.append((rating, book))
+    rated.sort(key=lambda pair: (-pair[0], pair[1].id))
+    return [book for _, book in rated[:count]]
 
 
 @dataclass

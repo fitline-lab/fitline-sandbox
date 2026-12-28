@@ -8,7 +8,10 @@ from shelf import config, models
 
 
 def book_json(book):
+    rating, count = models.rating_of(book.id)
     return {
+        "rating": rating,
+        "ratings": count,
         "id": book.id,
         "available": not models.is_out(book.id),
         "title": book.title,
@@ -47,11 +50,25 @@ def loan_json(loan):
     return {
         "book_id": loan.book_id,
         "member_id": loan.member_id,
+        "lent": loan.lent.isoformat(),
+        "due": loan.due.isoformat(),
+        "renewals": loan.renewals,
     }
 
 
 def list_books(body, query):
     books = list(models.BOOKS)
+    if "min_rating" in query:
+        try:
+            least = int(query["min_rating"])
+        except ValueError:
+            least = None
+        if least is None or not 1 <= least <= config.MAX_STARS:
+            message = "min_rating must be a number from 1 to %d" % config.MAX_STARS
+            return 400, {"error": message}
+        books = [b for b in books
+                 if models.rating_of(b.id)[0] is not None
+                 and models.rating_of(b.id)[0] >= least]
     if "reference" in query:
         if query["reference"] not in ("yes", "no"):
             return 400, {"error": "reference must be yes or no"}
@@ -86,6 +103,7 @@ def create_book(body, query):
         )
     except ValueError as err:
         return 400, {"error": str(err)}
+    models.log("added book %d" % book.id)
     return 201, book_json(book)
 
 
@@ -98,6 +116,22 @@ def find_isbn(body, query):
     if book is None:
         return 404, {"error": "no such book"}
     return 200, book_json(book)
+
+
+def rate_book(body, query):
+    body = body or {}
+    try:
+        book = models.rate_book(body.get("id"), body.get("stars"))
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def top_books(body, query):
+    books = models.top_books(config.TOP_COUNT)
+    return 200, [book_json(b) for b in books]
 
 
 def list_members(body, query):
@@ -129,6 +163,7 @@ def create_member(body, query):
         member = models.add_member(body.get("name"), body.get("email"))
     except ValueError as err:
         return 400, {"error": str(err)}
+    models.log("added member %d" % member.id)
     return 201, member_json(member)
 
 
@@ -153,6 +188,12 @@ def create_loan(body, query):
     book_id, member_id = body.get("book_id"), body.get("member_id")
     if book_id is None or member_id is None:
         return 400, {"error": "book_id and member_id are needed"}
+    on = body.get("on")
+    if on is not None:
+        try:
+            on = models.parse_date(on)
+        except ValueError as err:
+            return 400, {"error": str(err)}
     if models.find_book(book_id) is None:
         return 404, {"error": "no such book"}
     if models.find_member(member_id) is None:
@@ -169,7 +210,7 @@ def create_loan(body, query):
         return 409, {"error": "the member is suspended"}
     if models.count_loans(member_id) >= config.MAX_LOANS:
         return 409, {"error": "the member has too many loans"}
-    loan = models.lend(book_id, member_id)
+    loan = models.lend(book_id, member_id, on)
     hold = models.find_hold(book_id, member_id)
     if hold is not None:
         models.remove_hold(hold)
@@ -187,6 +228,34 @@ def create_return(body, query):
     answer = loan_json(loan)
     queue = models.holds_for(book_id)
     answer["next_member"] = queue[0].member_id if queue else None
+    return 200, answer
+
+
+def create_renewal(body, query):
+    body = body or {}
+    book_id = body.get("book_id")
+    if book_id is None:
+        return 400, {"error": "book_id is needed"}
+    try:
+        loan = models.renew(book_id)
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, loan_json(loan)
+
+
+def list_overdue(body, query):
+    on = query.get("on")
+    try:
+        on = None if on is None else models.parse_date(on)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    answer = []
+    for loan, days in models.overdue(on):
+        item = loan_json(loan)
+        item["days_late"] = days
+        answer.append(item)
     return 200, answer
 
 
@@ -261,8 +330,35 @@ def set_book_reference(body, query):
     return 200, book_json(book)
 
 
+def log_json(entry):
+    return {"number": entry.number, "what": entry.what}
+
+
+def list_log(body, query):
+    kind = query.get("kind")
+    if kind is not None and kind not in ("books", "members", "loans"):
+        return 400, {"error": "kind must be books, members or loans"}
+    entries = list(reversed(models.LOG))
+    if kind == "books":
+        entries = [entry for entry in entries if entry.what.startswith("added book ")]
+    elif kind == "members":
+        entries = [entry for entry in entries if entry.what.startswith("added member ")]
+    elif kind == "loans":
+        entries = [entry for entry in entries
+                   if entry.what.startswith("lent book ") or entry.what.startswith("book ")]
+    return 200, [log_json(entry) for entry in entries]
+
+
+def clear_log(body, query):
+    count = len(models.LOG)
+    models.LOG.clear()
+    return 200, {"cleared": count}
+
+
 # The route table: (method, path, handler).
 ROUTES = [
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
     ("GET", "/tags", list_tags),
@@ -274,7 +370,11 @@ ROUTES = [
     ("POST", "/members/suspend", suspend_member),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
+    ("POST", "/loans/renew", create_renewal),
+    ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
+    ("POST", "/books/rate", rate_book),
+    ("GET", "/books/top", top_books),
     ("GET", "/authors", list_authors),
     ("POST", "/holds", create_hold),
     ("GET", "/holds", list_holds),

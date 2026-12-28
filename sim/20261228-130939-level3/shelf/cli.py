@@ -2,12 +2,15 @@
 
 import sys
 
-from shelf import models, routes
+from shelf import config, models, routes
 
 
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        rating = models.rating_of(book.id)[0]
+        if rating is not None:
+            line += " *%.1f" % rating
         if models.is_out(book.id):
             line += " (out)"
         if book.tags:
@@ -56,6 +59,33 @@ def books_command(args, out):
         return 1
     for tag in tags:
         books = models.books_with_tag(tag, books)
+    print_books(books, out)
+
+
+def rate_command(args, out):
+    if len(args) != 2:
+        print("usage: rate BOOK_ID STARS", file=out)
+        return 1
+    try:
+        book_id = int(args[0])
+    except ValueError:
+        book_id = None
+    try:
+        stars = int(args[1])
+    except ValueError:
+        stars = None
+    try:
+        book = models.rate_book(book_id, stars)
+    except (LookupError, ValueError) as err:
+        print(err, file=out)
+        return 1
+    print("book %d rated %.1f" % (book.id, models.rating_of(book.id)[0]), file=out)
+
+
+def top_command(args, out):
+    books = models.top_books(config.TOP_COUNT)
+    if not books:
+        print("no rated books", file=out)
     print_books(books, out)
 
 
@@ -126,6 +156,7 @@ def add_book_command(args, out):
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
+    models.log("added book %d" % book.id)
     print("added book %d" % book.id, file=out)
 
 
@@ -196,7 +227,35 @@ def add_member_command(args, out):
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
+    models.log("added member %d" % member.id)
     print("added member %d" % member.id, file=out)
+
+
+def overdue_command(args, out):
+    try:
+        on = models.parse_date(args[0]) if args else None
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    late = models.overdue(on)
+    if not late:
+        print("nothing is overdue", file=out)
+        return 0
+    for loan, days in late:
+        print("book %d  member %d  due %s  %d days late"
+              % (loan.book_id, loan.member_id, loan.due.isoformat(), days), file=out)
+
+
+def renew_command(args, out):
+    if len(args) != 1 or not args[0].isdigit():
+        print("usage: python3 -m shelf.cli renew BOOK_ID", file=out)
+        return 1
+    try:
+        loan = models.renew(int(args[0]))
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("due %s" % loan.due.isoformat(), file=out)
 
 
 def references_command(args, out):
@@ -237,6 +296,32 @@ def change_reference_command(args, out, reference):
         print("book %d can be lent" % book_id, file=out)
 
 
+def log_command(args, out):
+    kind = args[0] if args else None
+    if kind is not None and kind not in ("books", "members", "loans"):
+        print("kind must be books, members or loans", file=out)
+        return 1
+    entries = list(reversed(models.LOG))
+    if kind == "books":
+        entries = [entry for entry in entries if entry.what.startswith("added book ")]
+    elif kind == "members":
+        entries = [entry for entry in entries if entry.what.startswith("added member ")]
+    elif kind == "loans":
+        entries = [entry for entry in entries
+                   if entry.what.startswith("lent book ") or entry.what.startswith("book ")]
+    if not entries:
+        print("the log is empty", file=out)
+    else:
+        for entry in entries:
+            print("%d  %s" % (entry.number, entry.what), file=out)
+
+
+def clear_log_command(args, out):
+    count = len(models.LOG)
+    models.LOG.clear()
+    print("cleared %d entries" % count, file=out)
+
+
 def search_command(args, out):
     books = models.select_books(list(models.BOOKS), q=" ".join(args))
     if not books:
@@ -252,11 +337,15 @@ def authors_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
+    "log": (log_command, "show the log: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "clear the log"),
     "references": (references_command, "list the reference books"),
     "books": (
         books_command,
         "list the books: books [--sort title|author] [--available] [--tag WORD]",
     ),
+    "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
+    "top": (top_command, "list the top rated books"),
     "members": (members_command, "list the members"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "loans": (loans_command, "list the books that are out"),
@@ -274,6 +363,8 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD, today by default"),
+    "renew": (renew_command, "renew a loan, adding LOAN_DAYS to its due day: renew BOOK_ID"),
     "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
     "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
 }

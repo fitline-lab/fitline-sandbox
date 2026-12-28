@@ -1,3 +1,10 @@
+## Library log
+
+- `GET /log`: show the library log, optionally filtered by kind.
+- `POST /log/clear`: clear the library log.
+- `log [KIND]`: show the library log.
+- `clear-log`: clear the library log.
+
 # shelf
 
 A small home library: books, members and loans. See `SPEC.md`.
@@ -18,8 +25,12 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /members/email`: set a member email address.
 - `POST /members/suspend`: suspend a member, or end the suspension with `"suspended": false`.
 - `GET /loans`: the books that are out.
-- `POST /loans`: lend a book.
+- `POST /loans`: lend a book. Optional `on` (YYYY-MM-DD) is the day it is lent, today by default. A loan has `lent`, `due` (LOAN_DAYS after) and `renewals`.
+- `POST /loans/renew`: renew a loan, moving its due day LOAN_DAYS later (at most MAX_RENEWALS times).
+- `GET /loans/overdue`: the loans whose due day is earlier than `?on=DATE` (today by default), earliest due first, each with `days_late`.
 - `POST /returns`: take a book back.
+- `POST /books/rate`: rate a book, `{"id", "stars"}`, stars from 1 to 5.
+- `GET /books/top`: the best rated books.
 - `GET /authors`: each author and the number of books, by name.
 - `GET /books` also takes `q` (title or author contains it), `sort` (`title` or `author`), `available` (`yes` or `no`) and `per_page` (1 to 50).
 - `POST /holds`: wait for a book that is out; answers the place in the queue.
@@ -43,9 +54,13 @@ Run `python3 -m shelf.cli <command>`.
 - `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]`: add a book, with an optional ISBN and any number of tags.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME [--email ADDRESS]`: add a member.
+- `rate BOOK_ID STARS`: rate a book, stars from 1 to 5.
+- `top`: list the best rated books.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
+- `overdue [DATE]`: list the overdue loans on DATE (YYYY-MM-DD, today by default).
+- `renew BOOK_ID`: renew a loan and print its new due day.
 - `holds BOOK_ID`: list the holds on a book, oldest first.
 - `hold BOOK_ID MEMBER_ID`: put a member on hold for a book.
 
