@@ -13,6 +13,9 @@ A small home library: books, members and loans. See `SPEC.md`.
   `tag=WORD` (only the books with that tag, ignoring case), `per_page=N` (1 to 50).
   Each book has `available`.
 - `POST /books`: add a book, with an optional `"tags"` list of words.
+- `POST /books/update`: change the `title`, `author` and/or `tags` of a book, by `id`.
+- `POST /books/remove`: remove a book, by `id`. A book that is out cannot be removed.
+- `GET /books/removed`: the books removed, the latest removed first (the last `KEEP_REMOVED` are kept).
 - `GET /tags`: the tags in use, with the number of books that have each.
 - `GET /authors`: each author and the number of books.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
@@ -37,6 +40,8 @@ Run `python3 -m shelf.cli <command>`.
 - `tags`: list the tags in use, with the number of books that have each.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book. Add `--tag WORD` after the author, once per tag.
 - `isbn NUMBER`: find a book by ISBN.
+- `remove-book ID`: remove a book that is in.
+- `rename-book ID TITLE...`: change the title of a book.
 - `add-member NAME [--email ADDRESS]`: add a member.
 - `email MEMBER_ID ADDRESS`: set a member email address.
 - `suspend ID`: suspend a member.
