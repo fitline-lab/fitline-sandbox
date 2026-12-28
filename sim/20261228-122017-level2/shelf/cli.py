@@ -25,6 +25,31 @@ def members_command(args, out):
         print(line, file=out)
 
 
+def loans_command(args, out):
+    for loan in models.LOANS:
+        print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
+
+
+def add_book_command(args, out):
+    words = list(args)
+    title, author = (words + ["", ""])[:2]
+    try:
+        book = models.add_book(title, author)
+    except ValueError as err:
+        print("not added: %s" % err, file=out)
+        return 1
+    print("added book %d" % book.id, file=out)
+
+
+def add_member_command(args, out):
+    try:
+        member = models.add_member(" ".join(args))
+    except ValueError as err:
+        print("not added: %s" % err, file=out)
+        return 1
+    print("added member %d" % member.id, file=out)
+
+
 def rate_command(args, out):
     if len(args) != 2:
         print("usage: rate BOOK_ID STARS", file=out)
@@ -53,31 +78,6 @@ def top_command(args, out):
         print("no rated books", file=out)
         return 0
     print_books(best, out)
-
-
-def loans_command(args, out):
-    for loan in models.LOANS:
-        print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
-
-
-def add_book_command(args, out):
-    words = list(args)
-    title, author = (words + ["", ""])[:2]
-    try:
-        book = models.add_book(title, author)
-    except ValueError as err:
-        print("not added: %s" % err, file=out)
-        return 1
-    print("added book %d" % book.id, file=out)
-
-
-def add_member_command(args, out):
-    try:
-        member = models.add_member(" ".join(args))
-    except ValueError as err:
-        print("not added: %s" % err, file=out)
-        return 1
-    print("added member %d" % member.id, file=out)
 
 
 # The command table: name -> (function, help).
