@@ -1,6 +1,8 @@
 """Data classes and the in-memory stores."""
 
+import re
 from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
 
 from shelf import config
 
@@ -10,6 +12,9 @@ STORES = []
 # The last book id given. A book id is never given twice, even after a removal.
 _last_book_id = 0
 
+DATE_ERROR = "on must be a date, YYYY-MM-DD"
+_DATE_TEXT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
 
 def reset():
     """Empty every store. Tests call this first."""
@@ -17,6 +22,21 @@ def reset():
     for store in STORES:
         store.clear()
     _last_book_id = 0
+
+
+def today():
+    """Today's date."""
+    return date.today()
+
+
+def parse_date(text):
+    """The date that text (YYYY-MM-DD) names. Raise ValueError when it names none."""
+    if not isinstance(text, str) or not _DATE_TEXT.fullmatch(text):
+        raise ValueError(DATE_ERROR)
+    try:
+        return datetime.strptime(text, "%Y-%m-%d").date()
+    except ValueError:
+        raise ValueError(DATE_ERROR) from None
 
 
 @dataclass
@@ -199,6 +219,9 @@ def set_suspended(member, suspended):
 class Loan:
     book_id: int
     member_id: int
+    lent: str = ""  # the day lent, YYYY-MM-DD
+    due: str = ""  # the day due, YYYY-MM-DD
+    renewals: int = 0
 
 
 LOANS = []
@@ -215,11 +238,43 @@ def count_loans(member_id):
     return sum(1 for l in LOANS if l.member_id == member_id)
 
 
-def lend(book_id, member_id):
-    """Lend a book and return the loan."""
-    loan = Loan(book_id, member_id)
+def lend(book_id, member_id, on=None):
+    """Lend a book and return the loan. on is the day lent (YYYY-MM-DD); today by default."""
+    lent = parse_date(on) if on is not None else today()
+    due = lent + timedelta(days=config.LOAN_DAYS)
+    loan = Loan(book_id, member_id, lent.isoformat(), due.isoformat(), 0)
     LOANS.append(loan)
     return loan
+
+
+def renew(book_id):
+    """Move the due day of the book's loan LOAN_DAYS later and return the loan.
+
+    Raise LookupError when the book is not out, ValueError when no renewals are left.
+    """
+    loan = find_loan(book_id)
+    if loan is None:
+        raise LookupError("the book is not out")
+    if loan.renewals >= config.MAX_RENEWALS:
+        raise ValueError("no renewals left")
+    due = parse_date(loan.due) + timedelta(days=config.LOAN_DAYS)
+    loan.due = due.isoformat()
+    loan.renewals += 1
+    return loan
+
+
+def overdue(on):
+    """The loans whose due day is earlier than on, earliest due first.
+
+    Return a list of (loan, days late) pairs.
+    """
+    late = []
+    for loan in LOANS:
+        due = parse_date(loan.due)
+        if due < on:
+            late.append((loan, (on - due).days))
+    late.sort(key=lambda pair: pair[0].due)
+    return late
 
 
 def give_back(book_id):
