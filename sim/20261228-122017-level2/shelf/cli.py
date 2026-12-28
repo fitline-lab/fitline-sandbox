@@ -173,7 +173,7 @@ def add_book_command(args, out):
     while "--tag" in words:
         index = words.index("--tag")
         if index + 1 >= len(words):
-            print("not added: tags must be a list of words", file=out
+            print("not added: tags must be a list of words", file=out)
             return 1
         tags.append(words[index + 1])
         del words[index:index + 2]
