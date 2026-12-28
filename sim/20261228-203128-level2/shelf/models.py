@@ -82,11 +82,6 @@ def find_loan(book_id):
     return next((l for l in LOANS if l.book_id == book_id), None)
 
 
-def is_out(book):
-    """True when the book is lent to a member."""
-    return find_loan(book.id) is not None
-
-
 def lend(book_id, member_id):
     """Lend a book and return the loan."""
     loan = Loan(book_id, member_id)
@@ -102,6 +97,11 @@ def give_back(book_id):
 
 
 # Search, sort and author queries over the books.
+
+def is_out(book):
+    """True when the book is lent to a member."""
+    return find_loan(book.id) is not None
+
 
 def matches(book, text):
     """True when text is in the book's title or author, ignoring case."""
