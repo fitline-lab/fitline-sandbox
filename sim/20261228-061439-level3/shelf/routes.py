@@ -103,7 +103,6 @@ def create_loan(body, query):
         return 409, {"error": "the member is suspended"}
     if models.count_loans(member_id) >= config.MAX_LOANS:
         return 409, {"error": "the member has too many loans"}
-    loan = models.lend(book_id, member_id)
     loan = models.lend(book_id, member_id, lent)
     return 201, loan_json(loan)
 
