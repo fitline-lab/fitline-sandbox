@@ -44,34 +44,12 @@ class Book:
     author: str
     isbn: str | None = None
     reference: bool = False
+    damage: str | None = None
     tags: list = field(default_factory=list)
 
 
 BOOKS = []
 STORES.append(BOOKS)
-
-
-def normalize_tags(tags):
-    """Check a list of tags and return it stripped, lower case, without repeats.
-
-    tags is None (no tags) or a list of strings. Raise ValueError when a tag
-    is not a word, or when there are too many different tags.
-    """
-    if tags is None:
-        return []
-    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
-        raise ValueError("tags must be a list of words")
-    result = []
-    for tag in tags:
-        tag = tag.strip().lower()
-        if (not tag or len(tag) > config.MAX_TAG_LENGTH
-                or any(c.isspace() for c in tag)):
-            raise ValueError("tags must be a list of words")
-        if tag not in result:
-            result.append(tag)
-    if len(result) > config.MAX_TAGS:
-        raise ValueError("too many tags")
-    return result
 
 
 def normalize_isbn(isbn):
@@ -80,10 +58,30 @@ def normalize_isbn(isbn):
     return str(isbn).replace("-", "").replace(" ", "")
 
 
+def normalize_tags(tags):
+    if tags is None:
+        return []
+    if not isinstance(tags, list):
+        raise ValueError("tags must be a list of words")
+    result = []
+    for tag in tags:
+        if not isinstance(tag, str):
+            raise ValueError("tags must be a list of words")
+        tag = tag.strip().lower()
+        if not tag or any(char.isspace() for char in tag) or len(tag) > config.MAX_TAG_LENGTH:
+            raise ValueError("tags must be a list of words")
+        if tag not in result:
+            result.append(tag)
+    if len(result) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return result
+
+
 def add_book(title, author, isbn=None, tags=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
+    tags = normalize_tags(tags)
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
     isbn = normalize_isbn(isbn)
@@ -92,8 +90,7 @@ def add_book(title, author, isbn=None, tags=None):
             raise ValueError("that is not an isbn")
         if find_isbn(isbn) is not None:
             raise ValueError("the isbn is taken")
-    tags = normalize_tags(tags)
-    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=tags)
+    book = Book(len(BOOKS) + 1, title, author, isbn, tags=tags)
     BOOKS.append(book)
     write_log("books", "added book %d" % book.id)
     return book
@@ -240,10 +237,12 @@ def overdue(on):
     return late
 
 
-def give_back(book_id):
-    """End the book's loan and return it."""
+def give_back(book_id, damage=None):
+    """End the book's loan and return it, recording any damage."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    book = find_book(book_id)
+    book.damage = damage
     write_log("loans", "book %d came back" % book_id)
     return loan
 

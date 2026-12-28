@@ -28,6 +28,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /loans/overdue?on=DATE`: the loans due before `DATE` (today by default), with `days_late`.
 - `POST /returns`: take a book back.
 - `POST /books/reference`: make a book a reference book, or make it lendable again.
+- `POST /returns`: take a book back, optionally recording damage.
+- `POST /books/repair`: repair a damaged book.
+- `GET /books/damaged`: list damaged books.
 - `POST /members/suspend`: suspend a member, or end the suspension with `"suspended": false`.
 - `GET /log`: the log entries, newest first. Query: `kind=books|members|loans`.
 - `POST /log/clear`: empty the log; answers how many entries it had.
@@ -36,14 +39,13 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books [--sort title|author] [--available] [--tag WORD]`: list the books. A lent book
-  ends with ` (out)`; a book with tags ends with its tags in brackets.
+- `books [--sort title|author] [--available]`: list the books. A lent book
+  ends with ` (out)`.
 - `search WORDS...`: list the books whose title or author has the words.
 - `authors`: list the authors and their number of books.
 - `members`: list the members.
 - `loans`: list the books that are out.
-- `tags`: list the tags in use, with the number of books that have each.
-- `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book. Add `--tag WORD` after the author, once per tag.
+- `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
 - `reference ID`: keep a book in the library.
@@ -51,6 +53,8 @@ Run `python3 -m shelf.cli <command>`.
 - `references`: list the reference books.
 - `add-member NAME [--email ADDRESS]`: add a member.
 - `email MEMBER_ID ADDRESS`: set a member email address.
+- `damaged`: list damaged books.
+- `repair ID`: repair a book.
 - `rate BOOK_ID STARS`: rate a book.
 - `top`: list the best rated books.
 - `overdue [DATE]`: list the loans due before `DATE` (today by default).
