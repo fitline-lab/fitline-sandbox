@@ -64,6 +64,7 @@ class Member:
     id: int
     name: str
     email: str = None
+    suspended: bool = False
 
 
 MEMBERS = []
@@ -106,6 +107,11 @@ def set_member_email(member, email):
     if any(other is not member and other.email == email for other in MEMBERS):
         raise ValueError("the email is taken")
     member.email = email
+
+
+def set_suspended(member, suspended):
+    """Suspend or unsuspend the member and return the member."""
+    member.suspended = suspended
     return member
 
 
@@ -122,6 +128,11 @@ STORES.append(LOANS)
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
+
+
+def count_loans(member_id):
+    """How many books the member has out now."""
+    return sum(1 for l in LOANS if l.member_id == member_id)
 
 
 def lend(book_id, member_id):
