@@ -20,6 +20,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans/renew`: renew a loan, moving its due day LOAN_DAYS later (at most MAX_RENEWALS times).
 - `GET /loans/overdue`: the loans whose due day is earlier than `?on=DATE` (today by default), earliest due first, each with `days_late`.
 - `POST /returns`: take a book back.
+- `POST /holds`: wait for a book that is out; answers the place in the queue.
+- `GET /holds?book_id=N`: the queue of holds on a book, oldest first.
+- `POST /holds/cancel`: give up a hold.
 
 ## Commands
 
@@ -39,6 +42,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspended`: list the suspended members.
 - `overdue [DATE]`: list the overdue loans on DATE (YYYY-MM-DD, today by default).
 - `renew BOOK_ID`: renew a loan and print its new due day.
+- `holds BOOK_ID`: list the holds on a book, oldest first.
+- `hold BOOK_ID MEMBER_ID`: put a member on hold for a book.
 
 ## Tests
 
