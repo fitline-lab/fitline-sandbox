@@ -22,23 +22,55 @@ def split_tag_options(args):
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if models.is_out(book.id):
+            line += " (out)"
         if book.tags:
             line += " [%s]" % ", ".join(book.tags)
         print(line, file=out)
 
 
 def books_command(args, out):
-    _, tags = split_tag_options(args)
-    if tags:
-        books = models.books_with_tag(tags[0])
-    else:
-        books = list(models.BOOKS)
+    sort, available, tag = None, None, None
+    args = list(args)
+    while args:
+        word = args.pop(0)
+        if word == "--sort":
+            sort = args.pop(0) if args else ""
+        elif word.startswith("--sort="):
+            sort = word[len("--sort="):]
+        elif word == "--available":
+            available = True
+        elif word == "--tag":
+            tag = args.pop(0) if args else ""
+        else:
+            print("unknown option: %s" % word, file=out)
+            return 2
+    if sort is not None and sort not in ("title", "author"):
+        print("sort must be title or author", file=out)
+        return 1
+    books = models.select_books(sort=sort, available=available)
+    if tag is not None:
+        tagged = {b.id for b in models.books_with_tag(tag)}
+        books = [b for b in books if b.id in tagged]
     print_books(books, out)
 
 
 def tags_command(args, out):
     for tag, count in models.tag_counts():
         print("%s  %d" % (tag, count), file=out)
+
+
+def search_command(args, out):
+    books = models.select_books(text=" ".join(args))
+    if not books:
+        print("no books found", file=out)
+        return 0
+    print_books(books, out)
+
+
+def authors_command(args, out):
+    for name, count in models.authors():
+        print("%s  %d" % (name, count), file=out)
 
 
 def members_command(args, out):
@@ -154,7 +186,10 @@ def add_member_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books, or those with a tag: books [--tag WORD]"),
+    "books": (books_command,
+              "list the books: books [--sort title|author] [--available] [--tag WORD]"),
+    "search": (search_command, "find books by title or author: search WORDS..."),
+    "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "tags": (tags_command, "list the tags with the number of books that have each"),
