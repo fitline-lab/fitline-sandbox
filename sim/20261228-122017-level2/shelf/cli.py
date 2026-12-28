@@ -1,5 +1,6 @@
 """The command line: python3 -m shelf.cli <command>."""
 
+import io
 import sys
 
 from shelf import models
@@ -8,6 +9,18 @@ from shelf import models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        print(line, file=out)
+
+
+_print_books_without_reference = print_books
+
+
+def print_books(books, out):
+    """Print book lines, adding the reference marker after other markers."""
+    books = list(books)
+    buffer = io.StringIO()
+    _print_books_without_reference(books, buffer)
+    for book, line in zip(books, buffer.getvalue().splitlines()):
         if book.reference:
             line += " (reference)"
         print(line, file=out)
