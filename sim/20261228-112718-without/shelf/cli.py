@@ -218,6 +218,23 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def log_command(args, out):
+    kind = args[0] if args else None
+    if kind is not None and kind not in models.LOG_KINDS:
+        print("kind must be books, members or loans", file=out)
+        return 1
+    entries = models.log_entries(kind)
+    if not entries:
+        print("the log is empty", file=out)
+    for entry in entries:
+        print("%d  %s" % (entry.number, entry.what), file=out)
+
+
+def clear_log_command(args, out):
+    count = models.clear_log()
+    print("cleared %d entries" % count, file=out)
+
+
 def overdue_command(args, out):
     words = list(args)
     try:
@@ -284,6 +301,8 @@ COMMANDS = {
     "suspended": (suspended_command, "list the suspended members"),
     "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
     "hold": (hold_command, "hold a book for a member: hold BOOK_ID MEMBER_ID"),
+    "log": (log_command, "show the log, newest first: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "empty the log"),
 }
 
 

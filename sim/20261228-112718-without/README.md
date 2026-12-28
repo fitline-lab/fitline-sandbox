@@ -31,6 +31,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /holds`: wait for a book that is out (or already waited for).
 - `GET /holds?book_id=N`: the queue of holds on a book, the oldest first.
 - `POST /holds/cancel`: cancel a member's hold on a book.
+- `GET /log`: the log entries, newest first. Query: `kind=books|members|loans`.
+- `POST /log/clear`: empty the log; answers how many entries it had.
 
 ## Commands
 
@@ -56,6 +58,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspended`: list the suspended members.
 - `holds BOOK_ID`: list the holds on a book, oldest first.
 - `hold BOOK_ID MEMBER_ID`: put a member on the hold queue for a book.
+- `log [books|members|loans]`: show the log, newest first.
+- `clear-log`: empty the log.
 
 ## Tests
 
