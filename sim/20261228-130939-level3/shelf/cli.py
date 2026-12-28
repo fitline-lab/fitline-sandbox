@@ -164,6 +164,8 @@ def clear_log_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
+    "log": (log_command, "show the log: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "clear the log"),
     "references": (references_command, "list the reference books"),
     "books": (books_command, "list the books"),
     "members": (members_command, "list the members"),
@@ -176,8 +178,6 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
-    "log": (log_command, "show the log: log [books|members|loans]"),
-    "clear-log": (clear_log_command, "clear the log"),
 }
 
 
