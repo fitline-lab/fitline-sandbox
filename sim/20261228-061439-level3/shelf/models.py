@@ -28,12 +28,15 @@ class Book:
 
 
 RATINGS = []
+STORES.append(RATINGS)
 
 
 def add_rating(book_id, stars):
     if isinstance(book_id, str) and book_id.isdigit():
         book_id = int(book_id)
     if models_book := find_book(book_id):
+        if isinstance(stars, str) and stars.isdigit():
+            stars = int(stars)
         if type(stars) is not int or not 1 <= stars <= config.MAX_STARS:
             raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
         RATINGS.append((book_id, stars))
