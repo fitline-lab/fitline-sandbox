@@ -14,6 +14,7 @@ def book_json(book):
         "author": book.author,
         "available": not models.is_out(book.id),
         "isbn": book.isbn,
+        "tags": list(book.tags),
     }
 
 
@@ -47,6 +48,9 @@ def list_books(body, query):
         books = models.select_books(query.get("q", ""), query.get("sort"), available)
     except ValueError as err:
         return 400, {"error": str(err)}
+    if "tag" in query:
+        tag = query["tag"].strip().lower()
+        books = [b for b in books if tag in b.tags]
     size = config.PAGE_SIZE
     if "per_page" in query:
         try:
@@ -68,10 +72,22 @@ def list_authors(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
+        book = models.add_book(
+            body.get("title"), body.get("author"),
+            isbn=body.get("isbn"), tags=body.get("tags"),
+        )
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
+
+
+def list_tags(body, query):
+    counts = {}
+    for book in models.BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    ordered = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    return 200, [{"tag": tag, "books": n} for tag, n in ordered]
 
 
 def find_book_by_isbn(body, query):
@@ -201,6 +217,7 @@ def list_overdue(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("GET", "/tags", list_tags),
     ("GET", "/authors", list_authors),
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
