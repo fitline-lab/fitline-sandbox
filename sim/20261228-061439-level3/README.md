@@ -10,6 +10,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 - `GET /books`: the books, a page at a time.
 - `POST /books`: add a book.
+- `POST /books/reference`: make a book reference-only or lendable.
 - `GET /members`: the members.
 - `POST /members`: add a member.
 - `GET /loans`: the books that are out.
@@ -25,6 +26,9 @@ Run `python3 -m shelf.cli <command>`.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR`: add a book.
 - `add-member NAME`: add a member.
+- `reference ID`: make a book reference-only.
+- `unreference ID`: make a book lendable.
+- `references`: list the reference books.
 
 ## Tests
 
