@@ -1,7 +1,7 @@
 """Data classes and the in-memory stores."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from shelf import config
@@ -23,10 +23,32 @@ class Book:
     author: str
     reference: bool = False
     isbn: str | None = None
+    tags: list = field(default_factory=list)
 
 
 BOOKS = []
 STORES.append(BOOKS)
+
+
+def clean_tags(tags):
+    """Check and clean a list of tags: strip, lower case, drop repeats.
+
+    None means no tags. Return the cleaned list, in the order first given.
+    """
+    if tags is None:
+        return []
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    cleaned = []
+    for raw in tags:
+        tag = raw.strip().lower()
+        if not tag or any(c.isspace() for c in tag) or len(tag) > config.MAX_TAG_LENGTH:
+            raise ValueError("tags must be a list of words")
+        if tag not in cleaned:
+            cleaned.append(tag)
+    if len(cleaned) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return cleaned
 
 
 def normalize_isbn(isbn):
@@ -35,7 +57,7 @@ def normalize_isbn(isbn):
     return isbn.replace("-", "").replace(" ", "")
 
 
-def add_book(title, author, isbn=None):
+def add_book(title, author, isbn=None, tags=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
@@ -47,7 +69,8 @@ def add_book(title, author, isbn=None):
             raise ValueError("that is not an isbn")
         if any(book.isbn == isbn for book in BOOKS):
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn=isbn)
+    tags = clean_tags(tags)
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=tags)
     BOOKS.append(book)
     return book
 
@@ -74,6 +97,25 @@ def find_book(book_id):
 def find_book_by_isbn(isbn):
     isbn = normalize_isbn(isbn)
     return next((b for b in BOOKS if b.isbn == isbn), None)
+
+
+def books_with_tag(tag, books=None):
+    """The books, or the given ones, that have this tag, ignoring case."""
+    tag = tag.strip().lower()
+    books = BOOKS if books is None else books
+    return [b for b in books if tag in b.tags]
+
+
+def tag_counts():
+    """Each tag in use with the number of books that have it.
+
+    The most used first; equal numbers by tag name. Return (tag, count) pairs.
+    """
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))
 
 
 @dataclass
@@ -183,6 +225,54 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+SORTS = ("title", "author")
+
+
+def select_books(books, q=None, sort=None, available=None):
+    """The books that match, in order.
+
+    books: the books to choose from, for example list(BOOKS).
+    q: text that the title or the author must contain, ignoring case.
+    sort: "title" or "author", ignoring case, equal ones by id; None keeps id order.
+    available: "yes" for books that are not lent, "no" for lent ones; None for all.
+    Raise ValueError when sort or available is not one of the allowed values.
+    """
+    if sort is not None and sort not in SORTS:
+        raise ValueError("sort must be title or author")
+    if available not in (None, "yes", "no"):
+        raise ValueError("available must be yes or no")
+    chosen = sorted(books, key=lambda b: b.id)
+    if q is not None:
+        needle = q.lower()
+        chosen = [b for b in chosen
+                  if needle in b.title.lower() or needle in b.author.lower()]
+    if available is not None:
+        want_out = available == "no"
+        chosen = [b for b in chosen if is_out(b.id) == want_out]
+    if sort is not None:
+        chosen = sorted(chosen, key=lambda b: (getattr(b, sort).lower(), b.id))
+    return chosen
+
+
+def authors():
+    """Each author with the number of books, as (author, count), by name ignoring case.
+
+    The name is the spelling of the author's first book.
+    """
+    counts = {}
+    for book in sorted(BOOKS, key=lambda b: b.id):
+        key = book.author.lower()
+        if key not in counts:
+            counts[key] = [book.author, 0]
+        counts[key][1] += 1
+    return [(name, n) for _, (name, n) in sorted(counts.items())]
+
+
+def is_out(book_id):
+    """True when the book is lent to a member now."""
+    return find_loan(book_id) is not None
 
 
 @dataclass
