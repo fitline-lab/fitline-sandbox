@@ -113,9 +113,12 @@ def count_loans(member_id):
 
 
 def lend(book_id, member_id):
-    """Lend a book and return the loan."""
+    """Lend a book and return the loan. The member's hold on it ends."""
     loan = Loan(book_id, member_id)
     LOANS.append(loan)
+    hold = find_hold(book_id, member_id)
+    if hold is not None:
+        HOLDS.remove(hold)
     return loan
 
 
@@ -124,3 +127,40 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+@dataclass
+class Hold:
+    book_id: int
+    member_id: int
+
+
+# Holds of one book form a queue; the oldest comes first in the list.
+HOLDS = []
+STORES.append(HOLDS)
+
+
+def holds_for(book_id):
+    """The queue of holds on this book, the oldest first."""
+    return [h for h in HOLDS if h.book_id == book_id]
+
+
+def find_hold(book_id, member_id):
+    """The member's hold on this book, or None."""
+    return next((h for h in HOLDS if h.book_id == book_id and h.member_id == member_id), None)
+
+
+def count_holds(member_id):
+    """How many holds the member has now."""
+    return sum(1 for h in HOLDS if h.member_id == member_id)
+
+
+def add_hold(book_id, member_id):
+    """Put the member at the back of the book's queue and return the hold."""
+    hold = Hold(book_id, member_id)
+    HOLDS.append(hold)
+    return hold
+
+
+def remove_hold(hold):
+    HOLDS.remove(hold)
