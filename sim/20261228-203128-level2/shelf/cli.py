@@ -62,6 +62,14 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def isbn_command(args, out):
+    book = models.find_isbn(args[0] if args else None)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print_books([book], out)
+
+
 def reference_command(args, out):
     return change_reference(args, out, True)
 
@@ -104,6 +112,7 @@ COMMANDS = {
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "reference": (reference_command, "make a book reference: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
+    "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
 }
 
 

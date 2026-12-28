@@ -30,6 +30,7 @@ Run `python3 -m shelf.cli <command>`.
 - `reference ID`: make a book stay in the library.
 - `unreference ID`: make a reference book lendable.
 - `references`: list the reference books.
+- `isbn NUMBER`: find a book by ISBN.
 
 ## Tests
 
