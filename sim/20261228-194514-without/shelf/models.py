@@ -280,6 +280,7 @@ def lend(book_id, member_id, on=None):
     lent = date.today() if on is None else on
     loan = Loan(book_id, member_id, lent, lent + timedelta(days=config.LOAN_DAYS))
     LOANS.append(loan)
+    cancel_hold(book_id, member_id)  # borrowing ends the member's hold on this book
     return loan
 
 
@@ -308,6 +309,51 @@ def overdue(on=None):
     late = [l for l in LOANS if l.due < on]
     late.sort(key=lambda l: l.due)
     return [(l, (on - l.due).days) for l in late]
+
+
+@dataclass
+class Hold:
+    book_id: int
+    member_id: int
+
+
+HOLDS = []
+STORES.append(HOLDS)
+
+
+def holds_of(book_id):
+    """The holds of this book, the oldest first."""
+    return [h for h in HOLDS if h.book_id == book_id]
+
+
+def first_hold(book_id):
+    """The first hold of this book, or None when nobody waits."""
+    return next(iter(holds_of(book_id)), None)
+
+
+def find_hold(book_id, member_id):
+    """The member's hold on this book, or None."""
+    return next((h for h in HOLDS if h.book_id == book_id and h.member_id == member_id), None)
+
+
+def hold_count(member_id):
+    """How many holds the member has now."""
+    return sum(1 for h in HOLDS if h.member_id == member_id)
+
+
+def add_hold(book_id, member_id):
+    """Put the member in the queue for the book. Return the hold and its position (1 is next)."""
+    hold = Hold(book_id, member_id)
+    HOLDS.append(hold)
+    return hold, len(holds_of(book_id))
+
+
+def cancel_hold(book_id, member_id):
+    """Take the member out of the queue for the book. Return the hold, or None when there is none."""
+    hold = find_hold(book_id, member_id)
+    if hold is not None:
+        HOLDS.remove(hold)
+    return hold
 
 
 def give_back(book_id):
