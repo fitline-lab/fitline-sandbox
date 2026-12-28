@@ -8,11 +8,43 @@ from shelf import models, routes
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        rating = models.rating_of(book)
+        if rating is not None:
+            line += " *%.1f" % rating
         if models.is_out(book.id):
             line += " (out)"
         if book.tags:
             line += " [%s]" % ", ".join(book.tags)
         print(line, file=out)
+
+
+def number(text):
+    """The whole number in text, or the text itself when it is not one."""
+    try:
+        return int(text)
+    except ValueError:
+        return text
+
+
+def rate_command(args, out):
+    words = list(args)
+    if len(words) != 2:
+        print("id and stars are needed", file=out)
+        return 1
+    try:
+        book = models.rate(number(words[0]), number(words[1]))
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("book %d rated %.1f" % (book.id, models.rating_of(book)), file=out)
+
+
+def top_command(args, out):
+    books = models.top_books()
+    if not books:
+        print("no rated books", file=out)
+        return 0
+    print_books(books, out)
 
 
 def split_tags(args):
@@ -228,6 +260,8 @@ COMMANDS = {
     "loans": (loans_command, "list the books that are out"),
     "history": (history_command, "list a member's loan history: history MEMBER_ID"),
     "stats": (stats_command, "show library loan statistics"),
+    "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
     "tags": (tags_command, "list the tags in use and how many books have each"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]..."),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
