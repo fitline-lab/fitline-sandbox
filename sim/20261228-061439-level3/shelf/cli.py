@@ -2,7 +2,24 @@
 
 import sys
 
-from shelf import models
+from shelf import models, routes
+
+
+def log_command(args, out):
+    kind = args[0] if args else None
+    if kind is not None and kind not in models.LOG_KINDS:
+        print("kind must be books, members or loans", file=out)
+        return 1
+    entries = models.log_entries(kind)
+    if not entries:
+        print("the log is empty", file=out)
+        return 0
+    for entry in entries:
+        print("%d  %s" % (entry.number, entry.what), file=out)
+
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % models.clear_log(), file=out)
 
 
 def split_tag_options(args):
@@ -74,6 +91,7 @@ def references_command(args, out):
 def authors_command(args, out):
     for name, count in models.authors():
         print("%s  %d" % (name, count), file=out)
+
 
 def tag_books_command(args, out):
     _, tags = split_tag_options(args)
@@ -215,6 +233,37 @@ def isbn_command(args, out):
     print_books([book], out)
 
 
+def to_int(text):
+    """The text as an int, or None when it is not a number."""
+    return routes.to_int(text) if text is not None else None
+
+
+def holds_command(args, out):
+    if not args:
+        print("book id is needed", file=out)
+        return 1
+    book_id = to_int(args[0])
+    if models.find_book(book_id) is None:
+        print("no such book", file=out)
+        return 1
+    holds = models.holds_on(book_id)
+    if not holds:
+        print("no holds", file=out)
+        return 0
+    for hold in holds:
+        print("%d  member %d" % (models.hold_position(hold), hold.member_id), file=out)
+
+
+def hold_command(args, out):
+    book_id = to_int(args[0]) if len(args) > 0 else None
+    member_id = to_int(args[1]) if len(args) > 1 else None
+    status, data = routes.create_hold({"book_id": book_id, "member_id": member_id}, {})
+    if status != 201:
+        print(data["error"], file=out)
+        return 1
+    print("hold %d" % data["position"], file=out)
+
+
 def add_member_command(args, out):
     try:
         member = models.add_member(" ".join(args))
@@ -260,8 +309,10 @@ def unreference_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
+    "log": (log_command, "show the log, newest first: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "empty the log"),
     "books": (books_command,
-              "list the books: books [--sort title|author] [--available]"),
+              "list the books: books [--sort title|author] [--available] [--tag WORD]"),
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
     "references": (references_command, "list the reference books"),
@@ -281,6 +332,8 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
+    "hold": (hold_command, "wait for a book that is out: hold BOOK_ID MEMBER_ID"),
 }
 
 

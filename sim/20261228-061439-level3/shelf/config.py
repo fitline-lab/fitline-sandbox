@@ -3,6 +3,7 @@
 # Server
 HOST = "127.0.0.1"
 PORT = 8080
+LOG_LIMIT = 100
 
 # Books
 PAGE_SIZE = 20
@@ -15,6 +16,7 @@ ISBN_LENGTHS = (10, 13)
 
 # Members
 MAX_NAME_LENGTH = 100
+MAX_HOLDS = 3
 
 # Loans
 LOAN_DAYS = 14
