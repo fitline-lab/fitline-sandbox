@@ -35,6 +35,7 @@ def loan_json(loan):
         "lent": loan.lent.isoformat(),
         "due": loan.due.isoformat(),
         "renewals": loan.renewals,
+        "returned": loan.returned.isoformat() if loan.returned else None,
     }
 
 
@@ -172,9 +173,15 @@ def create_return(body, query):
     book_id = body.get("book_id")
     if book_id is None:
         return 400, {"error": "book_id is needed"}
+    returned = None
+    if body.get("on") is not None:
+        try:
+            returned = models.parse_date(body["on"])
+        except ValueError as err:
+            return 400, {"error": str(err)}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
-    loan = models.give_back(book_id)
+    loan = models.give_back(book_id, returned)
     answer = loan_json(loan)
     return 200, answer
 
@@ -206,6 +213,46 @@ def list_overdue(body, query):
     return 200, answer
 
 
+def history_json(loan):
+    return {
+        "book_id": loan.book_id,
+        "member_id": loan.member_id,
+        "lent": loan.lent.isoformat(),
+        "returned": loan.returned.isoformat() if loan.returned else None,
+    }
+
+
+def list_history(body, query):
+    history = list(reversed(models.HISTORY))
+    if "member_id" in query:
+        history = [l for l in history if str(l.member_id) == query["member_id"]]
+    if "book_id" in query:
+        history = [l for l in history if str(l.book_id) == query["book_id"]]
+    return 200, [history_json(l) for l in history[:config.HISTORY_LIMIT]]
+
+
+def list_stats(body, query):
+    counts = {}
+    for loan in models.HISTORY:
+        counts[loan.book_id] = counts.get(loan.book_id, 0) + 1
+    popular = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    popular = [
+        {
+            "book_id": book_id,
+            "title": models.find_book(book_id).title,
+            "loans": count,
+        }
+        for book_id, count in popular[:config.POPULAR_COUNT]
+    ]
+    return 200, {
+        "books": len(models.BOOKS),
+        "members": len(models.MEMBERS),
+        "loans": len(models.LOANS),
+        "returns": sum(loan.returned is not None for loan in models.HISTORY),
+        "popular": popular,
+    }
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
@@ -221,5 +268,7 @@ ROUTES = [
     ("POST", "/loans/renew", create_renewal),
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", list_stats),
     ("POST", "/members/suspend", suspend_member),
 ]

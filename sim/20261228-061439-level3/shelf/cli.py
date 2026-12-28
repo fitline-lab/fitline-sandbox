@@ -167,6 +167,30 @@ def renew_command(args, out):
     print("due %s" % loan.due.isoformat(), file=out)
 
 
+def history_command(args, out):
+    try:
+        member_id = int(args[0])
+    except (IndexError, ValueError):
+        print("no such member", file=out)
+        return 1
+    if models.find_member(member_id) is None:
+        print("no such member", file=out)
+        return 1
+    for loan in reversed(models.HISTORY):
+        if loan.member_id != member_id:
+            continue
+        ending = ("returned %s" % loan.returned.isoformat()
+                  if loan.returned else "still out")
+        print("%s  book %d  %s" % (loan.lent.isoformat(), loan.book_id, ending),
+              file=out)
+
+
+def stats_command(args, out):
+    print("books %d  members %d  loans %d  returns %d" %
+          (len(models.BOOKS), len(models.MEMBERS), len(models.LOANS),
+           sum(loan.returned is not None for loan in models.HISTORY)), file=out)
+
+
 def add_book_command(args, out):
     words, tags = split_tag_options(args)
     isbn = None
@@ -245,6 +269,8 @@ COMMANDS = {
     "loans": (loans_command, "list the books that are out"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
     "renew": (renew_command, "move a loan's due day later: renew BOOK_ID"),
+    "history": (history_command, "list a member's loan history: history MEMBER_ID"),
+    "stats": (stats_command, "show library loan statistics"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "tags": (tags_command, "list the tags with the number of books that have each"),
     "tag-books": (tag_books_command, "list the books with a tag: tag-books --tag WORD"),

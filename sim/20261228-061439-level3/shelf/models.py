@@ -163,10 +163,15 @@ class Loan:
     lent: date
     due: date
     renewals: int = 0
+    returned: date | None = None
 
 
 LOANS = []
 STORES.append(LOANS)
+
+# Every loan ever made, newest first when it is displayed.
+HISTORY = []
+STORES.append(HISTORY)
 
 DATE_TEXT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
@@ -203,12 +208,14 @@ def lend(book_id, member_id, lent=None):
     due = lent + timedelta(days=config.LOAN_DAYS)
     loan = Loan(book_id, member_id, lent, due)
     LOANS.append(loan)
+    HISTORY.append(loan)
     return loan
 
 
-def give_back(book_id):
+def give_back(book_id, returned=None):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
+    loan.returned = today() if returned is None else returned
     LOANS.remove(loan)
     return loan
 
