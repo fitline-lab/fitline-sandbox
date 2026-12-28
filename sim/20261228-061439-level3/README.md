@@ -9,13 +9,12 @@ A small home library: books, members and loans. See `SPEC.md`.
 ## HTTP
 
 - `GET /books`: the books, a page at a time. Query: `q=TEXT` (title or author
-  contains TEXT), `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50).
-- `POST /books`: add a book.
-- `POST /books/reference`: make a book reference-only or lendable.
-- `GET /authors`: each author and the number of books by them.
-- `GET /books`: the books, a page at a time.
+  contains TEXT), `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50),
+  `tag=WORD` (only the books with that tag, ignoring case), `reference=yes|no`
+  (only the reference books, or only the lendable ones).
 - `POST /books`: add a book, with optional `isbn` and `tags` (a list of words).
-- `GET /books?tag=WORD`: the books with that tag, ignoring case.
+- `POST /books/reference`: make a book reference-only or lendable (`id`, `reference`).
+- `GET /authors`: each author and the number of books by them.
 - `GET /tags`: the tags in use, with the number of books that have each.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
@@ -28,15 +27,17 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /members/suspend`: suspend a member (`suspended` false ends it).
 - `GET /fines`: the members who owe money, the most first.
 - `POST /payments`: pay off part of a member's fine (`member_id`, `amount` in cents).
+- `GET /holds?book_id=N`: the queue of holds on a book, the oldest first.
+- `POST /holds`: wait for a book that is out (`book_id`, `member_id`).
+- `POST /holds/cancel`: give up a hold (`book_id`, `member_id`).
 
 ## Commands
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books. Options: `--sort title|author`, `--available`.
+- `books`: list the books. Options: `--sort title|author`, `--available`, `--tag WORD`.
 - `search WORDS...`: find the books whose title or author contains the words.
 - `authors`: list the authors and their number of books.
-- `books [--tag WORD]`: list the books, or only those with a tag.
 - `members`: list the members.
 - `loans`: list the books that are out.
 - `tags`: list the tags with the number of books that have each.
@@ -53,6 +54,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspended`: list the suspended members.
 - `fines`: list the members who owe money, the most first.
 - `pay MEMBER_ID AMOUNT`: pay off part of a member's fine (amount in cents).
+- `holds BOOK_ID`: list the holds on a book, the next one first.
+- `hold BOOK_ID MEMBER_ID`: wait for a book that is out.
 
 ## Tests
 

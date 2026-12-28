@@ -15,6 +15,7 @@ ISBN_LENGTHS = (10, 13)
 
 # Members
 MAX_NAME_LENGTH = 100
+MAX_HOLDS = 3
 
 # Loans
 LOAN_DAYS = 14

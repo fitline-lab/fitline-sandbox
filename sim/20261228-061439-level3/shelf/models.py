@@ -213,22 +213,51 @@ def give_back(book_id):
     return loan
 
 
-def renew(book_id):
-    """Move the due day of the book's loan LOAN_DAYS later and return the loan."""
-    loan = find_loan(book_id)
-    if loan is None:
-        raise ValueError("the book is not out")
-    if loan.renewals >= config.MAX_RENEWALS:
-        raise ValueError("no renewals left")
-    loan.due += timedelta(days=config.LOAN_DAYS)
-    loan.renewals += 1
-    return loan
+@dataclass
+class Hold:
+    book_id: int
+    member_id: int
 
 
-def overdue(on):
-    """The loans whose due day is earlier than on, the earliest due first."""
-    late = [l for l in LOANS if l.due < on]
-    return sorted(late, key=lambda l: l.due)
+# The holds, in the order they were made. Each book's holds are its queue.
+HOLDS = []
+STORES.append(HOLDS)
+
+
+def holds_on(book_id):
+    """The holds of this book, the oldest first."""
+    return [h for h in HOLDS if h.book_id == book_id]
+
+
+def hold_position(hold):
+    """The place of a hold in its book's queue, 1 being next."""
+    return holds_on(hold.book_id).index(hold) + 1
+
+
+def find_hold(book_id, member_id):
+    """The hold of this member on this book, or None."""
+    return next((h for h in HOLDS if h.book_id == book_id and h.member_id == member_id), None)
+
+
+def count_holds(member_id):
+    """How many holds the member has now."""
+    return sum(1 for h in HOLDS if h.member_id == member_id)
+
+
+def add_hold(book_id, member_id):
+    """Put a member on the queue of a book and return the hold."""
+    hold = Hold(book_id, member_id)
+    HOLDS.append(hold)
+    return hold
+
+
+def remove_hold(book_id, member_id):
+    """Take a member off the queue of a book. Nothing happens when there is no such hold."""
+    hold = find_hold(book_id, member_id)
+    if hold is not None:
+        HOLDS.remove(hold)
+    return hold
+
 
 
 def is_out(book_id):
@@ -323,3 +352,21 @@ def fines():
     ones by id."""
     owing = [(m, OWES[m.id]) for m in MEMBERS if OWES.get(m.id, 0) > 0]
     return sorted(owing, key=lambda item: (-item[1], item[0].id))
+
+
+def renew(book_id):
+    """Move the due day of the book's loan LOAN_DAYS later and return the loan."""
+    loan = find_loan(book_id)
+    if loan is None:
+        raise ValueError("the book is not out")
+    if loan.renewals >= config.MAX_RENEWALS:
+        raise ValueError("no renewals left")
+    loan.due += timedelta(days=config.LOAN_DAYS)
+    loan.renewals += 1
+    return loan
+
+
+def overdue(on):
+    """The loans whose due day is earlier than on, the earliest due first."""
+    late = [l for l in LOANS if l.due < on]
+    return sorted(late, key=lambda l: l.due)
