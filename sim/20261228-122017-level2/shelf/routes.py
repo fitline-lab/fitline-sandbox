@@ -45,26 +45,6 @@ def list_books(body, query):
     return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
 
 
-_list_books_without_reference = list_books
-
-
-def list_books(body, query):
-    reference = query.get("reference")
-    if reference is None:
-        return _list_books_without_reference(body, query)
-    if reference not in ("yes", "no"):
-        return 400, {"error": "reference must be yes or no"}
-    wanted = reference == "yes"
-    original_books = models.BOOKS
-    models.BOOKS = [book for book in original_books if book.reference == wanted]
-    try:
-        filtered_query = dict(query)
-        filtered_query.pop("reference", None)
-        return _list_books_without_reference(body, filtered_query)
-    finally:
-        models.BOOKS = original_books
-
-
 def create_book(body, query):
     body = body or {}
     try:
@@ -135,6 +115,26 @@ def create_return(body, query):
     loan = models.give_back(book_id)
     answer = loan_json(loan)
     return 200, answer
+
+
+_list_books_without_reference = list_books
+
+
+def list_books(body, query):
+    reference = query.get("reference")
+    if reference is None:
+        return _list_books_without_reference(body, query)
+    if reference not in ("yes", "no"):
+        return 400, {"error": "reference must be yes or no"}
+    wanted = reference == "yes"
+    original_books = models.BOOKS
+    models.BOOKS = [book for book in original_books if book.reference == wanted]
+    try:
+        filtered_query = dict(query)
+        filtered_query.pop("reference", None)
+        return _list_books_without_reference(body, filtered_query)
+    finally:
+        models.BOOKS = original_books
 
 
 # The route table: (method, path, handler).
