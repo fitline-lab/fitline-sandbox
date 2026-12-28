@@ -2,7 +2,7 @@
 
 import sys
 
-from shelf import models
+from shelf import models, routes
 
 
 def print_books(books, out):

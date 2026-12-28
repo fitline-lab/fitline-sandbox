@@ -113,35 +113,6 @@ def count_loans(member_id):
 
 
 @dataclass
-class Loan:
-    book_id: int
-    member_id: int
-
-
-LOANS = []
-STORES.append(LOANS)
-
-
-def find_loan(book_id):
-    """The loan of this book, or None when it is in."""
-    return next((l for l in LOANS if l.book_id == book_id), None)
-
-
-def lend(book_id, member_id):
-    """Lend a book and return the loan."""
-    loan = Loan(book_id, member_id)
-    LOANS.append(loan)
-    return loan
-
-
-def give_back(book_id):
-    """End the book's loan and return it."""
-    loan = find_loan(book_id)
-    LOANS.remove(loan)
-    return loan
-
-
-@dataclass
 class LogEntry:
     number: int
     what: str
@@ -165,3 +136,34 @@ def log(what):
     elif len(LOGS) > limit:
         del LOGS[:-limit]
     return entry
+
+
+@dataclass
+class Loan:
+    book_id: int
+    member_id: int
+
+
+LOANS = []
+STORES.append(LOANS)
+
+
+def find_loan(book_id):
+    """The loan of this book, or None when it is in."""
+    return next((l for l in LOANS if l.book_id == book_id), None)
+
+
+def lend(book_id, member_id):
+    """Lend a book and return the loan."""
+    loan = Loan(book_id, member_id)
+    LOANS.append(loan)
+    log("lent book %d to member %d" % (book_id, member_id))
+    return loan
+
+
+def give_back(book_id):
+    """End the book's loan and return it."""
+    loan = find_loan(book_id)
+    LOANS.remove(loan)
+    log("book %d came back" % book_id)
+    return loan
