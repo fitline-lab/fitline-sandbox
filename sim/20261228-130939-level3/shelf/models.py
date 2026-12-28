@@ -10,10 +10,15 @@ from shelf import config
 STORES = []
 
 
+_last_book_id = 0
+
+
 def reset():
-    """Empty every store. Tests call this first."""
+    """Empty every store and start the book ids again. Tests call this first."""
+    global _last_book_id
     for store in STORES:
         store.clear()
+    _last_book_id = 0
 
 
 @dataclass
@@ -70,8 +75,55 @@ def add_book(title, author, isbn=None, tags=None):
         if any(book.isbn == isbn for book in BOOKS):
             raise ValueError("the isbn is taken")
     tags = clean_tags(tags)
-    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=tags)
+    global _last_book_id
+    _last_book_id += 1
+    book = Book(_last_book_id, title, author, isbn=isbn, tags=tags)
     BOOKS.append(book)
+    return book
+
+
+# Books that were removed, the latest removed first. Only the last KEEP_REMOVED are kept.
+REMOVED = []
+STORES.append(REMOVED)
+
+UNCHANGED = object()
+
+
+def change_book(book_id, title=UNCHANGED, author=UNCHANGED, tags=UNCHANGED):
+    """Change the given fields of a book and return it. Nothing changes when a check fails."""
+    book = find_book(book_id)
+    if book is None:
+        raise ValueError("no such book")
+    if title is UNCHANGED and author is UNCHANGED and tags is UNCHANGED:
+        raise ValueError("nothing to change")
+    if title is not UNCHANGED:
+        if not isinstance(title, str) or not title:
+            raise ValueError("title and author are needed")
+        if len(title) > config.MAX_TITLE_LENGTH:
+            raise ValueError("the title is too long")
+    if author is not UNCHANGED and (not isinstance(author, str) or not author):
+        raise ValueError("title and author are needed")
+    if tags is not UNCHANGED:
+        tags = clean_tags(tags)
+    if title is not UNCHANGED:
+        book.title = title
+    if author is not UNCHANGED:
+        book.author = author
+    if tags is not UNCHANGED:
+        book.tags = tags
+    return book
+
+
+def remove_book(book_id):
+    """Take a book out of the library, keep it in REMOVED, and return it."""
+    book = find_book(book_id)
+    if book is None:
+        raise ValueError("no such book")
+    if is_out(book_id):
+        raise ValueError("the book is out")
+    BOOKS.remove(book)
+    REMOVED.insert(0, book)
+    del REMOVED[config.KEEP_REMOVED:]
     return book
 
 

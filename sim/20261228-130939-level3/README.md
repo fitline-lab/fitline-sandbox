@@ -36,6 +36,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /holds`: wait for a book that is out; answers the place in the queue.
 - `GET /holds?book_id=N`: the queue of holds on a book, oldest first.
 - `POST /holds/cancel`: give up a hold.
+- `POST /books/update`: change a book's `"title"`, `"author"` or `"tags"`, given by `"id"`.
+- `POST /books/remove`: remove a book from the library; a lent book is refused (409).
+- `GET /books/removed`: the removed books, the latest removed first (the last 10 are kept).
 
 ## Commands
 
@@ -63,6 +66,8 @@ Run `python3 -m shelf.cli <command>`.
 - `renew BOOK_ID`: renew a loan and print its new due day.
 - `holds BOOK_ID`: list the holds on a book, oldest first.
 - `hold BOOK_ID MEMBER_ID`: put a member on hold for a book.
+- `remove-book ID`: remove a book from the library (a lent book is refused).
+- `rename-book ID TITLE...`: change a book's title.
 
 ## Tests
 
