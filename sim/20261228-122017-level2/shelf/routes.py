@@ -9,11 +9,19 @@ from shelf import config, models
 
 def book_json(book):
     return {
-        "reference": book.reference,
         "id": book.id,
         "title": book.title,
         "author": book.author,
     }
+
+
+_book_json_without_reference = book_json
+
+
+def book_json(book):
+    answer = _book_json_without_reference(book)
+    answer["reference"] = book.reference
+    return answer
 
 
 def member_json(member):

@@ -50,17 +50,6 @@ def references_command(args, out):
         print("no reference books", file=out)
 
 
-def add_book_command(args, out):
-    words = list(args)
-    title, author = (words + ["", ""])[:2]
-    try:
-        book = models.add_book(title, author)
-    except ValueError as err:
-        print("not added: %s" % err, file=out)
-        return 1
-    print("added book %d" % book.id, file=out)
-
-
 def reference_command(args, out):
     return change_reference_command(args, out, True)
 
@@ -88,6 +77,17 @@ def change_reference_command(args, out, reference):
         print("book %d stays in the library" % book.id, file=out)
     else:
         print("book %d can be lent" % book.id, file=out)
+
+
+def add_book_command(args, out):
+    words = list(args)
+    title, author = (words + ["", ""])[:2]
+    try:
+        book = models.add_book(title, author)
+    except ValueError as err:
+        print("not added: %s" % err, file=out)
+        return 1
+    print("added book %d" % book.id, file=out)
 
 
 def add_member_command(args, out):

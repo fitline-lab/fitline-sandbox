@@ -77,25 +77,6 @@ LOANS = []
 STORES.append(LOANS)
 
 
-def find_loan(book_id):
-    """The loan of this book, or None when it is in."""
-    return next((l for l in LOANS if l.book_id == book_id), None)
-
-
-def lend(book_id, member_id):
-    """Lend a book and return the loan."""
-    loan = Loan(book_id, member_id)
-    LOANS.append(loan)
-    return loan
-
-
-def give_back(book_id):
-    """End the book's loan and return it."""
-    loan = find_loan(book_id)
-    LOANS.remove(loan)
-    return loan
-
-
 REFERENCE_BOOKS = []
 STORES.append(REFERENCE_BOOKS)
 
@@ -128,3 +109,21 @@ def _set_book_reference(book, reference):
 
 
 Book.reference = property(_book_is_reference, _set_book_reference)
+
+def find_loan(book_id):
+    """The loan of this book, or None when it is in."""
+    return next((l for l in LOANS if l.book_id == book_id), None)
+
+
+def lend(book_id, member_id):
+    """Lend a book and return the loan."""
+    loan = Loan(book_id, member_id)
+    LOANS.append(loan)
+    return loan
+
+
+def give_back(book_id):
+    """End the book's loan and return it."""
+    loan = find_loan(book_id)
+    LOANS.remove(loan)
+    return loan
