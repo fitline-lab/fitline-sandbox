@@ -408,6 +408,61 @@ def authors():
     return [(name, count) for _, (name, count) in sorted(found.items())]
 
 
+# What each member owes, in cents: {member id: cents}. Only the members who
+# owe more than 0 have a key.
+OWES = {}
+STORES.append(OWES)
+
+
+def owed(member_id):
+    """What the member owes, in cents: 0 when nothing."""
+    return OWES.get(member_id, 0)
+
+
+def add_fine(member_id, cents):
+    """The member owes cents more. Nothing is added for 0."""
+    if cents > 0:
+        OWES[member_id] = owed(member_id) + cents
+
+
+def fine_for(due, on):
+    """The fine in cents for a book due on due and returned on on: a day per late
+    day, at most config.MAX_FINE. 0 when it is not late."""
+    late_days = (on - due).days
+    if late_days <= 0:
+        return 0
+    return min(late_days * config.FINE_PER_DAY, config.MAX_FINE)
+
+
+def pay(member_id, amount):
+    """Take amount cents off what the member owes and return what is left.
+
+    ValueError when there is no such member, when amount is not a whole number
+    above 0, or when amount is more than the member owes.
+    """
+    if find_member(member_id) is None:
+        raise ValueError("no such member")
+    if isinstance(amount, float) and amount.is_integer():
+        amount = int(amount)
+    if isinstance(amount, bool) or not isinstance(amount, int) or amount < 1:
+        raise ValueError("amount must be a whole number above 0")
+    if amount > owed(member_id):
+        raise ValueError("that is more than the member owes")
+    left = owed(member_id) - amount
+    if left:
+        OWES[member_id] = left
+    else:
+        OWES.pop(member_id, None)
+    return left
+
+
+def fines():
+    """(member, cents) for the members who owe more than 0: the most first, equal
+    ones by id."""
+    owing = [(m, OWES[m.id]) for m in MEMBERS if OWES.get(m.id, 0) > 0]
+    return sorted(owing, key=lambda item: (-item[1], item[0].id))
+
+
 @dataclass
 class LogEntry:
     number: int

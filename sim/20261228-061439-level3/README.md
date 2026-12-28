@@ -26,11 +26,15 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /members`: add a member.
 - `POST /members/email`: set a member email address.
 - `GET /loans`: the books that are out.
-- `POST /loans`: lend a book.
-- `POST /returns`: take a book back.
+- `POST /loans`: lend a book (`on` is the day lent, today by default).
+- `POST /loans/renew`: move a loan's due day later (`book_id`).
+- `GET /loans/overdue`: the overdue loans, `?on=DATE` (today by default).
+- `POST /returns`: take a book back (`on` is the day returned, today by default; answers the `fine` for a late return).
 - `GET /history`: list loan history, optionally filtered by member or book.
 - `GET /stats`: show library loan statistics and popular books.
 - `POST /members/suspend`: suspend a member (`suspended` false ends it).
+- `GET /fines`: the members who owe money, the most first.
+- `POST /payments`: pay off part of a member's fine (`member_id`, `amount` in cents).
 - `GET /holds?book_id=N`: the queue of holds on a book, the oldest first.
 - `POST /holds`: wait for a book that is out (`book_id`, `member_id`).
 - `POST /holds/cancel`: give up a hold (`book_id`, `member_id`).
@@ -62,6 +66,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
+- `fines`: list the members who owe money, the most first.
+- `pay MEMBER_ID AMOUNT`: pay off part of a member's fine (amount in cents).
 - `log [books|members|loans]`: show the log, newest first.
 - `clear-log`: empty the log.
 - `holds BOOK_ID`: list the holds on a book, the next one first.

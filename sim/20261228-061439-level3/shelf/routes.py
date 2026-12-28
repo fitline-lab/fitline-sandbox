@@ -28,6 +28,7 @@ def member_json(member):
         "email": member.email,
         "suspended": models.is_suspended(member.id),
         "loans": models.count_loans(member.id),
+        "owes": models.owed(member.id),
     }
 
 
@@ -314,7 +315,10 @@ def create_return(body, query):
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
     loan = models.give_back(book_id, returned)
+    fine = models.fine_for(loan.due, loan.returned)
+    models.add_fine(loan.member_id, fine)
     answer = loan_json(loan)
+    answer["fine"] = fine
     waiting = models.holds_on(book_id)
     answer["next_member"] = waiting[0].member_id if waiting else None
     return 200, answer
@@ -399,6 +403,23 @@ def list_stats(body, query):
     }
 
 
+def list_fines(body, query):
+    return 200, [{"member_id": m.id, "name": m.name, "owes": owes}
+                 for m, owes in models.fines()]
+
+
+def create_payment(body, query):
+    body = body or {}
+    member_id = body.get("member_id")
+    try:
+        models.pay(member_id, body.get("amount"))
+    except ValueError as err:
+        message = str(err)
+        status = 404 if message == "no such member" else 400
+        return status, {"error": message}
+    return 200, member_json(models.find_member(member_id))
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/log", list_log),
@@ -425,6 +446,8 @@ ROUTES = [
     ("GET", "/history", list_history),
     ("GET", "/stats", list_stats),
     ("POST", "/members/suspend", suspend_member),
+    ("GET", "/fines", list_fines),
+    ("POST", "/payments", create_payment),
     ("GET", "/holds", list_holds),
     ("POST", "/holds", create_hold),
     ("POST", "/holds/cancel", cancel_hold),
