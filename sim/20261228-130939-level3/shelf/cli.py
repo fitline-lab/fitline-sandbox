@@ -172,6 +172,44 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def references_command(args, out):
+    books = [book for book in models.BOOKS if book.reference]
+    if not books:
+        print("no reference books", file=out)
+    else:
+        for book in books:
+            line = "%d  %s, by %s (reference)" % (book.id, book.title, book.author)
+            print(line, file=out)
+
+
+def reference_command(args, out):
+    return change_reference_command(args, out, True)
+
+
+def unreference_command(args, out):
+    return change_reference_command(args, out, False)
+
+
+def change_reference_command(args, out, reference):
+    if not args:
+        print("id is needed", file=out)
+        return 1
+    try:
+        book_id = int(args[0])
+    except ValueError:
+        print("no such book", file=out)
+        return 1
+    try:
+        models.set_reference(book_id, reference)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    if reference:
+        print("book %d stays in the library" % book_id, file=out)
+    else:
+        print("book %d can be lent" % book_id, file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "references": (references_command, "list the reference books"),

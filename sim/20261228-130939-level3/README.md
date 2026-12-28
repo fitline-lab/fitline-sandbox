@@ -12,6 +12,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /books/damaged`: the damaged books.
 - `POST /books/repair`: repair a book.
 - `POST /books`: add a book.
+- `POST /books/reference`: make a book reference-only or lendable again.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
@@ -27,6 +28,9 @@ Run `python3 -m shelf.cli <command>`.
 - `books`: list the books.
 - `damaged`: list damaged books.
 - `repair ID`: repair a book.
+- `reference ID`: make a book stay in the library.
+- `unreference ID`: make a book lendable again.
+- `references`: list the reference books.
 - `members`: list the members.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.

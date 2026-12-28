@@ -54,6 +54,20 @@ def add_book(title, author, isbn=None):
     return book
 
 
+def set_reference(book_id, reference=True):
+    """Mark a book as reference-only, or make it lendable again."""
+    book = find_book(book_id)
+    if book is None:
+        raise ValueError("no such book")
+    if reference and find_loan(book_id) is not None:
+        raise ValueError("the book is out")
+    if reference and not book.reference:
+        if sum(b.reference for b in BOOKS) >= config.MAX_REFERENCE_BOOKS:
+            raise ValueError("too many reference books")
+    book.reference = reference
+    return book
+
+
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
