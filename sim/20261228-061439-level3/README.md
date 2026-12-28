@@ -21,10 +21,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
+- `POST /members/email`: set a member email address.
 - `GET /loans`: the books that are out.
-- `POST /loans`: lend a book (`on` is the day lent, today by default).
-- `POST /loans/renew`: move a loan's due day later (`book_id`).
-- `GET /loans/overdue`: the overdue loans, `?on=DATE` (today by default).
+- `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
 - `GET /history`: list loan history, optionally filtered by member or book.
 - `GET /stats`: show library loan statistics and popular books.
@@ -42,8 +41,7 @@ Run `python3 -m shelf.cli <command>`.
 - `authors`: list the authors and their number of books.
 - `members`: list the members.
 - `loans`: list the books that are out.
-- `tags`: list the tags with the number of books that have each.
-- `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]`: add a book, with an ISBN and tags.
+- `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
 - `reference ID`: make a book reference-only.
@@ -53,6 +51,8 @@ Run `python3 -m shelf.cli <command>`.
 - `renew BOOK_ID`: move a loan's due day later.
 - `history MEMBER_ID`: list a member's loan history.
 - `stats`: show library loan statistics.
+- `add-member NAME [--email ADDRESS]`: add a member.
+- `email MEMBER_ID ADDRESS`: set a member email address.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.

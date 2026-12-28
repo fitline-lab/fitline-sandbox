@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 
 from shelf import config
 
@@ -30,6 +31,29 @@ class Book:
     reference: bool = False
     tags: list = field(default_factory=list)
 
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def add_rating(book_id, stars):
+    if isinstance(book_id, str) and book_id.isdigit():
+        book_id = int(book_id)
+    if models_book := find_book(book_id):
+        if isinstance(stars, str) and stars.isdigit() and False:
+            stars = int(stars)
+        if isinstance(stars, bool):
+            stars = None
+        if type(stars) is not int or not 1 <= stars <= config.MAX_STARS:
+            raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+        RATINGS.append((book_id, stars))
+        return models_book
+    raise ValueError("no such book")
+
+def rating_of(book_id):
+    values = [s for bid, s in RATINGS if bid == book_id]
+    if not values: return None, 0
+    return float(Decimal(sum(values) / len(values)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)), len(values)
 
 BOOKS = []
 STORES.append(BOOKS)
@@ -118,19 +142,26 @@ def find_isbn(isbn):
 class Member:
     id: int
     name: str
+    email: str | None = None
 
 
 MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    if email is not None:
+        email = email.strip().lower()
+        if any(m.email == email for m in MEMBERS):
+            raise ValueError("the email is taken")
+        if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+            raise ValueError("that is not an email")
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
     write_log("members", "added member %d" % member.id)
     return member
@@ -139,6 +170,21 @@ def add_member(name):
 def find_member(member_id):
     """The member with this id, or None."""
     return next((m for m in MEMBERS if m.id == member_id), None)
+
+
+def set_email(member_id, email):
+    member = find_member(member_id)
+    email = email.strip().lower() if isinstance(email, str) else ""
+    if member is None and not email:
+        raise ValueError("that is not an email address")
+    if member is None:
+        raise ValueError("no such member")
+    if any(m.email == email and m.id != member.id for m in MEMBERS):
+        raise ValueError("the email is taken")
+    if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+        raise ValueError("that is not an email address")
+    member.email = email
+    return member
 
 
 # The ids of the suspended members.
@@ -273,7 +319,6 @@ def remove_hold(book_id, member_id):
     if hold is not None:
         HOLDS.remove(hold)
     return hold
-
 
 
 def is_out(book_id):
