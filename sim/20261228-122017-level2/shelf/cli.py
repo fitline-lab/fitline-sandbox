@@ -8,13 +8,18 @@ from shelf import models
 SORTS = ("title", "author")
 
 
+def add_book_annotations(book, line):
+    if book.damage is not None:
+        line += " (damaged)"
+    return line
+
+
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
         if models.is_out(book.id):
             line += " (out)"
-        if book.damage is not None:
-            line += " (damaged)"
+        line = add_book_annotations(book, line)
         print(line, file=out)
 
 
