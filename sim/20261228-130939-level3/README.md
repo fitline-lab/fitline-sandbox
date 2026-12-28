@@ -25,6 +25,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
+
 ## Commands
 
 Run `python3 -m shelf.cli <command>`.
@@ -41,6 +42,7 @@ Run `python3 -m shelf.cli <command>`.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
+
 ## Tests
 
     python3 -m unittest discover -s tests -t .
