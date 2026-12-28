@@ -187,11 +187,17 @@ def count_loans(member_id):
 
 
 def lend(book_id, member_id, on=None):
-    """Lend a book and return the loan. on is the day lent (YYYY-MM-DD); today by default."""
+    """Lend a book and return the loan. on is the day lent (YYYY-MM-DD); today by default.
+
+    The member's hold on the book, if any, ends.
+    """
     lent = parse_date(on) if on is not None else today()
     due = lent + timedelta(days=config.LOAN_DAYS)
     loan = Loan(book_id, member_id, lent.isoformat(), due.isoformat(), 0)
     LOANS.append(loan)
+    hold = find_hold(book_id, member_id)
+    if hold is not None:
+        HOLDS.remove(hold)
     write_log("loans", "lent book %d to member %d" % (book_id, member_id))
     return loan
 
@@ -267,6 +273,43 @@ def debtors():
     """The members who owe more than 0, the most first, equal ones by id."""
     owing = [m for m in MEMBERS if m.owes > 0]
     return sorted(owing, key=lambda m: (-m.owes, m.id))
+
+
+@dataclass
+class Hold:
+    book_id: int
+    member_id: int
+
+
+# Holds of one book form a queue; the oldest comes first in the list.
+HOLDS = []
+STORES.append(HOLDS)
+
+
+def holds_for(book_id):
+    """The queue of holds on this book, the oldest first."""
+    return [h for h in HOLDS if h.book_id == book_id]
+
+
+def find_hold(book_id, member_id):
+    """The member's hold on this book, or None."""
+    return next((h for h in HOLDS if h.book_id == book_id and h.member_id == member_id), None)
+
+
+def count_holds(member_id):
+    """How many holds the member has now."""
+    return sum(1 for h in HOLDS if h.member_id == member_id)
+
+
+def add_hold(book_id, member_id):
+    """Put the member at the back of the book's queue and return the hold."""
+    hold = Hold(book_id, member_id)
+    HOLDS.append(hold)
+    return hold
+
+
+def remove_hold(hold):
+    HOLDS.remove(hold)
 
 
 class NoSuchBook(ValueError):
