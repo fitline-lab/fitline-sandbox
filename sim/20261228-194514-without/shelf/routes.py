@@ -12,6 +12,8 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "rating": book.rating,
+        "ratings": book.ratings,
     }
 
 
@@ -31,9 +33,33 @@ def loan_json(loan):
 
 def list_books(body, query):
     books = list(models.BOOKS)
+    if "min_rating" in query:
+        try:
+            min_rating = int(query["min_rating"])
+        except ValueError:
+            min_rating = None
+        if not models.is_stars(min_rating):
+            return 400, {"error": "min_rating must be a number from 1 to %d" % config.MAX_STARS}
+        books = [b for b in books if b.rating is not None and b.rating >= min_rating]
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * config.PAGE_SIZE
     return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+
+
+def rate_book(body, query):
+    body = body or {}
+    stars = body.get("stars")
+    if not models.is_stars(stars):
+        return 400, {"error": "stars must be a number from 1 to %d" % config.MAX_STARS}
+    book = models.find_book(body.get("id"))
+    if book is None:
+        return 404, {"error": "no such book"}
+    book.stars.append(stars)
+    return 200, book_json(book)
+
+
+def top_books(body, query):
+    return 200, [book_json(b) for b in models.top_books()]
 
 
 def create_book(body, query):
@@ -94,6 +120,8 @@ def create_return(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("POST", "/books/rate", rate_book),
+    ("GET", "/books/top", top_books),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
     ("GET", "/loans", list_loans),

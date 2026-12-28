@@ -2,18 +2,44 @@
 
 import sys
 
-from shelf import models
+from shelf import models, routes
 
 
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.rating is not None:
+            line += " *%.1f" % book.rating
         print(line, file=out)
 
 
 def books_command(args, out):
     books = list(models.BOOKS)
     print_books(books, out)
+
+
+def top_command(args, out):
+    books = models.top_books()
+    if not books:
+        print("no rated books", file=out)
+        return
+    print_books(books, out)
+
+
+def rate_command(args, out):
+    def number(text):
+        # Keep the text when it is not a whole number; the route refuses it.
+        try:
+            return int(text)
+        except (TypeError, ValueError):
+            return text
+
+    book_id, stars = (list(args) + [None, None])[:2]
+    status, data = routes.rate_book({"id": number(book_id), "stars": number(stars)}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("book %d rated %.1f" % (data["id"], data["rating"]), file=out)
 
 
 def members_command(args, out):
@@ -50,6 +76,8 @@ def add_member_command(args, out):
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
+    "top": (top_command, "list the best rated books"),
+    "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
