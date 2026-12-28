@@ -15,12 +15,16 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
+- `GET /authors`: each author and the number of books, by name.
+- `GET /books` also takes `q` (title or author contains it), `sort` (`title` or `author`), `available` (`yes` or `no`) and `per_page` (1 to 50).
 
 ## Commands
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books.
+- `books`: list the books. Options: `--sort title|author`, `--available`.
+- `search WORDS...`: find books whose title or author contains the words.
+- `authors`: list the authors and how many books each has.
 - `members`: list the members.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR`: add a book.
