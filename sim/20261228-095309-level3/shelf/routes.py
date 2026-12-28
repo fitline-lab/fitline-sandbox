@@ -263,9 +263,42 @@ def create_loan(body, query):
         return 409, {"error": "the member is suspended"}
     if models.loans_of(member_id) >= config.MAX_LOANS:
         return 409, {"error": "the member has too many loans"}
+    if models.next_holder(book_id) not in (None, member_id):
+        return 409, {"error": "the book is on hold for another member"}
     loan = models.lend(book_id, member_id)
     models.date_loan(loan, day)
+    models.drop_hold(book_id, member_id)
     return 201, loan_json(loan)
+
+
+def create_hold(body, query):
+    body = body or {}
+    book_id, member_id = body.get("book_id"), body.get("member_id")
+    if book_id is None or member_id is None:
+        return 400, {"error": "book_id and member_id are needed"}
+    try:
+        position = models.place_hold(book_id, member_id)
+    except LookupError as err:
+        return 404, {"error": err.args[0]}
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 201, {"book_id": book_id, "member_id": member_id, "position": position}
+
+
+def list_holds(body, query):
+    book_id = query.get("book_id", "")
+    book = models.find_book(int(book_id)) if book_id.isdigit() else None
+    if book is None:
+        return 404, {"error": "no such book"}
+    return 200, [{"book_id": book.id, "member_id": m, "position": i}
+                 for i, m in enumerate(models.holders(book.id), 1)]
+
+
+def cancel_hold(body, query):
+    body = body or {}
+    if not models.drop_hold(body.get("book_id"), body.get("member_id")):
+        return 404, {"error": "no such hold"}
+    return 200, {"book_id": body["book_id"], "member_id": body["member_id"]}
 
 
 def create_return(body, query):
@@ -285,6 +318,7 @@ def create_return(body, query):
     answer = loan_json(loan)
     if damage is not None:
         models.find_book(book_id).damage = damage
+    answer["next_member"] = models.next_holder(book_id)
     return 200, answer
 
 
@@ -311,4 +345,7 @@ ROUTES = [
     ("POST", "/log/clear", clear_log),
     ("POST", "/books/repair", repair_book),
     ("GET", "/books/damaged", list_damaged),
+    ("POST", "/holds", create_hold),
+    ("GET", "/holds", list_holds),
+    ("POST", "/holds/cancel", cancel_hold),
 ]
