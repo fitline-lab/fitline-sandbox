@@ -16,8 +16,10 @@ _DATE_TEXT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 def reset():
     """Empty every store. Tests call this first."""
+    global _last_log_number
     for store in STORES:
         store.clear()
+    _last_log_number = 0
 
 
 def today():
@@ -92,6 +94,7 @@ def add_book(title, author, isbn=None, tags=None):
     tags = normalize_tags(tags)
     book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=tags)
     BOOKS.append(book)
+    write_log("books", "added book %d" % book.id)
     return book
 
 
@@ -140,6 +143,7 @@ def add_member(name, email=None):
             raise ValueError("the email is taken")
     member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
+    write_log("members", "added member %d" % member.id)
     return member
 
 
@@ -201,6 +205,7 @@ def lend(book_id, member_id, on=None):
     loan = Loan(book_id, member_id, lent.isoformat(), due.isoformat(), 0)
     LOANS.append(loan)
     HISTORY.append(LoanHistory(book_id, member_id, loan.lent))
+    write_log("loans", "lent book %d to member %d" % (book_id, member_id))
     return loan
 
 
@@ -242,6 +247,7 @@ def give_back(book_id, on=None):
     record = next(h for h in reversed(HISTORY)
                   if h.book_id == book_id and h.returned is None)
     record.returned = returned.isoformat()
+    write_log("loans", "book %d came back" % book_id)
     return loan
 
 
@@ -333,3 +339,37 @@ def author_counts():
     for book in BOOKS:
         counts[book.author] = counts.get(book.author, 0) + 1
     return sorted(counts.items(), key=lambda item: (item[0].casefold(), item[0]))
+
+
+@dataclass
+class LogEntry:
+    number: int
+    kind: str  # "books", "members" or "loans"
+    what: str
+
+
+LOG_KINDS = ("books", "members", "loans")
+LOG = []
+STORES.append(LOG)
+_last_log_number = 0
+
+
+def write_log(kind, what):
+    """Add an entry to the log, keeping only the newest config.LOG_LIMIT."""
+    global _last_log_number
+    _last_log_number += 1
+    LOG.append(LogEntry(_last_log_number, kind, what))
+    while len(LOG) > config.LOG_LIMIT:
+        del LOG[0]
+
+
+def log_entries(kind=None):
+    """The log entries, newest first; only those of this kind when kind is given."""
+    return [e for e in reversed(LOG) if kind is None or e.kind == kind]
+
+
+def clear_log():
+    """Empty the log and return how many entries it had. Numbers go on."""
+    count = len(LOG)
+    LOG.clear()
+    return count
