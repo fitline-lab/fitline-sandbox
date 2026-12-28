@@ -1,6 +1,6 @@
 """Data classes and the in-memory stores."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from shelf import config
 

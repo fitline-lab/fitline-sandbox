@@ -73,6 +73,15 @@ def create_book(body, query):
     return 201, book_json(book)
 
 
+def list_tags(body, query):
+    counts = {}
+    for book in models.BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    ordered = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    return 200, [{"tag": tag, "books": n} for tag, n in ordered]
+
+
 def find_book_by_isbn(body, query):
     book = models.find_isbn(query.get("isbn"))
     if book is None:
@@ -188,6 +197,7 @@ def list_damaged(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("GET", "/tags", list_tags),
     ("GET", "/authors", list_authors),
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),

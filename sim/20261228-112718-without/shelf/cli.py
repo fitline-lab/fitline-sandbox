@@ -2,7 +2,7 @@
 
 import sys
 
-from shelf import models
+from shelf import models, routes
 
 
 def print_books(books, out):
@@ -66,6 +66,12 @@ def search_command(args, out):
     if not books:
         print("no books found", file=out)
     print_books(books, out)
+
+
+def tags_command(args, out):
+    _, items = routes.list_tags(None, {})
+    for item in items:
+        print("%s  %d" % (item["tag"], item["books"]), file=out)
 
 
 def authors_command(args, out):
@@ -176,7 +182,6 @@ COMMANDS = {
     "books": (books_command, "list the books: books [--sort title|author] [--available]"),
     "damaged": (damaged_command, "list damaged books"),
     "repair": (repair_command, "repair a book: repair ID"),
-    "tags": (tags_command, "list the tags in use and how many books have each"),
     "search": (search_command, "find the books whose title or author has WORDS: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
