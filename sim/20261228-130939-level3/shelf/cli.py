@@ -5,12 +5,16 @@ import sys
 from shelf import models
 
 
+def print_book(book, out):
+    line = "%d  %s, by %s" % (book.id, book.title, book.author)
+    if book.reference:
+        line += " (reference)"
+    print(line, file=out)
+
+
 def print_books(books, out):
     for book in books:
-        line = "%d  %s, by %s" % (book.id, book.title, book.author)
-        if book.reference:
-            line += " (reference)"
-        print(line, file=out)
+        print_book(book, out)
 
 
 def books_command(args, out):
