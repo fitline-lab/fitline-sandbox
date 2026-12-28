@@ -8,12 +8,42 @@ from shelf import models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if models.is_out(book.id):
+            line += " (out)"
         print(line, file=out)
 
 
 def books_command(args, out):
-    books = list(models.BOOKS)
+    sort, available = None, None
+    args = list(args)
+    while args:
+        word = args.pop(0)
+        if word == "--sort":
+            sort = args.pop(0) if args else ""
+        elif word.startswith("--sort="):
+            sort = word[len("--sort="):]
+        elif word == "--available":
+            available = True
+        else:
+            print("unknown option: %s" % word, file=out)
+            return 2
+    if sort is not None and sort not in ("title", "author"):
+        print("sort must be title or author", file=out)
+        return 1
+    print_books(models.select_books(sort=sort, available=available), out)
+
+
+def search_command(args, out):
+    books = models.select_books(text=" ".join(args))
+    if not books:
+        print("no books found", file=out)
+        return 0
     print_books(books, out)
+
+
+def authors_command(args, out):
+    for name, count in models.authors():
+        print("%s  %d" % (name, count), file=out)
 
 
 def members_command(args, out):
@@ -96,7 +126,10 @@ def add_member_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books"),
+    "books": (books_command,
+              "list the books: books [--sort title|author] [--available]"),
+    "search": (search_command, "find books by title or author: search WORDS..."),
+    "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
