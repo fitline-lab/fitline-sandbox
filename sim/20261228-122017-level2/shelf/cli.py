@@ -16,6 +16,12 @@ def add_book_annotations(book, line):
 
 def add_rating_annotation(book, line):
     """Leave rating output in a separate annotation hook for merge safety."""
+    try:
+        rating = models.book_rating(book)
+    except AttributeError:
+        rating = None
+    if rating is not None:
+        line += " *%.1f" % rating
     return line
 
 
