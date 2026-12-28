@@ -29,11 +29,15 @@ def add_rating_annotation(book, line):
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
-        if models.is_out(book.id):
-            line += " (out)"
-        line = add_book_annotations(book, line)
-        line = add_rating_annotation(book, line)
+        line = annotate_book_line(book, line)
         print(line, file=out)
+
+
+def annotate_book_line(book, line):
+    if models.is_out(book.id):
+        line += " (out)"
+    line = add_book_annotations(book, line)
+    return add_rating_annotation(book, line)
 
 
 def books_command(args, out):
