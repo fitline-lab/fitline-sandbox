@@ -20,6 +20,8 @@ def member_json(member):
     return {
         "id": member.id,
         "name": member.name,
+        "suspended": member.suspended,
+        "loans": models.loan_count(member.id),
     }
 
 
@@ -58,6 +60,8 @@ def find_isbn(body, query):
 
 def list_members(body, query):
     members = list(models.MEMBERS)
+    if query.get("suspended") == "yes":
+        members = [m for m in members if m.suspended]
     return 200, [member_json(m) for m in members]
 
 
@@ -68,6 +72,18 @@ def create_member(body, query):
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, member_json(member)
+
+
+def suspend_member(body, query):
+    body = body or {}
+    member_id = body.get("id")
+    if member_id is None:
+        return 400, {"error": "id is needed"}
+    member = models.find_member(member_id)
+    if member is None:
+        return 404, {"error": "no such member"}
+    suspended = bool(body.get("suspended", True))
+    return 200, member_json(models.set_suspended(member, suspended))
 
 
 def list_loans(body, query):
@@ -90,6 +106,11 @@ def create_loan(body, query):
         return 400, {"error": str(err)}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
+    member = models.find_member(member_id)
+    if member.suspended:
+        return 409, {"error": "the member is suspended"}
+    if models.loan_count(member_id) >= config.MAX_LOANS:
+        return 409, {"error": "the member has too many loans"}
     loan = models.lend(book_id, member_id)
     if on is not None:
         models.set_lent(loan, on)
@@ -143,6 +164,7 @@ ROUTES = [
     ("GET", "/isbn", find_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
+    ("POST", "/members/suspend", suspend_member),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/loans/renew", create_renew),
