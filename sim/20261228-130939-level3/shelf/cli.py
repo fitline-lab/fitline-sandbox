@@ -258,6 +258,7 @@ COMMANDS = {
         "list the books: books [--sort title|author] [--available] [--tag WORD]",
     ),
     "members": (members_command, "list the members"),
+    "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "loans": (loans_command, "list the books that are out"),
     "tags": (tags_command, "list the tags in use and how many books have each"),
     "add-book": (
@@ -273,7 +274,6 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
-    "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
     "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
 }
