@@ -25,6 +25,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans/renew`: renew a loan, moving its due day `LOAN_DAYS` later.
 - `GET /loans/overdue`: the loans past their due day (`?on=DATE`, default today).
 - `POST /returns`: take a book back.
+- `GET /holds?book_id=N`: the queue of holds on a book, the oldest first.
+- `POST /holds`: wait for a book that is out, `{"book_id", "member_id"}`.
+- `POST /holds/cancel`: stop waiting for a book, `{"book_id", "member_id"}`.
 - `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to 5.
 - `GET /books/top`: the best rated books (`config.TOP_COUNT` of them).
 - `GET /books?min_rating=N`: only the books rated N stars or more.
@@ -57,6 +60,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
+- `holds BOOK_ID`: list the holds on a book.
+- `hold BOOK_ID MEMBER_ID`: wait for a book that is out.
 
 ## Tests
 

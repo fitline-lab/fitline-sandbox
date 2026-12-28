@@ -170,6 +170,62 @@ def suspend_member(body, query):
     return 200, member_json(models.set_suspended(member, suspended))
 
 
+def hold_json(book_id, member_id, position):
+    return {
+        "book_id": book_id,
+        "member_id": member_id,
+        "position": position,
+    }
+
+
+def list_holds(body, query):
+    try:
+        book = models.find_book(int(query.get("book_id", "")))
+    except ValueError:
+        book = None
+    if book is None:
+        return 404, {"error": "no such book"}
+    queue = models.holds_for(book.id)
+    return 200, [hold_json(h.book_id, h.member_id, i) for i, h in enumerate(queue, 1)]
+
+
+def create_hold(body, query):
+    body = body or {}
+    book_id, member_id = body.get("book_id"), body.get("member_id")
+    if book_id is None or member_id is None:
+        return 400, {"error": "book_id and member_id are needed"}
+    if models.find_book(book_id) is None:
+        return 404, {"error": "no such book"}
+    member = models.find_member(member_id)
+    if member is None:
+        return 404, {"error": "no such member"}
+    loan = models.find_loan(book_id)
+    if loan is None and not models.holds_for(book_id):
+        return 409, {"error": "the book is available"}
+    if loan is not None and loan.member_id == member_id:
+        return 409, {"error": "the member has the book"}
+    if models.find_hold(book_id, member_id) is not None:
+        return 409, {"error": "already on hold"}
+    if member.suspended:
+        return 409, {"error": "the member is suspended"}
+    if models.holds_of(member_id) >= config.MAX_HOLDS:
+        return 409, {"error": "the member has too many holds"}
+    models.add_hold(book_id, member_id)
+    position = models.position_of(book_id, member_id)
+    return 201, hold_json(book_id, member_id, position)
+
+
+def cancel_hold(body, query):
+    body = body or {}
+    book_id, member_id = body.get("book_id"), body.get("member_id")
+    if book_id is None or member_id is None:
+        return 400, {"error": "book_id and member_id are needed"}
+    if models.find_hold(book_id, member_id) is None:
+        return 404, {"error": "no such hold"}
+    models.remove_hold(book_id, member_id)
+    return 200, {"book_id": book_id, "member_id": member_id}
+
+
 def list_loans(body, query):
     return 200, [loan_json(l) for l in models.LOANS]
 
@@ -192,11 +248,15 @@ def create_loan(body, query):
         return 409, {"error": "the book is out"}
     if models.find_book(book_id).damage is not None:
         return 409, {"error": "the book is damaged"}
+    queue = models.holds_for(book_id)
+    if queue and queue[0].member_id != member_id:
+        return 409, {"error": "the book is on hold for another member"}
     member = models.find_member(member_id)
     if member.suspended:
         return 409, {"error": "the member is suspended"}
     if models.loan_count(member_id) >= config.MAX_LOANS:
         return 409, {"error": "the member has too many loans"}
+    models.remove_hold(book_id, member_id)
     loan = models.lend(book_id, member_id)
     if on is not None:
         models.set_lent(loan, on)
@@ -262,6 +322,8 @@ def create_return(body, query):
     loan = models.give_back(book_id, damage)
     models.write_log("loans", "book %d came back" % book_id)
     answer = loan_json(loan)
+    queue = models.holds_for(book_id)
+    answer["next_member"] = queue[0].member_id if queue else None
     return 200, answer
 
 
@@ -348,4 +410,7 @@ ROUTES = [
     ("GET", "/books/top", top_books),
     ("POST", "/books/rate", rate_book),
     ("GET", "/authors", list_authors),
+    ("GET", "/holds", list_holds),
+    ("POST", "/holds", create_hold),
+    ("POST", "/holds/cancel", cancel_hold),
 ]
