@@ -11,10 +11,14 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /books`: the books, a page at a time. Query: `q=TEXT` (title or author contains it), `sort=title|author`, `available=yes|no`, `tag=WORD` (only the books with that tag), `per_page=N` (1 to 50), `page=N`.
 - `POST /books`: add a book, with an optional `"isbn"` and an optional `"tags"` list of words.
 - `GET /tags`: the tags in use, with the number of books that have each one.
+- `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to 5.
+- `GET /books/top`: the best rated books.
 - `GET /authors`: the authors, with their number of books.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members (`?suspended=yes` gives only the suspended ones).
 - `POST /members`: add a member.
+- `POST /members/email`: set a member's email address.
+- `GET /members?email=ADDRESS`: find a member by email address.
 - `POST /members/suspend`: suspend a member (`{"id", "suspended"}`; `suspended` defaults to true, false lifts the suspension).
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book (`on` is the day lent, today by default).
@@ -36,8 +40,11 @@ Run `python3 -m shelf.cli <command>`.
 - `loans`: list the books that are out.
 - `tags`: list the tags with the number of books that have each one.
 - `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]...`: add a book, with an optional ISBN and any number of tags.
+- `top`: list the best rated books.
+- `rate BOOK_ID STARS`: rate a book, stars from 1 to 5.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
+- `email MEMBER_ID ADDRESS`: set a member's email address.
 - `overdue [DATE]`: list the loans whose due day is before DATE (today by default).
 - `renew BOOK_ID`: renew a loan and print its new due day.
 

@@ -23,6 +23,19 @@ class Book:
     author: str
     isbn: str | None = None
     tags: list = field(default_factory=list)
+    stars: list = field(default_factory=list)
+
+    @property
+    def rating(self):
+        """The average of the stars, to one decimal; None without any."""
+        if not self.stars:
+            return None
+        return round(sum(self.stars) / len(self.stars), 1)
+
+    @property
+    def ratings(self):
+        """How many ratings the book got."""
+        return len(self.stars)
 
 
 BOOKS = []
@@ -73,7 +86,7 @@ def add_book(title, author, isbn=None, tags=()):
     if isbn is not None and find_isbn(isbn) is not None:
         raise ValueError("the isbn is taken")
     words = clean_tags(tags)
-    book = Book(len(BOOKS) + 1, title, author, isbn, words)
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=words)
     BOOKS.append(book)
     return book
 
@@ -81,6 +94,22 @@ def add_book(title, author, isbn=None, tags=()):
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
+
+
+def is_stars(value):
+    """True when value is a whole number from 1 to config.MAX_STARS."""
+    return type(value) is int and 1 <= value <= config.MAX_STARS
+
+
+def rated_books():
+    """The books that have a rating, best first; equal ratings by id."""
+    rated = [b for b in BOOKS if b.rating is not None]
+    return sorted(rated, key=lambda b: (-b.rating, b.id))
+
+
+def top_books():
+    """The config.TOP_COUNT best rated books."""
+    return rated_books()[:config.TOP_COUNT]
 
 
 # The fields a book can be sorted by.
@@ -140,6 +169,7 @@ def tag_counts():
 class Member:
     id: int
     name: str
+    email: str = None
     suspended: bool = False
 
 
@@ -147,13 +177,37 @@ MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def normalize_email(email):
+    """Validate and normalize an email address."""
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    if (len(email) > config.MAX_EMAIL_LENGTH or email.count("@") != 1 or
+            any(char.isspace() for char in email)):
+        raise ValueError("that is not an email address")
+    local, domain = email.split("@")
+    if not local or not domain:
+        raise ValueError("that is not an email address")
+    return email
+
+
+def _check_email(email, excluding=None):
+    if email is None:
+        return None
+    email = normalize_email(email)
+    if any(m.email == email and m is not excluding for m in MEMBERS):
+        raise ValueError("the email is taken")
+    return email
+
+
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    email = _check_email(email)
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
     return member
 
@@ -162,6 +216,10 @@ def find_member(member_id):
     """The member with this id, or None."""
     return next((m for m in MEMBERS if m.id == member_id), None)
 
+
+def set_member_email(member, email):
+    member.email = _check_email(email, excluding=member)
+    return member
 
 def set_suspended(member_id, suspended):
     """Suspend or unsuspend the member and return them, or None when there is no such member."""
