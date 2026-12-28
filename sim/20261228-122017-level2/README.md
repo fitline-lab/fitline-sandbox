@@ -8,7 +8,6 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `POST /books/reference`: make a book a reference book or make it lendable.
 - `GET /books`: the books, a page at a time.
 - `POST /books`: add a book.
 - `GET /isbn`: find a book by ISBN.
@@ -35,3 +34,7 @@ Run `python3 -m shelf.cli <command>`.
 ## Tests
 
     python3 -m unittest discover -s tests -t .
+
+## Reference books
+
+- `POST /books/reference`: make a book a reference book or make it lendable.
