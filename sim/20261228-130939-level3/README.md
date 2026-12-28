@@ -23,14 +23,14 @@ A small home library: books, members and loans. See `SPEC.md`.
 Run `python3 -m shelf.cli <command>`.
 
 - `books`: list the books.
+- `reference ID`: make a book stay in the library.
+- `unreference ID`: make a book lendable again.
+- `references`: list the reference books.
 - `members`: list the members.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
-- `reference ID`: make a book stay in the library.
-- `unreference ID`: make a book lendable again.
-- `references`: list the reference books.
 
 ## Tests
 
