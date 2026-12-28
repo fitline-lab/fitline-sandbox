@@ -24,12 +24,13 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /members`: add a member.
 - `POST /members/suspend`: suspend a member, or end the suspension with `"suspended": false`.
 - `GET /loans`: the books that are out.
+- `GET /history`: the loans made, latest first, each with `lent` and `returned` (null while out). `?member_id=N` and `?book_id=N` filter; at most HISTORY_LIMIT.
+- `GET /stats`: the numbers of books, members, loans out now and returns, and `popular`, the books lent most often.
+- `POST /returns` takes an optional `on` (YYYY-MM-DD), the day of the return, today by default.
 - `POST /loans`: lend a book. Optional `on` (YYYY-MM-DD) is the day it is lent, today by default. A loan has `lent`, `due` (LOAN_DAYS after) and `renewals`.
 - `POST /loans/renew`: renew a loan, moving its due day LOAN_DAYS later (at most MAX_RENEWALS times).
 - `GET /loans/overdue`: the loans whose due day is earlier than `?on=DATE` (today by default), earliest due first, each with `days_late`.
-- `POST /returns` takes an optional `on` (YYYY-MM-DD), the day of the return, today by default.
-- `GET /history`: the loans made, latest first, each with `lent` and `returned` (null while out). `?member_id=N` and `?book_id=N` filter; at most HISTORY_LIMIT.
-- `GET /stats`: the numbers of books, members, loans out now and returns, and `popular`, the books lent most often.
+- `POST /returns`: take a book back.
 - `GET /authors`: each author and the number of books, by name.
 - `GET /books` also takes `q` (title or author contains it), `sort` (`title` or `author`), `available` (`yes` or `no`) and `per_page` (1 to 50).
 - `POST /holds`: wait for a book that is out; answers the place in the queue.
