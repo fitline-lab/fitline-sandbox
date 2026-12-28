@@ -141,6 +141,54 @@ def give_back(book_id):
     return loan
 
 
+SORTS = ("title", "author")
+
+
+def select_books(books, q=None, sort=None, available=None):
+    """The books that match, in order.
+
+    books: the books to choose from, for example list(BOOKS).
+    q: text that the title or the author must contain, ignoring case.
+    sort: "title" or "author", ignoring case, equal ones by id; None keeps id order.
+    available: "yes" for books that are not lent, "no" for lent ones; None for all.
+    Raise ValueError when sort or available is not one of the allowed values.
+    """
+    if sort is not None and sort not in SORTS:
+        raise ValueError("sort must be title or author")
+    if available not in (None, "yes", "no"):
+        raise ValueError("available must be yes or no")
+    chosen = sorted(books, key=lambda b: b.id)
+    if q is not None:
+        needle = q.lower()
+        chosen = [b for b in chosen
+                  if needle in b.title.lower() or needle in b.author.lower()]
+    if available is not None:
+        want_out = available == "no"
+        chosen = [b for b in chosen if is_out(b.id) == want_out]
+    if sort is not None:
+        chosen = sorted(chosen, key=lambda b: (getattr(b, sort).lower(), b.id))
+    return chosen
+
+
+def authors():
+    """Each author with the number of books, as (author, count), by name ignoring case.
+
+    The name is the spelling of the author's first book.
+    """
+    counts = {}
+    for book in sorted(BOOKS, key=lambda b: b.id):
+        key = book.author.lower()
+        if key not in counts:
+            counts[key] = [book.author, 0]
+        counts[key][1] += 1
+    return [(name, n) for _, (name, n) in sorted(counts.items())]
+
+
+def is_out(book_id):
+    """True when the book is lent to a member now."""
+    return find_loan(book_id) is not None
+
+
 @dataclass
 class Hold:
     book_id: int
