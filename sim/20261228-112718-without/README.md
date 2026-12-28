@@ -8,29 +8,45 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, a page at a time.
-- `POST /books`: add a book.
+- `GET /books`: the books, a page at a time. Query: `q=TEXT` (title or author
+  contains TEXT, ignoring case), `sort=title|author`, `available=yes|no`,
+  `tag=WORD` (only the books with that tag, ignoring case), `per_page=N` (1 to 50).
+  Each book has `available`.
+- `POST /books`: add a book, with an optional `"tags"` list of words.
+- `GET /tags`: the tags in use, with the number of books that have each.
+- `GET /authors`: each author and the number of books.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
+- `POST /members/email`: set a member email address.
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
 - `POST /books/reference`: make a book a reference book, or make it lendable again.
+- `POST /members/suspend`: suspend a member, or end the suspension with `"suspended": false`.
 
 ## Commands
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books.
+- `books [--sort title|author] [--available] [--tag WORD]`: list the books. A lent book
+  ends with ` (out)`; a book with tags ends with its tags in brackets.
+- `search WORDS...`: list the books whose title or author has the words.
+- `authors`: list the authors and their number of books.
 - `members`: list the members.
 - `loans`: list the books that are out.
-- `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
+- `tags`: list the tags in use, with the number of books that have each.
+- `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book. Add `--tag WORD` after the author, once per tag.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
 - `reference ID`: keep a book in the library.
 - `unreference ID`: make a book lendable.
 - `references`: list the reference books.
+- `add-member NAME [--email ADDRESS]`: add a member.
+- `email MEMBER_ID ADDRESS`: set a member email address.
+- `suspend ID`: suspend a member.
+- `unsuspend ID`: end a member's suspension.
+- `suspended`: list the suspended members.
 
 ## Tests
 

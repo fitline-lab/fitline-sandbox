@@ -1,6 +1,6 @@
 """Data classes and the in-memory stores."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from shelf import config
 
@@ -21,10 +21,34 @@ class Book:
     author: str
     isbn: str | None = None
     reference: bool = False
+    tags: list = field(default_factory=list)
 
 
 BOOKS = []
 STORES.append(BOOKS)
+
+
+def normalize_tags(tags):
+    """Check a list of tags and return it stripped, lower case, without repeats.
+
+    tags is None (no tags) or a list of strings. Raise ValueError when a tag
+    is not a word, or when there are too many different tags.
+    """
+    if tags is None:
+        return []
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    result = []
+    for tag in tags:
+        tag = tag.strip().lower()
+        if (not tag or len(tag) > config.MAX_TAG_LENGTH
+                or any(c.isspace() for c in tag)):
+            raise ValueError("tags must be a list of words")
+        if tag not in result:
+            result.append(tag)
+    if len(result) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return result
 
 
 def normalize_isbn(isbn):
@@ -33,7 +57,7 @@ def normalize_isbn(isbn):
     return str(isbn).replace("-", "").replace(" ", "")
 
 
-def add_book(title, author, isbn=None):
+def add_book(title, author, isbn=None, tags=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
@@ -45,7 +69,8 @@ def add_book(title, author, isbn=None):
             raise ValueError("that is not an isbn")
         if find_isbn(isbn) is not None:
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    tags = normalize_tags(tags)
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=tags)
     BOOKS.append(book)
     return book
 
@@ -75,19 +100,36 @@ def find_isbn(isbn):
 class Member:
     id: int
     name: str
+    email: str = None
+    suspended: bool = False
 
 
 MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def normalize_email(email):
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    if (len(email) > config.MAX_EMAIL_LENGTH or email.count("@") != 1 or
+            any(char.isspace() for char in email) or
+            not all(email.split("@"))):
+        raise ValueError("that is not an email address")
+    return email
+
+
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    if email is not None:
+        email = normalize_email(email)
+        if any(member.email == email for member in MEMBERS):
+            raise ValueError("the email is taken")
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
     return member
 
@@ -95,6 +137,19 @@ def add_member(name):
 def find_member(member_id):
     """The member with this id, or None."""
     return next((m for m in MEMBERS if m.id == member_id), None)
+
+
+def set_member_email(member, email):
+    email = normalize_email(email)
+    if any(other is not member and other.email == email for other in MEMBERS):
+        raise ValueError("the email is taken")
+    member.email = email
+
+
+def set_suspended(member, suspended):
+    """Suspend or unsuspend the member and return the member."""
+    member.suspended = suspended
+    return member
 
 
 @dataclass
@@ -112,6 +167,11 @@ def find_loan(book_id):
     return next((l for l in LOANS if l.book_id == book_id), None)
 
 
+def count_loans(member_id):
+    """How many books the member has out now."""
+    return sum(1 for l in LOANS if l.member_id == member_id)
+
+
 def lend(book_id, member_id):
     """Lend a book and return the loan."""
     loan = Loan(book_id, member_id)
@@ -124,3 +184,38 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+def is_out(book_id):
+    """True when the book is lent to a member now."""
+    return find_loan(book_id) is not None
+
+
+def select_books(text="", sort=None, available=None):
+    """The books that match, in the asked order.
+
+    text: only books whose title or author contains it, ignoring case.
+    sort: None (by id), "title" or "author" (ignoring case, then by id).
+    available: None for all, True for books not lent, False for lent ones.
+    """
+    if sort not in (None, "title", "author"):
+        raise ValueError("sort must be title or author")
+    needle = text.casefold()
+    books = []
+    for book in BOOKS:
+        if needle and needle not in book.title.casefold() and needle not in book.author.casefold():
+            continue
+        if available is not None and is_out(book.id) == available:
+            continue
+        books.append(book)
+    if sort is not None:
+        books.sort(key=lambda b: (getattr(b, sort).casefold(), b.id))
+    return books
+
+
+def author_counts():
+    """(author, number of books) for each author, by name ignoring case."""
+    counts = {}
+    for book in BOOKS:
+        counts[book.author] = counts.get(book.author, 0) + 1
+    return sorted(counts.items(), key=lambda item: (item[0].casefold(), item[0]))
