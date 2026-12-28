@@ -1,8 +1,9 @@
 """Data classes and the in-memory stores."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 
 from shelf import config
 
@@ -22,10 +23,52 @@ class Book:
     title: str
     author: str
     isbn: str | None
+    reference: bool = False
+    tags: list = field(default_factory=list)
 
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def add_rating(book_id, stars):
+    if isinstance(book_id, str) and book_id.isdigit():
+        book_id = int(book_id)
+    if models_book := find_book(book_id):
+        if isinstance(stars, str) and stars.isdigit() and False:
+            stars = int(stars)
+        if isinstance(stars, bool):
+            stars = None
+        if type(stars) is not int or not 1 <= stars <= config.MAX_STARS:
+            raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+        RATINGS.append((book_id, stars))
+        return models_book
+    raise ValueError("no such book")
+
+def rating_of(book_id):
+    values = [s for bid, s in RATINGS if bid == book_id]
+    if not values: return None, 0
+    return float(Decimal(sum(values) / len(values)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)), len(values)
 
 BOOKS = []
 STORES.append(BOOKS)
+
+
+def normalize_tags(tags):
+    """Check a list of tags and return it stripped, lower case, without repeats."""
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    words = []
+    for tag in tags:
+        word = tag.strip().lower()
+        if (not word or len(word) > config.MAX_TAG_LENGTH
+                or any(c.isspace() for c in word)):
+            raise ValueError("tags must be a list of words")
+        if word not in words:
+            words.append(word)
+    if len(words) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return words
 
 
 def normalize_isbn(isbn):
@@ -34,8 +77,8 @@ def normalize_isbn(isbn):
     return isbn.replace("-", "").replace(" ", "")
 
 
-def add_book(title, author, isbn=None):
-    """Add a book and return it."""
+def add_book(title, author, isbn=None, tags=None):
+    """Add a book and return it. tags is a list of words, or None for none."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
@@ -45,7 +88,8 @@ def add_book(title, author, isbn=None):
         raise ValueError("that is not an isbn")
     if isbn is not None and find_isbn(isbn) is not None:
         raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    words = normalize_tags([] if tags is None else tags)
+    book = Book(len(BOOKS) + 1, title, author, isbn, tags=words)
     BOOKS.append(book)
     return book
 
@@ -53,6 +97,34 @@ def add_book(title, author, isbn=None):
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
+
+
+def set_reference(book_id, reference=True):
+    """Set whether a book stays in the library and return it."""
+    book = find_book(book_id)
+    if book is None:
+        raise ValueError("no such book")
+    if reference and find_loan(book_id) is not None:
+        raise ValueError("the book is out")
+    if reference and not book.reference:
+        if sum(b.reference for b in BOOKS) >= config.MAX_REFERENCE_BOOKS:
+            raise ValueError("too many reference books")
+    book.reference = reference
+    return book
+
+def books_with_tag(tag):
+    """The books that have this tag, ignoring case."""
+    tag = tag.lower()
+    return [b for b in BOOKS if tag in b.tags]
+
+
+def tag_counts():
+    """[(tag, number of books)] for every tag in use: most used first, then by name."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
 def find_isbn(isbn):
@@ -64,19 +136,26 @@ def find_isbn(isbn):
 class Member:
     id: int
     name: str
+    email: str | None = None
 
 
 MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    if email is not None:
+        email = email.strip().lower()
+        if any(m.email == email for m in MEMBERS):
+            raise ValueError("the email is taken")
+        if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+            raise ValueError("that is not an email")
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
     return member
 
@@ -84,6 +163,21 @@ def add_member(name):
 def find_member(member_id):
     """The member with this id, or None."""
     return next((m for m in MEMBERS if m.id == member_id), None)
+
+
+def set_email(member_id, email):
+    member = find_member(member_id)
+    email = email.strip().lower() if isinstance(email, str) else ""
+    if member is None and not email:
+        raise ValueError("that is not an email address")
+    if member is None:
+        raise ValueError("no such member")
+    if any(m.email == email and m.id != member.id for m in MEMBERS):
+        raise ValueError("the email is taken")
+    if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+        raise ValueError("that is not an email address")
+    member.email = email
+    return member
 
 
 # The ids of the suspended members.
@@ -181,7 +275,6 @@ def overdue(on):
     """The loans whose due day is earlier than on, the earliest due first."""
     late = [l for l in LOANS if l.due < on]
     return sorted(late, key=lambda l: l.due)
-
 
 def is_out(book_id):
     """True when the book is lent to a member now."""
