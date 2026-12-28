@@ -7,11 +7,16 @@ from shelf import config
 # Every store. reset() empties them all.
 STORES = []
 
+# The number the next log entry gets. Clearing the log does not start it
+# again, so a number is never used twice; reset() does.
+NEXT_LOG_NUMBER = [1]
+
 
 def reset():
     """Empty every store. Tests call this first."""
     for store in STORES:
         store.clear()
+    NEXT_LOG_NUMBER[0] = 1
 
 
 @dataclass
@@ -45,6 +50,7 @@ def add_book(title, author, isbn=None):
         raise ValueError("the isbn is taken")
     book = Book(len(BOOKS) + 1, title, author, isbn)
     BOOKS.append(book)
+    write_log("books", "added book %d" % book.id)
     return book
 
 
@@ -76,6 +82,7 @@ def add_member(name):
         raise ValueError("the name is too long")
     member = Member(len(MEMBERS) + 1, name)
     MEMBERS.append(member)
+    write_log("members", "added member %d" % member.id)
     return member
 
 
@@ -130,6 +137,7 @@ def lend(book_id, member_id):
     """Lend a book and return the loan."""
     loan = Loan(book_id, member_id)
     LOANS.append(loan)
+    write_log("loans", "lent book %d to member %d" % (book_id, member_id))
     return loan
 
 
@@ -137,7 +145,41 @@ def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    write_log("loans", "book %d came back" % book_id)
     return loan
+
+
+@dataclass
+class LogEntry:
+    number: int
+    kind: str  # "books", "members" or "loans"
+    what: str
+
+
+LOG = []
+STORES.append(LOG)
+LOG_KINDS = ("books", "members", "loans")
+
+
+def write_log(kind, what):
+    """Add an entry to the log. Only the newest config.LOG_LIMIT are kept."""
+    LOG.append(LogEntry(NEXT_LOG_NUMBER[0], kind, what))
+    NEXT_LOG_NUMBER[0] += 1
+    extra = len(LOG) - config.LOG_LIMIT
+    if extra > 0:
+        del LOG[:extra]
+
+
+def log_entries(kind=None):
+    """The entries, newest first. kind: only the entries of that kind; None: all."""
+    return [e for e in reversed(LOG) if kind is None or e.kind == kind]
+
+
+def clear_log():
+    """Empty the log and return how many entries there were."""
+    count = len(LOG)
+    LOG.clear()
+    return count
 
 
 def is_out(book_id):

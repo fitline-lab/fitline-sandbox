@@ -19,6 +19,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
 - `POST /members/suspend`: suspend a member (`suspended` false ends it).
+- `GET /log`: the log, newest first. Query: `kind=books|members|loans`.
+- `POST /log/clear`: empty the log.
 
 ## Commands
 
@@ -35,6 +37,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
+- `log [books|members|loans]`: show the log, newest first.
+- `clear-log`: empty the log.
 
 ## Tests
 
