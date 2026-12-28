@@ -9,6 +9,7 @@ from shelf import config, models
 
 def book_json(book):
     return {
+        "available": not models.is_out(book.id),
         "id": book.id,
         "title": book.title,
         "author": book.author,
@@ -33,11 +34,31 @@ def loan_json(loan):
     }
 
 
+AVAILABLE = {"yes": True, "no": False}
+
+
 def list_books(body, query):
-    books = list(models.BOOKS)
+    sort = query.get("sort")
+    if sort is not None and sort not in ("title", "author"):
+        return 400, {"error": "sort must be title or author"}
+    available = query.get("available")
+    if available is not None and available not in AVAILABLE:
+        return 400, {"error": "available must be yes or no"}
+    per_page = config.PAGE_SIZE
+    if "per_page" in query:
+        try:
+            per_page = int(query["per_page"])
+        except ValueError:
+            per_page = 0
+        if not 1 <= per_page <= config.MAX_PAGE_SIZE:
+            return 400, {"error": "per_page must be a number from %d to %d"
+                                  % (1, config.MAX_PAGE_SIZE)}
+    books = models.search_books(
+        list(models.BOOKS), query.get("q"), sort,
+        AVAILABLE[available] if available is not None else None)
     page = max(int(query.get("page", "1")), 1)
-    start = (page - 1) * config.PAGE_SIZE
-    return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+    start = (page - 1) * per_page
+    return 200, [book_json(b) for b in books[start:start + per_page]]
 
 
 def create_book(body, query):
@@ -142,6 +163,10 @@ def repair_book(body, query):
     return 200, book_json(book)
 
 
+def list_authors(body, query):
+    return 200, [{"author": author, "books": count} for author, count in models.authors()]
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
@@ -155,4 +180,5 @@ ROUTES = [
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("GET", "/authors", list_authors),
 ]
