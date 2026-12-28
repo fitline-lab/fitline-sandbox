@@ -19,6 +19,7 @@ class Book:
     id: int
     title: str
     author: str
+    isbn: str | None = None
     tags: list = field(default_factory=list)
 
 
@@ -47,14 +48,20 @@ def clean_tags(tags):
     return cleaned
 
 
-def add_book(title, author, tags=None):
-    """Add a book and return it. tags is an optional list of words."""
+def add_book(title, author, isbn=None, tags=None):
+    """Add a book and return it. isbn is optional; tags is an optional list of words."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
+    if isbn is not None:
+        isbn = normalize_isbn(isbn)
+        if len(isbn) not in config.ISBN_LENGTHS:
+            raise ValueError("that is not an isbn")
+        if any(book.isbn == isbn for book in BOOKS):
+            raise ValueError("the isbn is taken")
     cleaned = clean_tags([] if tags is None else tags)
-    book = Book(len(BOOKS) + 1, title, author, tags=cleaned)
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=cleaned)
     BOOKS.append(book)
     return book
 
@@ -80,6 +87,15 @@ def tag_counts():
         for tag in book.tags:
             counts[tag] = counts.get(tag, 0) + 1
     return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+
+
+def normalize_isbn(isbn):
+    return "".join(str(isbn).split()).replace("-", "")
+
+
+def find_book_by_isbn(isbn):
+    isbn = normalize_isbn(isbn)
+    return next((b for b in BOOKS if b.isbn == isbn), None)
 
 
 @dataclass
