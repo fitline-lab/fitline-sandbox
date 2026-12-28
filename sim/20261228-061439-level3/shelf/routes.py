@@ -122,6 +122,7 @@ def list_top(body, query):
 
 
 def list_tags(body, query):
+def list_tags(body, query):
     return 200, [{"tag": tag, "books": count} for tag, count in models.tag_counts()]
 
 def find_by_isbn(body, query):
