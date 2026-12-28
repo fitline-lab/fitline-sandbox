@@ -32,9 +32,12 @@ def render_book_line(book):
 
 def print_books(books, out):
     for book in books:
-        line = render_book_line(book)
-        line = add_availability_annotation(book, annotate_book_line(book, line))
-        print(line, file=out)
+        print(annotate_book(book), file=out)
+
+
+def annotate_book(book):
+    line = render_book_line(book)
+    return add_availability_annotation(book, annotate_book_line(book, line))
 
 
 def annotate_book_line(book, line):
