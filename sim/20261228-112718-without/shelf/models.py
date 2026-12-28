@@ -47,6 +47,7 @@ class Book:
     title: str
     author: str
     isbn: str | None = None
+    reference: bool = False
     damage: str | None = None
     tags: list = field(default_factory=list)
 
@@ -152,6 +153,17 @@ def remove_book(book_id):
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
+
+
+def reference_books():
+    """Return the books kept for reference."""
+    return [book for book in BOOKS if book.reference]
+
+
+def set_reference(book, reference):
+    """Mark a book as reference or lendable."""
+    book.reference = reference
+    return book
 
 
 def find_isbn(isbn):

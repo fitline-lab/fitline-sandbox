@@ -35,6 +35,7 @@ A small home library: books, members and loans. See `SPEC.md`.
   The answer has `fine`, the late fine in cents, which the member owes.
 - `POST /payments`: pay part of a member's fines, with `{"member_id", "amount"}` (whole cents).
 - `GET /fines`: the members who owe money, the most first.
+- `POST /books/reference`: make a book a reference book, or make it lendable again.
 - `POST /books/repair`: repair a damaged book.
 - `GET /books/damaged`: list damaged books.
 - `POST /members/suspend`: suspend a member, or end the suspension with `"suspended": false`.
@@ -62,6 +63,9 @@ Run `python3 -m shelf.cli <command>`.
 - `remove-book ID`: remove a book that is in.
 - `rename-book ID TITLE...`: change the title of a book.
 - `add-member NAME [--email ADDRESS]`: add a member.
+- `reference ID`: keep a book in the library.
+- `unreference ID`: make a book lendable.
+- `references`: list the reference books.
 - `email MEMBER_ID ADDRESS`: set a member email address.
 - `damaged`: list damaged books.
 - `repair ID`: repair a book.
