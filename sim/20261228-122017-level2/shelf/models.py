@@ -14,6 +14,93 @@ def reset():
         store.clear()
 
 
+# Ratings: one Rating per star given to a book. A book's rating is the
+# average of its stars (see book_rating).
+@dataclass
+class Rating:
+    book_id: int
+    stars: int
+
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def rate_book(book_id, stars):
+    """Add one rating of stars to a book and return the rating."""
+    if find_book(book_id) is None:
+        raise LookupError("no such book")
+    if not valid_stars(stars):
+        raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+    rating = Rating(book_id, int(stars))
+    RATINGS.append(rating)
+    return rating
+
+
+def valid_stars(value):
+    """True for a whole number from 1 to MAX_STARS (a bool is not one)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    return float(value).is_integer() and 1 <= value <= config.MAX_STARS
+
+
+def rating_count(book):
+    """How many ratings the book got."""
+    return sum(1 for r in RATINGS if r.book_id == book.id)
+
+
+def book_rating(book):
+    """The average of the book's stars rounded to one decimal, or None."""
+    stars = [r.stars for r in RATINGS if r.book_id == book.id]
+    if not stars:
+        return None
+    return round(sum(stars) / len(stars), 1)
+
+
+def top_books():
+    """The best rated books, the highest rating first, equal ones by id."""
+    rated = [b for b in BOOKS if book_rating(b) is not None]
+    rated.sort(key=lambda b: (-book_rating(b), b.id))
+    return rated[:config.TOP_COUNT]
+
+
+# Search and availability. They read BOOKS and LOANS, defined below.
+
+def search_books(books, text=None, sort=None, available=None):
+    """The given books that match, in the order asked for.
+
+    text: only books whose title or author contains it, ignoring case.
+    sort: "title" or "author", ignoring case, equal ones by id. None keeps id order.
+    available: True for books that are not lent, False for lent ones, None for all.
+    """
+    books = list(books)
+    if text is not None:
+        needle = text.casefold()
+        books = [b for b in books
+                 if needle in b.title.casefold() or needle in b.author.casefold()]
+    if available is not None:
+        out = {loan.book_id for loan in LOANS}
+        books = [b for b in books if (b.id in out) != available]
+    if sort == "title":
+        books.sort(key=lambda b: (b.title.casefold(), b.id))
+    elif sort == "author":
+        books.sort(key=lambda b: (b.author.casefold(), b.id))
+    return books
+
+
+def authors():
+    """(author, number of books) for each author, by name ignoring case."""
+    counts = {}
+    for book in BOOKS:
+        counts[book.author] = counts.get(book.author, 0) + 1
+    return sorted(counts.items(), key=lambda item: item[0].casefold())
+
+
+def is_out(book_id):
+    """True when the book is lent out now."""
+    return find_loan(book_id) is not None
+
+
 @dataclass
 class Book:
     id: int

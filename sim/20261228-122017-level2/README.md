@@ -8,7 +8,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, a page at a time.
+- `GET /books`: the books, a page at a time. Query values: `q=TEXT` (title or author contains TEXT, ignoring case), `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50, default `PAGE_SIZE`). Each book has `available`.
+- `GET /authors`: the authors, by name ignoring case, with their number of books.
 - `POST /books`: add a book.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
@@ -20,13 +21,20 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /holds?book_id=N`: the queue of holds on a book, the oldest first.
 - `POST /holds`: wait for a book that is out, `{"book_id", "member_id"}`.
 - `POST /holds/cancel`: stop waiting for a book, `{"book_id", "member_id"}`.
+- `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to 5.
+- `GET /books/top`: the best rated books (`config.TOP_COUNT` of them).
+- `GET /books?min_rating=N`: only the books rated N stars or more.
 
 ## Commands
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books.
+- `books`: list the books. Options: `--sort title|author`, `--available` (only books not lent). A lent book ends with ` (out)`.
+- `search WORDS...`: find books whose title or author contains the words, or print `no books found`.
+- `authors`: list the authors with their number of books.
 - `members`: list the members.
+- `rate BOOK_ID STARS`: rate a book from 1 to 5 stars.
+- `top`: list the best rated books.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
 - `isbn NUMBER`: find a book by ISBN.

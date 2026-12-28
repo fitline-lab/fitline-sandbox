@@ -2,18 +2,54 @@
 
 import sys
 
-from shelf import models, routes
+from shelf import config, models, routes
+
+
+SORTS = ("title", "author")
 
 
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if models.is_out(book.id):
+            line += " (out)"
+        rating = models.book_rating(book)
+        if rating is not None:
+            line += " *%.1f" % rating
         print(line, file=out)
 
 
 def books_command(args, out):
-    books = list(models.BOOKS)
+    sort, available = None, None
+    args = list(args)
+    while args:
+        option = args.pop(0)
+        if option.startswith("--sort="):
+            sort = option[len("--sort="):]
+        elif option == "--sort":
+            sort = args.pop(0) if args else ""
+        elif option == "--available":
+            available = True
+            continue
+        else:
+            print("unknown option: %s" % option, file=out)
+            return 1
+        if sort not in SORTS:
+            print("sort must be title or author", file=out)
+            return 1
+    print_books(models.search_books(models.BOOKS, None, sort, available), out)
+
+
+def search_command(args, out):
+    books = models.search_books(models.BOOKS, " ".join(args))
+    if not books:
+        print("no books found", file=out)
     print_books(books, out)
+
+
+def authors_command(args, out):
+    for author, count in models.authors():
+        print("%s  %d" % (author, count), file=out)
 
 
 def members_command(args, out):
@@ -56,6 +92,36 @@ def suspended_command(args, out):
 def loans_command(args, out):
     for loan in models.LOANS:
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
+
+
+def rate_command(args, out):
+    if len(args) != 2:
+        print("usage: rate BOOK_ID STARS", file=out)
+        return 1
+    book_id, stars = args
+    try:
+        book_id = int(book_id)
+    except ValueError:
+        pass  # no such book: the model says so below
+    try:
+        stars = int(stars)
+    except ValueError:
+        pass  # not a number: the model says so below
+    try:
+        models.rate_book(book_id, stars)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    book = models.find_book(book_id)
+    print("book %d rated %.1f" % (book.id, models.book_rating(book)), file=out)
+
+
+def top_command(args, out):
+    best = models.top_books()
+    if not best:
+        print("no rated books", file=out)
+        return 0
+    print_books(best, out)
 
 
 def add_book_command(args, out):
@@ -122,8 +188,12 @@ def add_member_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books"),
+    "books": (books_command, "list the books: books [--sort title|author] [--available]"),
+    "search": (search_command, "find books by title or author: search WORDS..."),
+    "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
+    "rate": (rate_command, "rate a book from 1 to %d stars: rate BOOK_ID STARS" % config.MAX_STARS),
+    "top": (top_command, "list the best rated books"),
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
