@@ -103,6 +103,12 @@ def tag_counts():
             counts[tag] = counts.get(tag, 0) + 1
     return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
+def authors():
+    counts = {}
+    for book in BOOKS:
+        counts[book.author] = counts.get(book.author, 0) + 1
+    return sorted(counts.items())
+
 
 def find_isbn(isbn):
     isbn = normalize_isbn(isbn)

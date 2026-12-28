@@ -78,6 +78,9 @@ def set_reference(body, query):
 def list_tags(body, query):
     return 200, [{"tag": tag, "books": count} for tag, count in models.tag_counts()]
 
+def list_authors(body, query):
+    return 200, [{"author": author, "books": count} for author, count in models.authors()]
+
 def find_by_isbn(body, query):
     book = models.find_isbn(query.get("isbn"))
     if book is None:
