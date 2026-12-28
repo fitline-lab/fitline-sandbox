@@ -11,10 +11,12 @@ def print_books(books, out):
         rating = models.rating_of(book)
         if rating is not None:
             line += " *%.1f" % rating
-        if models.is_out(book.id):
-            line += " (out)"
         if book.tags:
             line += " [%s]" % ", ".join(book.tags)
+        if book.damage is not None:
+            line += " (damaged)"
+        if models.is_out(book.id):
+            line += " (out)"
         print(line, file=out)
 
 
@@ -60,7 +62,7 @@ def split_tags(args):
 
 
 def books_command(args, out):
-    sort, available, tag = None, None, None
+    sort, available = None, None
     i = 0
     while i < len(args):
         if args[i] == "--sort":
@@ -77,13 +79,37 @@ def books_command(args, out):
             return 1
     try:
         books = models.select_books(sort=sort, available=available)
+        if 'tag' in locals():
+            books = [book for book in books if tag.strip().lower() in book.tags]
     except ValueError as err:
         print(str(err), file=out)
         return 1
-    if tag is not None:
-        tag = tag.strip().lower()
-        books = [b for b in books if tag in b.tags]
     print_books(books, out)
+
+
+def damaged_command(args, out):
+    damaged = [b for b in models.BOOKS if b.damage is not None]
+    if not damaged:
+        print("no damaged books", file=out)
+    else:
+        print_books(damaged, out)
+
+
+def repair_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("no such book", file=out)
+        return 1
+    book = models.find_book(book_id)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    if book.damage is None:
+        print("the book is not damaged", file=out)
+        return 1
+    book.damage = None
+    print("repaired book %d" % book.id, file=out)
 
 
 def search_command(args, out):
@@ -93,15 +119,15 @@ def search_command(args, out):
     print_books(books, out)
 
 
-def authors_command(args, out):
-    for author, count in models.author_counts():
-        print("%s  %d" % (author, count), file=out)
-
-
 def tags_command(args, out):
     _, items = routes.list_tags(None, {})
     for item in items:
         print("%s  %d" % (item["tag"], item["books"]), file=out)
+
+
+def authors_command(args, out):
+    for author, count in models.author_counts():
+        print("%s  %d" % (author, count), file=out)
 
 
 def members_command(args, out):
@@ -169,14 +195,19 @@ def stats_command(args, out):
 def add_book_command(args, out):
     words = list(args)
     isbn = None
-    if "--isbn" in words:
-        i = words.index("--isbn")
-        isbn = words[i + 1] if i + 1 < len(words) else ""
+    tags = []
+    while "--isbn" in words or "--tag" in words:
+        option = "--isbn" if "--isbn" in words else "--tag"
+        i = words.index(option)
+        value = words[i + 1] if i + 1 < len(words) else ""
+        if option == "--isbn":
+            isbn = value
+        else:
+            tags.append(value)
         del words[i:i + 2]
-    words, tags = split_tags(words)
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, isbn=isbn, tags=tags)
+        book = models.add_book(title, author, isbn, tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -270,7 +301,10 @@ def email_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books: books [--sort title|author] [--available] [--tag WORD]"),
+    "books": (books_command, "list the books: books [--sort title|author] [--available] [--tag TAG]"),
+    "tags": (tags_command, "list tags and their book counts"),
+    "damaged": (damaged_command, "list damaged books"),
+    "repair": (repair_command, "repair a book: repair ID"),
     "search": (search_command, "find the books whose title or author has WORDS: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
