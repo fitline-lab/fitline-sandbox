@@ -1,7 +1,7 @@
 """Data classes and the in-memory stores."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from shelf import config
@@ -23,6 +23,19 @@ class Book:
     author: str
     isbn: str | None = None
     damage: str | None = None
+    stars: list = field(default_factory=list)
+
+    @property
+    def rating(self):
+        """The average of the stars, to one decimal; None without any."""
+        if not self.stars:
+            return None
+        return round(sum(self.stars) / len(self.stars), 1)
+
+    @property
+    def ratings(self):
+        """How many ratings the book got."""
+        return len(self.stars)
 
 
 BOOKS = []
@@ -46,7 +59,7 @@ def add_book(title, author, isbn=None):
         raise ValueError("that is not an isbn")
     if isbn is not None and find_isbn(isbn) is not None:
         raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn)
     BOOKS.append(book)
     return book
 
@@ -54,6 +67,57 @@ def add_book(title, author, isbn=None):
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
+
+
+def is_stars(value):
+    """True when value is a whole number from 1 to config.MAX_STARS."""
+    return type(value) is int and 1 <= value <= config.MAX_STARS
+
+
+def rated_books():
+    """The books that have a rating, best first; equal ratings by id."""
+    rated = [b for b in BOOKS if b.rating is not None]
+    return sorted(rated, key=lambda b: (-b.rating, b.id))
+
+
+def top_books():
+    """The config.TOP_COUNT best rated books."""
+    return rated_books()[:config.TOP_COUNT]
+
+
+# The fields a book can be sorted by.
+SORT_FIELDS = ("title", "author")
+
+
+def select_books(text=None, sort=None, available=None):
+    """The books that match, in order.
+
+    text: the books whose title or author contains it, ignoring case.
+    sort: "title" or "author", ignoring case, equal ones by id. None keeps id order.
+    available: True for the books not lent, False for the lent ones, None for all.
+    Raises ValueError when sort is not a sort field.
+    """
+    if sort is not None and sort not in SORT_FIELDS:
+        raise ValueError("sort must be title or author")
+    books = list(BOOKS)
+    if text is not None:
+        low = text.lower()
+        books = [b for b in books if low in b.title.lower() or low in b.author.lower()]
+    if available is not None:
+        books = [b for b in books if is_out(b.id) != available]
+    if sort is not None:
+        books.sort(key=lambda b: (getattr(b, sort).lower(), b.id))
+    return books
+
+
+def authors():
+    """The authors, by name ignoring case, as (name, number of books) pairs."""
+    groups = {}
+    for book in BOOKS:
+        key = book.author.lower()
+        name, count = groups.get(key, (book.author, 0))
+        groups[key] = (name, count + 1)
+    return [groups[key] for key in sorted(groups)]
 
 
 def find_isbn(isbn):
@@ -65,19 +129,45 @@ def find_isbn(isbn):
 class Member:
     id: int
     name: str
+    email: str = None
+    suspended: bool = False
 
 
 MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def normalize_email(email):
+    """Validate and normalize an email address."""
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    if (len(email) > config.MAX_EMAIL_LENGTH or email.count("@") != 1 or
+            any(char.isspace() for char in email)):
+        raise ValueError("that is not an email address")
+    local, domain = email.split("@")
+    if not local or not domain:
+        raise ValueError("that is not an email address")
+    return email
+
+
+def _check_email(email, excluding=None):
+    if email is None:
+        return None
+    email = normalize_email(email)
+    if any(m.email == email and m is not excluding for m in MEMBERS):
+        raise ValueError("the email is taken")
+    return email
+
+
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    email = _check_email(email)
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
     return member
 
@@ -85,6 +175,24 @@ def add_member(name):
 def find_member(member_id):
     """The member with this id, or None."""
     return next((m for m in MEMBERS if m.id == member_id), None)
+
+
+def set_member_email(member, email):
+    member.email = _check_email(email, excluding=member)
+    return member
+
+def set_suspended(member_id, suspended):
+    """Suspend or unsuspend the member and return them, or None when there is no such member."""
+    member = find_member(member_id)
+    if member is None:
+        return None
+    member.suspended = suspended
+    return member
+
+
+def loan_count(member_id):
+    """How many books the member has out now."""
+    return sum(1 for l in LOANS if l.member_id == member_id)
 
 
 DATE_MESSAGE = "on must be a date, YYYY-MM-DD"
@@ -119,6 +227,11 @@ STORES.append(LOANS)
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
+
+
+def is_out(book_id):
+    """True when the book is lent out now."""
+    return find_loan(book_id) is not None
 
 
 def lend(book_id, member_id, on=None):
