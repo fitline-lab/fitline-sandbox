@@ -5,15 +5,51 @@ import sys
 from shelf import models
 
 
+def split_tags(args):
+    """Split the --tag WORD options from the other words. Return (words, tags).
+
+    Raise ValueError when a --tag has no word after it.
+    """
+    words, tags = [], []
+    rest = iter(args)
+    for arg in rest:
+        if arg == "--tag":
+            word = next(rest, None)
+            if word is None:
+                raise ValueError("--tag needs a word")
+            tags.append(word)
+        else:
+            words.append(arg)
+    return words, tags
+
+
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
         print(line, file=out)
 
 
 def books_command(args, out):
-    books = list(models.BOOKS)
+    try:
+        _, tags = split_tags(args)
+    except ValueError as err:
+        print("not listed: %s" % err, file=out)
+        return 2
+    if len(tags) > 1:
+        print("not listed: give one --tag WORD", file=out)
+        return 2
+    if tags:
+        books = models.find_books_by_tag(tags[0])
+    else:
+        books = list(models.BOOKS)
     print_books(books, out)
+
+
+def tags_command(args, out):
+    for tag, count in models.tag_counts():
+        print("%s  %d" % (tag, count), file=out)
 
 
 def members_command(args, out):
@@ -28,10 +64,14 @@ def loans_command(args, out):
 
 
 def add_book_command(args, out):
-    words = list(args)
+    try:
+        words, tags = split_tags(args)
+    except ValueError as err:
+        print("not added: %s" % err, file=out)
+        return 1
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author)
+        book = models.add_book(title, author, tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -49,10 +89,12 @@ def add_member_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books"),
+    "books": (books_command, "list the books, or those with a tag: books [--tag WORD]"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
+    "tags": (tags_command, "list the tags with the number of books: tags"),
+    "add-book": (add_book_command,
+                 "add a book: add-book TITLE AUTHOR [--tag WORD]..."),
     "add-member": (add_member_command, "add a member: add-member NAME"),
 }
 
