@@ -1,5 +1,12 @@
 # shelf
 
+## Library log
+
+- `GET /log`: show the library log, optionally filtered by kind.
+- `POST /log/clear`: clear the library log.
+- `log [KIND]`: show the library log.
+- `clear-log`: clear the library log.
+
 A small home library: books, members and loans. See `SPEC.md`.
 
 ## Run
@@ -37,10 +44,3 @@ Run `python3 -m shelf.cli <command>`.
 ## Tests
 
     python3 -m unittest discover -s tests -t .
-
-### Library log
-
-- `GET /log`: show the library log, optionally filtered by kind.
-- `POST /log/clear`: clear the library log.
-- `log [KIND]`: show the library log.
-- `clear-log`: clear the library log.
