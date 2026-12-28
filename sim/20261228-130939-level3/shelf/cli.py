@@ -2,12 +2,15 @@
 
 import sys
 
-from shelf import models, routes
+from shelf import config, models, routes
 
 
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        rating = models.rating_of(book.id)[0]
+        if rating is not None:
+            line += " *%.1f" % rating
         if models.is_out(book.id):
             line += " (out)"
         if book.tags:
@@ -56,6 +59,33 @@ def books_command(args, out):
         return 1
     for tag in tags:
         books = models.books_with_tag(tag, books)
+    print_books(books, out)
+
+
+def rate_command(args, out):
+    if len(args) != 2:
+        print("usage: rate BOOK_ID STARS", file=out)
+        return 1
+    try:
+        book_id = int(args[0])
+    except ValueError:
+        book_id = None
+    try:
+        stars = int(args[1])
+    except ValueError:
+        stars = None
+    try:
+        book = models.rate_book(book_id, stars)
+    except (LookupError, ValueError) as err:
+        print(err, file=out)
+        return 1
+    print("book %d rated %.1f" % (book.id, models.rating_of(book.id)[0]), file=out)
+
+
+def top_command(args, out):
+    books = models.top_books(config.TOP_COUNT)
+    if not books:
+        print("no rated books", file=out)
     print_books(books, out)
 
 
@@ -289,6 +319,8 @@ COMMANDS = {
         books_command,
         "list the books: books [--sort title|author] [--available] [--tag WORD]",
     ),
+    "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
+    "top": (top_command, "list the top rated books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "tags": (tags_command, "list the tags in use and how many books have each"),

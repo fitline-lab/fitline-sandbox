@@ -304,6 +304,48 @@ def is_out(book_id):
 
 
 @dataclass
+class Rating:
+    book_id: int
+    stars: int
+
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def rate_book(book_id, stars):
+    """Rate a book and return it. LookupError: no such book. ValueError: bad stars."""
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    if isinstance(stars, float) and stars.is_integer():
+        stars = int(stars)
+    if type(stars) is not int or not 1 <= stars <= config.MAX_STARS:
+        raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+    RATINGS.append(Rating(book_id, stars))
+    return book
+
+
+def rating_of(book_id):
+    """(average stars rounded to one decimal or None, how many ratings)."""
+    stars = [r.stars for r in RATINGS if r.book_id == book_id]
+    if not stars:
+        return None, 0
+    return round(sum(stars) / len(stars), 1), len(stars)
+
+
+def top_books(count):
+    """The count best rated books, highest rating first, equal ones by id."""
+    rated = []
+    for book in BOOKS:
+        rating = rating_of(book.id)[0]
+        if rating is not None:
+            rated.append((rating, book))
+    rated.sort(key=lambda pair: (-pair[0], pair[1].id))
+    return [book for _, book in rated[:count]]
+
+
+@dataclass
 class Hold:
     book_id: int
     member_id: int

@@ -8,7 +8,10 @@ from shelf import config, models
 
 
 def book_json(book):
+    rating, count = models.rating_of(book.id)
     return {
+        "rating": rating,
+        "ratings": count,
         "id": book.id,
         "available": not models.is_out(book.id),
         "title": book.title,
@@ -54,6 +57,17 @@ def loan_json(loan):
 
 def list_books(body, query):
     books = list(models.BOOKS)
+    if "min_rating" in query:
+        try:
+            least = int(query["min_rating"])
+        except ValueError:
+            least = None
+        if least is None or not 1 <= least <= config.MAX_STARS:
+            message = "min_rating must be a number from 1 to %d" % config.MAX_STARS
+            return 400, {"error": message}
+        books = [b for b in books
+                 if models.rating_of(b.id)[0] is not None
+                 and models.rating_of(b.id)[0] >= least]
     if "reference" in query:
         if query["reference"] not in ("yes", "no"):
             return 400, {"error": "reference must be yes or no"}
@@ -101,6 +115,22 @@ def find_isbn(body, query):
     if book is None:
         return 404, {"error": "no such book"}
     return 200, book_json(book)
+
+
+def rate_book(body, query):
+    body = body or {}
+    try:
+        book = models.rate_book(body.get("id"), body.get("stars"))
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def top_books(body, query):
+    books = models.top_books(config.TOP_COUNT)
+    return 200, [book_json(b) for b in books]
 
 
 def list_members(body, query):
@@ -326,6 +356,8 @@ ROUTES = [
     ("POST", "/loans/renew", create_renewal),
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
+    ("POST", "/books/rate", rate_book),
+    ("GET", "/books/top", top_books),
     ("GET", "/authors", list_authors),
     ("POST", "/holds", create_hold),
     ("GET", "/holds", list_holds),
