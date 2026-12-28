@@ -33,6 +33,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /books/repair`: repair a damaged book.
 - `GET /books/damaged`: list damaged books.
 - `POST /members/suspend`: suspend a member, or end the suspension with `"suspended": false`.
+- `POST /holds`: wait for a book that is out (or already waited for).
+- `GET /holds?book_id=N`: the queue of holds on a book, the oldest first.
+- `POST /holds/cancel`: cancel a member's hold on a book.
 - `GET /log`: the log entries, newest first. Query: `kind=books|members|loans`.
 - `POST /log/clear`: empty the log; answers how many entries it had.
 
@@ -62,6 +65,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: end a member's suspension.
 - `suspended`: list the suspended members.
+- `holds BOOK_ID`: list the holds on a book, oldest first.
+- `hold BOOK_ID MEMBER_ID`: put a member on the hold queue for a book.
 - `log [books|members|loans]`: show the log, newest first.
 - `clear-log`: empty the log.
 
