@@ -2,12 +2,15 @@
 
 import sys
 
-from shelf import models, routes
+from shelf import config, models, routes
 
 
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        rating = models.rating_of(book.id)[0]
+        if rating is not None:
+            line += " *%.1f" % rating
         if models.is_out(book.id):
             line += " (out)"
         if book.tags:
@@ -59,6 +62,33 @@ def books_command(args, out):
     print_books(books, out)
 
 
+def rate_command(args, out):
+    if len(args) != 2:
+        print("usage: rate BOOK_ID STARS", file=out)
+        return 1
+    try:
+        book_id = int(args[0])
+    except ValueError:
+        book_id = None
+    try:
+        stars = int(args[1])
+    except ValueError:
+        stars = None
+    try:
+        book = models.rate_book(book_id, stars)
+    except (LookupError, ValueError) as err:
+        print(err, file=out)
+        return 1
+    print("book %d rated %.1f" % (book.id, models.rating_of(book.id)[0]), file=out)
+
+
+def top_command(args, out):
+    books = models.top_books(config.TOP_COUNT)
+    if not books:
+        print("no rated books", file=out)
+    print_books(books, out)
+
+
 def tags_command(args, out):
     for tag, count in models.tag_counts():
         print("%s  %d" % (tag, count), file=out)
@@ -67,9 +97,31 @@ def tags_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.email:
+            line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
+        if member.owes > 0:
+            line += " owes %d" % member.owes
         print(line, file=out)
+
+
+def fines_command(args, out):
+    debtors = models.debtors()
+    if not debtors:
+        print("no fines", file=out)
+    for member in debtors:
+        print("%d  %s  %d" % (member.id, member.name, member.owes), file=out)
+
+
+def pay_command(args, out):
+    status, data = routes.create_payment(
+        {"member_id": int_arg(args, 0), "amount": int_arg(args, 1)}, {}
+    )
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("member %d owes %d" % (data["id"], data["owes"]), file=out)
 
 
 def find_member_arg(args):
@@ -136,6 +188,20 @@ def isbn_command(args, out):
     print_books([book], out)
 
 
+def email_command(args, out):
+    member_id = int(args[0]) if args and args[0].isdigit() else None
+    email = args[1] if len(args) > 1 else None
+    if models.find_member(member_id) is None:
+        print("no such member", file=out)
+        return 1
+    try:
+        member = models.set_member_email(member_id, email)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("member %d has email %s" % (member.id, member.email), file=out)
+
+
 def int_arg(args, index):
     """The argument at index as a number, or None."""
     try:
@@ -167,8 +233,17 @@ def hold_command(args, out):
 
 
 def add_member_command(args, out):
+    args = list(args)
+    email = None
+    if "--email" in args:
+        position = args.index("--email")
+        if position + 1 < len(args):
+            email = args[position + 1]
+            del args[position:position + 2]
+        else:
+            del args[position:]
     try:
-        member = models.add_member(" ".join(args))
+        member = models.add_member(" ".join(args), email)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -294,6 +369,30 @@ def search_command(args, out):
     print_books(books, out)
 
 
+def remove_book_command(args, out):
+    book_id = int_arg(args, 0)
+    if book_id is None:
+        print("no such book", file=out)
+        return 1
+    status, data = routes.remove_book({"id": book_id}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("removed book %d" % book_id, file=out)
+
+
+def rename_book_command(args, out):
+    book_id = int_arg(args, 0)
+    if book_id is None:
+        print("no such book", file=out)
+        return 1
+    status, data = routes.update_book({"id": book_id, "title": " ".join(args[1:])}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("renamed book %d" % book_id, file=out)
+
+
 def authors_command(args, out):
     for author, count in models.authors():
         print("%s  %d" % (author, count), file=out)
@@ -310,7 +409,10 @@ COMMANDS = {
         books_command,
         "list the books: books [--sort title|author] [--available] [--tag WORD]",
     ),
+    "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
+    "top": (top_command, "list the top rated books"),
     "members": (members_command, "list the members"),
+    "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "loans": (loans_command, "list the books that are out"),
     "tags": (tags_command, "list the tags in use and how many books have each"),
     "add-book": (
@@ -326,10 +428,14 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "fines": (fines_command, "list the members who owe money, the most first"),
+    "pay": (pay_command, "take money off a member's fines: pay MEMBER_ID AMOUNT (in cents)"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD, today by default"),
     "renew": (renew_command, "renew a loan, adding LOAN_DAYS to its due day: renew BOOK_ID"),
     "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
     "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
+    "remove-book": (remove_book_command, "remove a book from the library: remove-book ID"),
+    "rename-book": (rename_book_command, "change a book's title: rename-book ID TITLE..."),
 }
 
 

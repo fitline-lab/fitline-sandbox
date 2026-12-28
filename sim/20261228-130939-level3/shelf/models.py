@@ -10,10 +10,15 @@ from shelf import config
 STORES = []
 
 
+_last_book_id = 0
+
+
 def reset():
-    """Empty every store. Tests call this first."""
+    """Empty every store and start the book ids again. Tests call this first."""
+    global _last_book_id
     for store in STORES:
         store.clear()
+    _last_book_id = 0
 
 
 @dataclass
@@ -70,8 +75,55 @@ def add_book(title, author, isbn=None, tags=None):
         if any(book.isbn == isbn for book in BOOKS):
             raise ValueError("the isbn is taken")
     tags = clean_tags(tags)
-    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=tags)
+    global _last_book_id
+    _last_book_id += 1
+    book = Book(_last_book_id, title, author, isbn=isbn, tags=tags)
     BOOKS.append(book)
+    return book
+
+
+# Books that were removed, the latest removed first. Only the last KEEP_REMOVED are kept.
+REMOVED = []
+STORES.append(REMOVED)
+
+UNCHANGED = object()
+
+
+def change_book(book_id, title=UNCHANGED, author=UNCHANGED, tags=UNCHANGED):
+    """Change the given fields of a book and return it. Nothing changes when a check fails."""
+    book = find_book(book_id)
+    if book is None:
+        raise ValueError("no such book")
+    if title is UNCHANGED and author is UNCHANGED and tags is UNCHANGED:
+        raise ValueError("nothing to change")
+    if title is not UNCHANGED:
+        if not isinstance(title, str) or not title:
+            raise ValueError("title and author are needed")
+        if len(title) > config.MAX_TITLE_LENGTH:
+            raise ValueError("the title is too long")
+    if author is not UNCHANGED and (not isinstance(author, str) or not author):
+        raise ValueError("title and author are needed")
+    if tags is not UNCHANGED:
+        tags = clean_tags(tags)
+    if title is not UNCHANGED:
+        book.title = title
+    if author is not UNCHANGED:
+        book.author = author
+    if tags is not UNCHANGED:
+        book.tags = tags
+    return book
+
+
+def remove_book(book_id):
+    """Take a book out of the library, keep it in REMOVED, and return it."""
+    book = find_book(book_id)
+    if book is None:
+        raise ValueError("no such book")
+    if is_out(book_id):
+        raise ValueError("the book is out")
+    BOOKS.remove(book)
+    REMOVED.insert(0, book)
+    del REMOVED[config.KEEP_REMOVED:]
     return book
 
 
@@ -122,21 +174,50 @@ def tag_counts():
 class Member:
     id: int
     name: str
+    email: str = None
     suspended: bool = False
+    owes: int = 0  # cents
 
 
 MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def normalize_email(email):
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    if (len(email) > config.MAX_EMAIL_LENGTH or
+            email.count("@") != 1 or
+            any(char.isspace() for char in email) or
+            not all(email.split("@"))):
+        raise ValueError("that is not an email address")
+    return email
+
+
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    if email is not None:
+        email = normalize_email(email)
+        if any(member.email == email for member in MEMBERS):
+            raise ValueError("the email is taken")
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
+    return member
+
+
+def set_member_email(member_id, email):
+    member = find_member(member_id)
+    if member is None:
+        return None
+    email = normalize_email(email)
+    if any(other.id != member_id and other.email == email for other in MEMBERS):
+        raise ValueError("the email is taken")
+    member.email = email
     return member
 
 
@@ -291,6 +372,43 @@ def popular_books():
             for book_id, n in ranked[:max(config.POPULAR_COUNT, 0)]]
 
 
+def fine_for(loan, on=None):
+    """The fine in cents for returning the loan on the day `on` (today by default).
+
+    FINE_PER_DAY for each day after the due day, at most MAX_FINE; 0 when not late.
+    """
+    on = date.today() if on is None else on
+    days = (on - loan.due).days
+    if days <= 0:
+        return 0
+    return min(days * config.FINE_PER_DAY, config.MAX_FINE)
+
+
+def add_fine(member_id, cents):
+    """The member owes this many more cents. Return the member, or None if there is none."""
+    member = find_member(member_id)
+    if member is not None and cents:
+        member.owes += cents
+    return member
+
+
+def pay(member, amount):
+    """Take `amount` cents off what the member owes and return the member.
+
+    Raise ValueError when the amount is more than the member owes.
+    """
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= amount
+    return member
+
+
+def debtors():
+    """The members who owe more than 0, the most first, equal ones by id."""
+    owing = [m for m in MEMBERS if m.owes > 0]
+    return sorted(owing, key=lambda m: (-m.owes, m.id))
+
+
 SORTS = ("title", "author")
 
 
@@ -337,6 +455,48 @@ def authors():
 def is_out(book_id):
     """True when the book is lent to a member now."""
     return find_loan(book_id) is not None
+
+
+@dataclass
+class Rating:
+    book_id: int
+    stars: int
+
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def rate_book(book_id, stars):
+    """Rate a book and return it. LookupError: no such book. ValueError: bad stars."""
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    if isinstance(stars, float) and stars.is_integer():
+        stars = int(stars)
+    if type(stars) is not int or not 1 <= stars <= config.MAX_STARS:
+        raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+    RATINGS.append(Rating(book_id, stars))
+    return book
+
+
+def rating_of(book_id):
+    """(average stars rounded to one decimal or None, how many ratings)."""
+    stars = [r.stars for r in RATINGS if r.book_id == book_id]
+    if not stars:
+        return None, 0
+    return round(sum(stars) / len(stars), 1), len(stars)
+
+
+def top_books(count):
+    """The count best rated books, highest rating first, equal ones by id."""
+    rated = []
+    for book in BOOKS:
+        rating = rating_of(book.id)[0]
+        if rating is not None:
+            rated.append((rating, book))
+    rated.sort(key=lambda pair: (-pair[0], pair[1].id))
+    return [book for _, book in rated[:count]]
 
 
 @dataclass

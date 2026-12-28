@@ -8,7 +8,10 @@ from shelf import config, models
 
 
 def book_json(book):
+    rating, count = models.rating_of(book.id)
     return {
+        "rating": rating,
+        "ratings": count,
         "id": book.id,
         "available": not models.is_out(book.id),
         "title": book.title,
@@ -37,8 +40,10 @@ def member_json(member):
     return {
         "id": member.id,
         "name": member.name,
+        "email": member.email,
         "suspended": member.suspended,
         "loans": models.count_loans(member.id),
+        "owes": member.owes,
     }
 
 
@@ -54,6 +59,17 @@ def loan_json(loan):
 
 def list_books(body, query):
     books = list(models.BOOKS)
+    if "min_rating" in query:
+        try:
+            least = int(query["min_rating"])
+        except ValueError:
+            least = None
+        if least is None or not 1 <= least <= config.MAX_STARS:
+            message = "min_rating must be a number from 1 to %d" % config.MAX_STARS
+            return 400, {"error": message}
+        books = [b for b in books
+                 if models.rating_of(b.id)[0] is not None
+                 and models.rating_of(b.id)[0] >= least]
     if "reference" in query:
         if query["reference"] not in ("yes", "no"):
             return 400, {"error": "reference must be yes or no"}
@@ -92,6 +108,37 @@ def create_book(body, query):
     return 201, book_json(book)
 
 
+def update_book(body, query):
+    body = body or {}
+    if body.get("id") is None:
+        return 400, {"error": "id is needed"}
+    changes = {key: body[key] for key in ("title", "author", "tags") if key in body}
+    try:
+        book = models.change_book(body["id"], **changes)
+    except ValueError as err:
+        message = str(err)
+        status = 404 if message == "no such book" else 400
+        return status, {"error": message}
+    return 200, book_json(book)
+
+
+def remove_book(body, query):
+    body = body or {}
+    if body.get("id") is None:
+        return 400, {"error": "id is needed"}
+    try:
+        book = models.remove_book(body["id"])
+    except ValueError as err:
+        message = str(err)
+        status = 409 if message == "the book is out" else 404
+        return status, {"error": message}
+    return 200, book_json(book)
+
+
+def list_removed(body, query):
+    return 200, [book_json(b) for b in models.REMOVED]
+
+
 def list_tags(body, query):
     return 200, [{"tag": tag, "books": count} for tag, count in models.tag_counts()]
 
@@ -103,8 +150,27 @@ def find_isbn(body, query):
     return 200, book_json(book)
 
 
+def rate_book(body, query):
+    body = body or {}
+    try:
+        book = models.rate_book(body.get("id"), body.get("stars"))
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def top_books(body, query):
+    books = models.top_books(config.TOP_COUNT)
+    return 200, [book_json(b) for b in books]
+
+
 def list_members(body, query):
     members = list(models.MEMBERS)
+    if "email" in query:
+        email = query["email"].strip().lower()
+        members = [m for m in members if m.email == email]
     if query.get("suspended") == "yes":
         members = [m for m in members if m.suspended]
     return 200, [member_json(m) for m in members]
@@ -126,11 +192,23 @@ def suspend_member(body, query):
 def create_member(body, query):
     body = body or {}
     try:
-        member = models.add_member(body.get("name"))
+        member = models.add_member(body.get("name"), body.get("email"))
     except ValueError as err:
         return 400, {"error": str(err)}
     models.log("added member %d" % member.id)
     return 201, member_json(member)
+
+
+def set_member_email(body, query):
+    body = body or {}
+    member_id = body.get("id")
+    if models.find_member(member_id) is None:
+        return 404, {"error": "no such member"}
+    try:
+        member = models.set_member_email(member_id, body.get("email"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
 
 
 def list_loans(body, query):
@@ -184,11 +262,35 @@ def create_return(body, query):
             return 400, {"error": str(err)}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
+    fine = models.fine_for(models.find_loan(book_id), on)
     loan = models.give_back(book_id, on)
+    models.add_fine(loan.member_id, fine)
     answer = loan_json(loan)
+    answer["fine"] = fine
     queue = models.holds_for(book_id)
     answer["next_member"] = queue[0].member_id if queue else None
     return 200, answer
+
+
+def create_payment(body, query):
+    body = body or {}
+    member = models.find_member(body.get("member_id"))
+    if member is None:
+        return 404, {"error": "no such member"}
+    amount = body.get("amount")
+    if type(amount) is not int or amount < 1:
+        return 400, {"error": "amount must be a whole number above 0"}
+    try:
+        models.pay(member, amount)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
+
+
+def list_fines(body, query):
+    return 200, [
+        {"member_id": m.id, "name": m.name, "owes": m.owes} for m in models.debtors()
+    ]
 
 
 def create_renewal(body, query):
@@ -357,15 +459,23 @@ ROUTES = [
     ("POST", "/books", create_book),
     ("GET", "/tags", list_tags),
     ("POST", "/books/reference", set_book_reference),
+    ("POST", "/books/update", update_book),
+    ("POST", "/books/remove", remove_book),
+    ("GET", "/books/removed", list_removed),
     ("GET", "/isbn", find_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
+    ("POST", "/members/email", set_member_email),
     ("POST", "/members/suspend", suspend_member),
+    ("POST", "/payments", create_payment),
+    ("GET", "/fines", list_fines),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/loans/renew", create_renewal),
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
+    ("POST", "/books/rate", rate_book),
+    ("GET", "/books/top", top_books),
     ("GET", "/authors", list_authors),
     ("POST", "/holds", create_hold),
     ("GET", "/holds", list_holds),
