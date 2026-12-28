@@ -8,53 +8,15 @@ from shelf import config, models
 SORTS = ("title", "author")
 
 
-def add_book_annotations(book, line):
-    if book.damage is not None:
-        line += " (damaged)"
-    return line
-
-
-def add_rating_annotation(book, line):
-    """Leave rating output in a separate annotation hook for merge safety."""
-    if hasattr(models, "book_rating"):
+def print_books(books, out):
+    for book in books:
+        line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if models.is_out(book.id):
+            line += " (out)"
         rating = models.book_rating(book)
         if rating is not None:
             line += " *%.1f" % rating
-    return line
-
-
-# Rating display can be added independently without touching print_books.
-
-
-def render_book_line(book):
-    """Render the stable portion shared by all book line decorators."""
-    book_id = book.id
-    return "%d  %s, by %s" % (book_id, book.title, book.author)
-
-
-def print_books(books, out):
-    for book in books:
-        print(annotate_book(book), file=out)
-
-
-def annotate_book(book):
-    line = render_book_line(book)
-    line = annotate_book_line(book, line)
-    return add_availability_annotation(book, line)
-
-
-def annotate_book_line(book, line):
-    return add_book_annotations(book, add_rating_annotation(book, line))
-
-
-def add_availability_annotation(book, line):
-    """Add availability without modifying the main print loop."""
-    if models.is_out(book.id):
-        line += " (out)"
-    return line
-
-
-# Reference and rating decorators can wrap this renderer independently.
+        print(line, file=out)
 
 
 def books_command(args, out):
@@ -183,27 +145,7 @@ def isbn_command(args, out):
     if book is None:
         print("no such book", file=out)
         return 1
-    print_book_status(book, out)
-
-
-def damaged_command(args, out):
-    books = [book for book in models.BOOKS if book.damage is not None]
-    if not books:
-        print("no damaged books", file=out)
-    else:
-        print_books(books, out)
-
-
-def repair_command(args, out):
-    book = models.find_book(int(args[0]) if args else 0)
-    if book is None:
-        print("no such book", file=out)
-        return 1
-    if book.damage is None:
-        print("the book is not damaged", file=out)
-        return 1
-    book.damage = None
-    print("repaired book %d" % book.id, file=out)
+    print_books([book], out)
 
 
 def add_member_command(args, out):
@@ -213,6 +155,37 @@ def add_member_command(args, out):
         print("not added: %s" % err, file=out)
         return 1
     print("added member %d" % member.id, file=out)
+
+
+def overdue_command(args, out):
+    try:
+        day = models.parse_date(args[0] if args else models.today())
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    late = models.overdue(day)
+    if not late:
+        print("nothing is overdue", file=out)
+    for loan, days in late:
+        print("book %d  member %d  due %s  %d days late"
+              % (loan.book_id, loan.member_id, loan.due, days), file=out)
+
+
+def renew_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("the book is not out", file=out)
+        return 1
+    try:
+        loan = models.renew(book_id)
+    except LookupError as err:
+        print("the book is not out", file=out)
+        return 1
+    except ValueError as err:
+        print("no renewals left", file=out)
+        return 1
+    print("due %s" % loan.due, file=out)
 
 
 # The command table: name -> (function, help).
@@ -227,8 +200,8 @@ COMMANDS = {
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
-    "damaged": (damaged_command, "list damaged books"),
-    "repair": (repair_command, "repair a book: repair ID"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD, default today"),
+    "renew": (renew_command, "renew a loan: renew BOOK_ID"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
