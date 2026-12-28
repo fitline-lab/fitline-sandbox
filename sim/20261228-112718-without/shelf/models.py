@@ -19,6 +19,7 @@ class Book:
     id: int
     title: str
     author: str
+    isbn: str | None = None
     tags: list = field(default_factory=list)
 
 
@@ -49,14 +50,26 @@ def normalize_tags(tags):
     return result
 
 
-def add_book(title, author, tags=None):
+def normalize_isbn(isbn):
+    if isbn is None:
+        return None
+    return str(isbn).replace("-", "").replace(" ", "")
+
+
+def add_book(title, author, isbn=None, tags=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
+    isbn = normalize_isbn(isbn)
+    if isbn is not None:
+        if not isbn.isdigit() or len(isbn) not in config.ISBN_LENGTHS:
+            raise ValueError("that is not an isbn")
+        if find_isbn(isbn) is not None:
+            raise ValueError("the isbn is taken")
     tags = normalize_tags(tags)
-    book = Book(len(BOOKS) + 1, title, author, tags)
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=tags)
     BOOKS.append(book)
     return book
 
@@ -64,6 +77,11 @@ def add_book(title, author, tags=None):
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
+
+
+def find_isbn(isbn):
+    isbn = normalize_isbn(isbn)
+    return next((b for b in BOOKS if b.isbn == isbn), None)
 
 
 @dataclass
