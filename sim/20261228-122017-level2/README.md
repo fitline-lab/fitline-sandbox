@@ -24,6 +24,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to 5.
 - `GET /books/top`: the best rated books (`config.TOP_COUNT` of them).
 - `GET /books?min_rating=N`: only the books rated N stars or more.
+- `POST /books/update`: change a book, `{"id"}` and any of `"title"`, `"author"`, `"tags"`.
+- `POST /books/remove`: remove a book, `{"id"}`; a lent book is not removed (409).
+- `GET /books/removed`: the removed books, the latest removed first (`config.KEEP_REMOVED` of them).
 
 ## Commands
 
@@ -35,6 +38,8 @@ Run `python3 -m shelf.cli <command>`.
 - `members`: list the members.
 - `rate BOOK_ID STARS`: rate a book from 1 to 5 stars.
 - `top`: list the best rated books.
+- `remove-book ID`: remove a book that is not out.
+- `rename-book ID TITLE...`: change the title of a book.
 - `loans`: list the books that are out.
 - `overdue [DATE]`: list the overdue loans (DATE is YYYY-MM-DD, default today).
 - `renew BOOK_ID`: renew a loan, printing its new due day.
