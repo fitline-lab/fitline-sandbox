@@ -43,6 +43,7 @@ def member_json(member):
         "email": member.email,
         "suspended": member.suspended,
         "loans": models.count_loans(member.id),
+        "owes": member.owes,
     }
 
 
@@ -253,13 +254,43 @@ def create_return(body, query):
     book_id = body.get("book_id")
     if book_id is None:
         return 400, {"error": "book_id is needed"}
+    on = body.get("on")
+    if on is not None:
+        try:
+            on = models.parse_date(on)
+        except ValueError as err:
+            return 400, {"error": str(err)}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
+    fine = models.fine_for(models.find_loan(book_id), on)
     loan = models.give_back(book_id)
+    models.add_fine(loan.member_id, fine)
     answer = loan_json(loan)
+    answer["fine"] = fine
     queue = models.holds_for(book_id)
     answer["next_member"] = queue[0].member_id if queue else None
     return 200, answer
+
+
+def create_payment(body, query):
+    body = body or {}
+    member = models.find_member(body.get("member_id"))
+    if member is None:
+        return 404, {"error": "no such member"}
+    amount = body.get("amount")
+    if type(amount) is not int or amount < 1:
+        return 400, {"error": "amount must be a whole number above 0"}
+    try:
+        models.pay(member, amount)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
+
+
+def list_fines(body, query):
+    return 200, [
+        {"member_id": m.id, "name": m.name, "owes": m.owes} for m in models.debtors()
+    ]
 
 
 def create_renewal(body, query):
@@ -402,6 +433,8 @@ ROUTES = [
     ("POST", "/members", create_member),
     ("POST", "/members/email", set_member_email),
     ("POST", "/members/suspend", suspend_member),
+    ("POST", "/payments", create_payment),
+    ("GET", "/fines", list_fines),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/loans/renew", create_renewal),

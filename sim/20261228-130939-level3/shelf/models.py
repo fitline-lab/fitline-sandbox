@@ -176,6 +176,7 @@ class Member:
     name: str
     email: str = None
     suspended: bool = False
+    owes: int = 0  # cents
 
 
 MEMBERS = []
@@ -333,6 +334,43 @@ def give_back(book_id):
     LOANS.remove(loan)
     log("book %d came back" % book_id)
     return loan
+
+
+def fine_for(loan, on=None):
+    """The fine in cents for returning the loan on the day `on` (today by default).
+
+    FINE_PER_DAY for each day after the due day, at most MAX_FINE; 0 when not late.
+    """
+    on = date.today() if on is None else on
+    days = (on - loan.due).days
+    if days <= 0:
+        return 0
+    return min(days * config.FINE_PER_DAY, config.MAX_FINE)
+
+
+def add_fine(member_id, cents):
+    """The member owes this many more cents. Return the member, or None if there is none."""
+    member = find_member(member_id)
+    if member is not None and cents:
+        member.owes += cents
+    return member
+
+
+def pay(member, amount):
+    """Take `amount` cents off what the member owes and return the member.
+
+    Raise ValueError when the amount is more than the member owes.
+    """
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= amount
+    return member
+
+
+def debtors():
+    """The members who owe more than 0, the most first, equal ones by id."""
+    owing = [m for m in MEMBERS if m.owes > 0]
+    return sorted(owing, key=lambda m: (-m.owes, m.id))
 
 
 SORTS = ("title", "author")

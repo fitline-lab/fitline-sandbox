@@ -101,7 +101,27 @@ def members_command(args, out):
             line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
+        if member.owes > 0:
+            line += " owes %d" % member.owes
         print(line, file=out)
+
+
+def fines_command(args, out):
+    debtors = models.debtors()
+    if not debtors:
+        print("no fines", file=out)
+    for member in debtors:
+        print("%d  %s  %d" % (member.id, member.name, member.owes), file=out)
+
+
+def pay_command(args, out):
+    status, data = routes.create_payment(
+        {"member_id": int_arg(args, 0), "amount": int_arg(args, 1)}, {}
+    )
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("member %d owes %d" % (data["id"], data["owes"]), file=out)
 
 
 def find_member_arg(args):
@@ -387,6 +407,8 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "fines": (fines_command, "list the members who owe money, the most first"),
+    "pay": (pay_command, "take money off a member's fines: pay MEMBER_ID AMOUNT (in cents)"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD, today by default"),
     "renew": (renew_command, "renew a loan, adding LOAN_DAYS to its due day: renew BOOK_ID"),
     "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
