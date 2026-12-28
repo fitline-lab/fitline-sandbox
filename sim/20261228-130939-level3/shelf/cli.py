@@ -97,6 +97,8 @@ def tags_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.email:
+            line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
         print(line, file=out)
@@ -166,6 +168,20 @@ def isbn_command(args, out):
     print_books([book], out)
 
 
+def email_command(args, out):
+    member_id = int(args[0]) if args and args[0].isdigit() else None
+    email = args[1] if len(args) > 1 else None
+    if models.find_member(member_id) is None:
+        print("no such member", file=out)
+        return 1
+    try:
+        member = models.set_member_email(member_id, email)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("member %d has email %s" % (member.id, member.email), file=out)
+
+
 def int_arg(args, index):
     """The argument at index as a number, or None."""
     try:
@@ -197,8 +213,17 @@ def hold_command(args, out):
 
 
 def add_member_command(args, out):
+    args = list(args)
+    email = None
+    if "--email" in args:
+        position = args.index("--email")
+        if position + 1 < len(args):
+            email = args[position + 1]
+            del args[position:position + 2]
+        else:
+            del args[position:]
     try:
-        member = models.add_member(" ".join(args))
+        member = models.add_member(" ".join(args), email)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -322,6 +347,7 @@ COMMANDS = {
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
     "top": (top_command, "list the top rated books"),
     "members": (members_command, "list the members"),
+    "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "loans": (loans_command, "list the books that are out"),
     "tags": (tags_command, "list the tags in use and how many books have each"),
     "add-book": (
