@@ -21,6 +21,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /loans/overdue`: the loans past their due day (`?on=DATE`, today by default).
 - `GET /authors`: the authors, with the number of books of each.
 - `POST /returns`: take a book back.
+- `POST /books/reference`: make a book a reference book or make it lendable.
 
 ## Commands
 
@@ -39,6 +40,9 @@ Run `python3 -m shelf.cli <command>`.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
+- `reference ID`: make a book stay in the library.
+- `unreference ID`: make a book lendable again.
+- `references`: list the reference books.
 
 ## Tests
 
