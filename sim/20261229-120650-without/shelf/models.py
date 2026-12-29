@@ -11,11 +11,16 @@ STORES = []
 
 DATE_MESSAGE = "on must be a date, YYYY-MM-DD"
 
+# The last book id given out. It only goes up, so no id is given twice.
+_last_book_id = 0
+
 
 def reset():
-    """Empty every store. Tests call this first."""
+    """Empty every store and start book ids again. Tests call this first."""
+    global _last_book_id
     for store in STORES:
         store.clear()
+    _last_book_id = 0
 
 
 def parse_day(text):
@@ -51,6 +56,10 @@ class Book:
 BOOKS = []
 STORES.append(BOOKS)
 
+# Removed books, latest first. Only config.KEEP_REMOVED are kept.
+REMOVED = []
+STORES.append(REMOVED)
+
 
 def normalize_tags(tags):
     """Check a list of tags. Return it stripped, lower case, each tag once."""
@@ -77,6 +86,7 @@ def normalize_isbn(isbn):
 
 def add_book(title, author, isbn=None, tags=None):
     """Add a book and return it."""
+    global _last_book_id
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
@@ -88,8 +98,39 @@ def add_book(title, author, isbn=None, tags=None):
             raise ValueError("that is not an isbn")
         if any(book.isbn == isbn for book in BOOKS):
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, tags=tags, isbn=isbn)
+    _last_book_id += 1
+    book = Book(_last_book_id, title, author, tags=tags, isbn=isbn)
     BOOKS.append(book)
+    return book
+
+
+def update_book(book, fields):
+    """Change the book by the given fields (any of title, author, tags).
+
+    Only the fields in the dict change. A bad value raises ValueError and
+    nothing changes.
+    """
+    if not fields:
+        raise ValueError("nothing to change")
+    title, author, tags = book.title, book.author, book.tags
+    if "title" in fields or "author" in fields:
+        title = fields.get("title", title)
+        author = fields.get("author", author)
+        if not isinstance(title, str) or not isinstance(author, str) or not title or not author:
+            raise ValueError("title and author are needed")
+    if "title" in fields and len(title) > config.MAX_TITLE_LENGTH:
+        raise ValueError("the title is too long")
+    if "tags" in fields:
+        tags = normalize_tags(fields["tags"])
+    book.title, book.author, book.tags = title, author, tags
+    return book
+
+
+def remove_book(book):
+    """Take the book off the shelf, keep it in REMOVED, and return it."""
+    BOOKS.remove(book)
+    REMOVED.insert(0, book)
+    del REMOVED[config.KEEP_REMOVED:]
     return book
 
 
