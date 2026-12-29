@@ -19,6 +19,7 @@ class Book:
     id: int
     title: str
     author: str
+    reference: bool = False
 
 
 BOOKS = []
@@ -39,6 +40,22 @@ def add_book(title, author):
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
+
+
+def set_reference(book_id, reference=True):
+    """Set whether a book stays in the library and return it."""
+    if book_id is None:
+        raise ValueError("id is needed")
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    if reference and find_loan(book_id) is not None:
+        raise RuntimeError("the book is out")
+    if reference and not book.reference:
+        if sum(b.reference for b in BOOKS) >= config.MAX_REFERENCE_BOOKS:
+            raise RuntimeError("too many reference books")
+    book.reference = bool(reference)
+    return book
 
 
 @dataclass
