@@ -215,6 +215,27 @@ def add_book_command(args, out):
     print("added book %d" % book.id, file=out)
 
 
+def remove_book_command(args, out):
+    from shelf import server  # local, so the routes are used as the HTTP interface answers
+
+    status, data = server.dispatch("POST", "/books/remove", {"id": int_arg(args, 0)})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("removed book %d" % data["id"], file=out)
+
+
+def rename_book_command(args, out):
+    from shelf import server  # local, so the routes are used as the HTTP interface answers
+
+    body = {"id": int_arg(args, 0), "title": " ".join(args[1:])}
+    status, data = server.dispatch("POST", "/books/update", body)
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("renamed book %d" % data["id"], file=out)
+
+
 def isbn_command(args, out):
     book = models.find_isbn(args[0] if args else "")
     if book is None:
@@ -298,6 +319,8 @@ COMMANDS = {
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD and today by default"),
     "renew": (renew_command, "renew a loan for LOAN_DAYS more days: renew BOOK_ID"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]..."),
+    "remove-book": (remove_book_command, "remove a book that is not out: remove-book BOOK_ID"),
+    "rename-book": (rename_book_command, "change the title of a book: rename-book BOOK_ID TITLE..."),
     "isbn": (isbn_command, "find a book by isbn: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME [--email ADDRESS]"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
