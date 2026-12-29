@@ -47,6 +47,7 @@ def member_json(member):
         "email": member.email,
         "suspended": member.suspended,
         "loans": models.count_loans(member.id),
+        "owes": member.owes,
     }
 
 
@@ -207,6 +208,10 @@ def create_return(body, query):
     book_id = body.get("book_id")
     if book_id is None:
         return 400, {"error": "book_id is needed"}
+    try:
+        on = models.parse_date(body["on"]) if body.get("on") is not None else date.today()
+    except ValueError as err:
+        return 400, {"error": str(err)}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
     damage = body.get("damage")
@@ -217,7 +222,10 @@ def create_return(body, query):
     loan = models.give_back(book_id)
     book = models.find_book(book_id)
     book.damage = damage
-    answer = loan_json(loan)
+    fine = models.fine_for(loan, on)
+    if fine:
+        models.find_member(loan.member_id).owes += fine
+    answer = dict(loan_json(loan), fine=fine)
     queue = models.holds_for(book_id)
     answer["next_member"] = queue[0].member_id if queue else None
     return 200, answer
@@ -236,6 +244,22 @@ def repair_book(body, query):
         return 409, {"error": "the book is not damaged"}
     book.damage = None
     return 200, book_json(book)
+
+
+def create_payment(body, query):
+    body = body or {}
+    try:
+        member = models.pay(body.get("member_id"), body.get("amount"))
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
+
+
+def list_fines(body, query):
+    return 200, [{"member_id": m.id, "name": m.name, "owes": m.owes}
+                 for m in models.members_who_owe()]
 
 
 def hold_json(hold, position):
@@ -339,6 +363,8 @@ ROUTES = [
     ("POST", "/books/repair", repair_book),
     ("GET", "/authors", list_authors),
     ("POST", "/members/suspend", suspend_member),
+    ("POST", "/payments", create_payment),
+    ("GET", "/fines", list_fines),
     ("GET", "/holds", list_holds),
     ("POST", "/holds", create_hold),
     ("POST", "/holds/cancel", cancel_hold),
