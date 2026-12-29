@@ -14,6 +14,7 @@ ISBN_LENGTHS = (10, 13)
 
 # Members
 MAX_NAME_LENGTH = 100
+MAX_HOLDS = 3  # books one member may wait for at once
 MAX_EMAIL_LENGTH = 100
 
 # Loans
