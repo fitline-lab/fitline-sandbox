@@ -12,7 +12,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /books`: add a book.
 - `POST /books/reference`: make a book reference-only or lendable.
 - `GET /books`: the books, a page at a time. Query values: `q` (text in the title or author), `sort` (`title` or `author`), `available` (`yes` or `no`), `per_page` (1 to 50).
-- `POST /books`: add a book, optionally with an ISBN.
+- `GET /books`: the books, a page at a time. Query values: `q` (text in the title or author), `sort` (`title` or `author`), `available` (`yes` or `no`), `per_page` (1 to 50), `tag` (only the books with that tag).
+- `POST /books`: add a book, optionally with an ISBN and `"tags"` (a list of words).
+- `GET /tags`: each tag in use and how many books have it, most used first.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
@@ -23,16 +25,19 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /loans/overdue`: the loans past their due day (`?on=DATE`, today by default).
 - `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to `MAX_STARS`.
 - `GET /books/top`: the `TOP_COUNT` best rated books.
-- `POST /returns`: take a book back.
+- `POST /returns`: take a book back; the answer has `next_member`, the first in the queue on hold, or null.
 - `GET /authors`: the authors and their number of books.
 - `POST /members/suspend`: suspend a member (`{"id", "suspended"}`; `suspended` defaults to true, false lifts it).
 - `GET /members?suspended=yes`: only the suspended members.
+- `GET /holds?book_id=NUMBER`: the queue of holds on a book, the oldest first.
+- `POST /holds`: put a member on hold for a book that is out (`{"book_id", "member_id"}`); answers the position (1 is next).
+- `POST /holds/cancel`: cancel a hold (`{"book_id", "member_id"}`).
 
 ## Commands
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books [--sort title|author] [--available]`: list the books.
+- `books [--sort title|author] [--available] [--tag WORD]`: list the books.
 - `search WORDS...`: list the books whose title or author has the words.
 - `authors`: list the authors and their number of books.
 - `members`: list the members.
@@ -41,7 +46,8 @@ Run `python3 -m shelf.cli <command>`.
 - `rate BOOK_ID STARS`: rate a book, from 1 to `MAX_STARS` stars.
 - `top`: list the best rated books.
 - `loans`: list the books that are out.
-- `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
+- `tags`: list the tags and how many books have each.
+- `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]...`: add a book, with an ISBN and any number of tags.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
 - `reference ID`: make a book stay in the library.
@@ -51,6 +57,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspend ID`: suspend a member so they cannot borrow.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
+- `holds BOOK_ID`: list the holds on a book, in queue order.
+- `hold BOOK_ID MEMBER_ID`: put a member on hold for a book.
 
 ## Tests
 

@@ -1,7 +1,7 @@
 """Data classes and the in-memory stores."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -24,14 +24,32 @@ class Book:
     author: str
     isbn: str | None = None
     reference: bool = False
+    tags: list = field(default_factory=list)
 
 
 BOOKS = []
 STORES.append(BOOKS)
 
 
-def add_book(title, author, isbn=None):
-    """Add a book and return it."""
+def clean_tags(tags):
+    """Check a list of tags and return it stripped, lower case, without repeats."""
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    cleaned = []
+    for raw in tags:
+        tag = raw.strip().lower()
+        if (not tag or len(tag) > config.MAX_TAG_LENGTH
+                or any(c.isspace() for c in tag)):
+            raise ValueError("tags must be a list of words")
+        if tag not in cleaned:
+            cleaned.append(tag)
+    if len(cleaned) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return cleaned
+
+
+def add_book(title, author, isbn=None, tags=None):
+    """Add a book and return it. No isbn or tags given means none."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
@@ -42,7 +60,8 @@ def add_book(title, author, isbn=None):
             raise ValueError("that is not an isbn")
         if any(book.isbn == isbn for book in BOOKS):
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn=isbn)
+    cleaned = clean_tags(tags) if tags is not None else []
+    book = Book(len(BOOKS) + 1, title, author, isbn, tags=cleaned)
     BOOKS.append(book)
     return book
 
@@ -72,6 +91,20 @@ def reference_book(book_id, reference=True):
         raise ValueError("too many reference books")
     book.reference = reference
     return book
+
+def books_with_tag(tag):
+    """The books that have this tag, ignoring case."""
+    tag = tag.strip().lower()
+    return [b for b in BOOKS if tag in b.tags]
+
+
+def tag_counts():
+    """(tag, number of books) for each tag in use, most used first, then by name."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
 def is_out(book_id):
@@ -199,6 +232,60 @@ def parse_date(text):
         return datetime.strptime(text, "%Y-%m-%d").date()
     except ValueError:
         raise ValueError(DATE_MESSAGE)
+
+
+@dataclass
+class Hold:
+    book_id: int
+    member_id: int
+
+
+# The holds of each book form a queue, the oldest first.
+HOLDS = []
+STORES.append(HOLDS)
+
+
+def holds_for(book_id):
+    """The queue of holds on this book, the oldest first."""
+    return [h for h in HOLDS if h.book_id == book_id]
+
+
+def find_hold(book_id, member_id):
+    """The hold of this member on this book, or None."""
+    return next((h for h in HOLDS if h.book_id == book_id and h.member_id == member_id), None)
+
+
+def hold_position(book_id, member_id):
+    """The place of this member in the queue of the book (1 is next), or None."""
+    for position, hold in enumerate(holds_for(book_id), 1):
+        if hold.member_id == member_id:
+            return position
+    return None
+
+
+def count_holds(member_id):
+    """How many holds this member has now."""
+    return sum(1 for h in HOLDS if h.member_id == member_id)
+
+
+def add_hold(book_id, member_id):
+    """Put a member in the queue for a book and return the hold."""
+    hold = Hold(book_id, member_id)
+    HOLDS.append(hold)
+    return hold
+
+
+def cancel_hold(book_id, member_id):
+    """Remove a hold and return it, or None if there is no such hold."""
+    hold = find_hold(book_id, member_id)
+    if hold is not None:
+        HOLDS.remove(hold)
+    return hold
+
+
+def end_hold(book_id, member_id):
+    """End the hold of this member on this book, if there is one (the member borrowed it)."""
+    return cancel_hold(book_id, member_id)
 
 
 @dataclass
