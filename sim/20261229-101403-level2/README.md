@@ -13,6 +13,8 @@ A small home library: books, members and loans. See `SPEC.md`.
   `available=yes` or `available=no`, `per_page=N` (1 to 50), `min_rating=N` (rated N or more).
 - `GET /authors`: the authors, with the number of books of each.
 - `POST /books`: add a book.
+- `POST /books/reference`: make a book reference-only or lendable again.
+- `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
 - `POST /members/email`: set a member's email address.
@@ -37,6 +39,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 Run `python3 -m shelf.cli <command>`.
 
+- `reference ID`: keep a book in the library.
+- `unreference ID`: make a book lendable again.
+- `references`: list the reference books.
 - `books`: list the books. Options: `--sort title|author`, `--available`.
 - `search WORDS...`: list the books whose title or author contains the words.
 - `authors`: list the authors and their number of books.
