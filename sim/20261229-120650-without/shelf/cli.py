@@ -2,7 +2,7 @@
 
 import sys
 
-from shelf import models
+from shelf import models, routes
 
 
 def print_books(books, out):
@@ -10,19 +10,54 @@ def print_books(books, out):
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
         if book.tags:
             line += " [%s]" % ", ".join(book.tags)
+        if models.is_out(book.id):
+            line += " (out)"
         print(line, file=out)
 
 
 def books_command(args, out):
-    books = list(models.BOOKS)
-    if "--tag" in args:
-        i = args.index("--tag")
-        if i + 1 >= len(args):
-            print("usage: books [--tag WORD]", file=out)
+    sort, available, tag = None, None, None
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg == "--sort":
+            sort = args[i + 1] if i + 1 < len(args) else ""
+            i += 1
+        elif arg.startswith("--sort="):
+            sort = arg.split("=", 1)[1]
+        elif arg == "--available":
+            available = "yes"
+        elif arg == "--tag":
+            if i + 1 >= len(args):
+                print("usage: books [--tag WORD]", file=out)
+                return 2
+            tag = args[i + 1].strip().lower()
+            i += 1
+        else:
+            print("unknown option: %s" % arg, file=out)
             return 2
-        tag = args[i + 1].strip().lower()
+        i += 1
+    try:
+        books = models.search_books(None, sort, available)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    if tag is not None:
         books = [b for b in books if tag in b.tags]
     print_books(books, out)
+
+
+def search_command(args, out):
+    books = models.search_books(" ".join(args))
+    if not books:
+        print("no books found", file=out)
+        return
+    print_books(books, out)
+
+
+def authors_command(args, out):
+    for author, count in models.authors():
+        print("%s  %d" % (author, count), file=out)
 
 
 def tags_command(args, out):
@@ -111,6 +146,33 @@ def isbn_command(args, out):
     print_books([book], out)
 
 
+def holds_command(args, out):
+    try:
+        book = models.find_book(int(args[0]))
+    except (IndexError, ValueError):
+        book = None
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    queue = models.holds_of_book(book.id)
+    if not queue:
+        print("no holds", file=out)
+    for position, hold in enumerate(queue, 1):
+        print("%d  member %d" % (position, hold.member_id), file=out)
+
+
+def hold_command(args, out):
+    try:
+        book_id, member_id = int(args[0]), int(args[1])
+    except (IndexError, ValueError):
+        book_id = member_id = None
+    status, data = routes.create_hold({"book_id": book_id, "member_id": member_id}, {})
+    if status != 201:
+        print(data["error"], file=out)
+        return 1
+    print("hold %d" % data["position"], file=out)
+
+
 def add_member_command(args, out):
     args = list(args)
     email = None
@@ -159,7 +221,12 @@ def email_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books: books [--tag WORD]"),
+    "books": (
+        books_command,
+        "list the books: books [--sort title|author] [--available] [--tag WORD]",
+    ),
+    "search": (search_command, "find books by title or author: search WORDS..."),
+    "authors": (authors_command, "list the authors and how many books each has"),
     "tags": (tags_command, "list the tags with how many books have each"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
@@ -175,6 +242,8 @@ COMMANDS = {
     "suspended": (suspended_command, "list the suspended members"),
     "log": (log_command, "show the log, newest first: log [books|members|loans]"),
     "clear-log": (clear_log_command, "empty the log"),
+    "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
+    "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
 }
 
 

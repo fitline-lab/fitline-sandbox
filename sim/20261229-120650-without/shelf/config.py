@@ -7,6 +7,7 @@ LOG_LIMIT = 100  # entries the library log keeps; the older ones go
 
 # Books
 PAGE_SIZE = 20
+MAX_PAGE_SIZE = 50
 MAX_TITLE_LENGTH = 200
 MAX_TAG_LENGTH = 20
 MAX_TAGS = 5
@@ -14,6 +15,7 @@ ISBN_LENGTHS = (10, 13)
 
 # Members
 MAX_NAME_LENGTH = 100
+MAX_HOLDS = 3  # books one member may wait for at once
 MAX_EMAIL_LENGTH = 100
 
 # Loans

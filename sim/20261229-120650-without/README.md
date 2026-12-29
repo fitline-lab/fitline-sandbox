@@ -8,7 +8,10 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, a page at a time.
+- `GET /books`: the books, a page at a time. Query values: `q=TEXT` (title or
+  author contains TEXT), `sort=title|author`, `available=yes|no`,
+  `per_page=N` (1 to 50), `page=N`. Each book has `available`.
+- `GET /authors`: the authors, each with its number of books.
 - `POST /books`: add a book, optionally with an ISBN.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members.
@@ -21,12 +24,17 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /returns`: take a book back.
 - `GET /log`: the library log, newest first; `?kind=books`, `?kind=members` or `?kind=loans` gives one kind.
 - `POST /log/clear`: empty the log.
+- `GET /holds?book_id=NUMBER`: the queue of holds on a book.
+- `POST /holds`: wait for a book that is out (or has a queue).
+- `POST /holds/cancel`: give up a hold.
 
 ## Commands
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books [--tag WORD]`: list the books, or only those with the tag.
+- `books [--sort title|author] [--available] [--tag WORD]`: list the books.
+- `search WORDS...`: find the books whose title or author contains the words.
+- `authors`: list the authors and how many books each has.
 - `tags`: list the tags, each with the number of books that have it.
 - `members`: list the members.
 - `loans`: list the books that are out.
@@ -39,6 +47,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspended`: list the suspended members.
 - `log [books|members|loans]`: show the log, newest first, or only one kind.
 - `clear-log`: empty the log.
+- `holds BOOK_ID`: list the holds on a book, in queue order.
+- `hold BOOK_ID MEMBER_ID`: put a member on hold for a book.
 
 ## Tests
 
