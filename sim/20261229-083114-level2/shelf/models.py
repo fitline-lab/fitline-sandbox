@@ -63,6 +63,7 @@ def find_book(book_id):
 class Member:
     id: int
     name: str
+    suspended: bool = False
 
 
 MEMBERS = []
@@ -83,6 +84,14 @@ def add_member(name):
 def find_member(member_id):
     """The member with this id, or None."""
     return next((m for m in MEMBERS if m.id == member_id), None)
+
+
+def suspend_member(member_id, suspended=True):
+    """Suspend or unsuspend a member and return the member, or None if there is no such member."""
+    member = find_member(member_id)
+    if member is not None:
+        member.suspended = bool(suspended)
+    return member
 
 
 DATE_MESSAGE = "on must be a date, YYYY-MM-DD"
@@ -122,6 +131,11 @@ STORES.append(LOANS)
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
+
+
+def count_loans(member_id):
+    """How many books this member has out now."""
+    return sum(1 for l in LOANS if l.member_id == member_id)
 
 
 def lend(book_id, member_id, on=None):
