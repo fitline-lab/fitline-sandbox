@@ -16,6 +16,9 @@ def print_books(books, out):
             line += " [%s]" % ", ".join(book.tags)
         if models.is_out(book.id):
             line += " (out)"
+        rating, _ = models.rating_of(book.id)
+        if rating is not None:
+            line += " *%.1f" % rating
         print(line, file=out)
 
 
@@ -48,6 +51,33 @@ def books_command(args, out):
         return 1
     if tag is not None:
         books = [b for b in books if tag in b.tags]
+    print_books(books, out)
+
+
+def rate_command(args, out):
+    words = list(args) + ["", ""]
+    try:
+        book_id = int(words[0])
+    except ValueError:
+        book_id = None
+    try:
+        stars = int(words[1])
+    except ValueError:
+        stars = None
+    try:
+        book = models.rate_book(book_id, stars)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    rating, _ = models.rating_of(book.id)
+    print("book %d rated %.1f" % (book.id, rating), file=out)
+
+
+def top_command(args, out):
+    books = models.top_books()
+    if not books:
+        print("no rated books", file=out)
+        return
     print_books(books, out)
 
 
@@ -280,6 +310,23 @@ def references_command(args, out):
     if not models.REFERENCE_BOOKS:
         print("no reference books", file=out)
 
+def log_command(args, out):
+    kind = args[0] if args else None
+    try:
+        entries = models.log_entries(kind)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    if not entries:
+        print("the log is empty", file=out)
+    for entry in entries:
+        print("%d  %s" % (entry.number, entry.what), file=out)
+
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % models.clear_log(), file=out)
+
+
 def overdue_command(args, out):
     on = args[0] if args else models.today_text()
     try:
@@ -294,6 +341,26 @@ def overdue_command(args, out):
     for loan, days in late:
         print("book %d  member %d  due %s  %d days late"
               % (loan.book_id, loan.member_id, loan.due, days), file=out)
+
+
+def history_command(args, out):
+    member_id = int(args[0]) if args and args[0].isdigit() else None
+    member = models.find_member(member_id)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    for loan in models.history(member_id=member.id):
+        if loan.returned is None:
+            end = "still out"
+        else:
+            end = "returned %s" % loan.returned
+        print("%s  book %d  %s" % (loan.lent, loan.book_id, end), file=out)
+
+
+def stats_command(args, out):
+    print("books %d  members %d  loans %d  returns %d"
+          % (len(models.BOOKS), len(models.MEMBERS), len(models.LOANS),
+             models.returns_count()), file=out)
 
 
 def renew_command(args, out):
@@ -345,6 +412,8 @@ COMMANDS = {
     "reference": (reference_command, "keep a book in the library: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "references": (references_command, "list the reference books"),
+    "rate": (rate_command, "rate a book from 1 to 5 stars: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
     "overdue": (overdue_command, "list the loans overdue on DATE (default today): overdue [DATE]"),
     "renew": (renew_command, "renew a loan, moving its due day later: renew BOOK_ID"),
     "damaged": (damaged_command, "list damaged books"),
@@ -353,8 +422,12 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "log": (log_command, "show the log, newest first: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "empty the log"),
     "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
     "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
+    "history": (history_command, "list a member's loans, latest first: history MEMBER_ID"),
+    "stats": (stats_command, "count the books, members, loans and returns: stats"),
 }
 
 

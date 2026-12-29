@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 
 from shelf import config
 
@@ -16,10 +17,11 @@ _last_book_id = 0
 
 
 def reset():
-    """Empty every store and start book ids again. Tests call this first."""
+    """Empty every store, and start the log numbers and book ids again. Tests call this first."""
     global _last_book_id
     for store in STORES:
         store.clear()
+    _newest_number[0] = 0
     _last_book_id = 0
 
 
@@ -106,6 +108,7 @@ def add_book(title, author, isbn=None, tags=None):
     _last_book_id += 1
     book = Book(_last_book_id, title, author, tags=tags, isbn=isbn)
     BOOKS.append(book)
+    record("books", "added book %d" % book.id)
     return book
 
 
@@ -213,6 +216,7 @@ def add_member(name, email=None):
         _unique_email(email)
     member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
+    record("members", "added member %d" % member.id)
     return member
 
 
@@ -243,10 +247,15 @@ class Loan:
     lent: str = ""  # YYYY-MM-DD
     due: str = ""  # YYYY-MM-DD
     renewals: int = 0
+    returned: str | None = None  # YYYY-MM-DD, set when the book comes back
 
 
 LOANS = []
 STORES.append(LOANS)
+
+# Every loan ever made, the oldest first. A returned loan stays here.
+HISTORY = []
+STORES.append(HISTORY)
 
 
 def find_loan(book_id):
@@ -267,6 +276,8 @@ def lend(book_id, member_id, on=None):
     lent = today_text() if on is None else on
     loan = Loan(book_id, member_id, lent, add_days(lent, config.LOAN_DAYS), 0)
     LOANS.append(loan)
+    HISTORY.append(loan)
+    record("loans", "lent book %d to member %d" % (book_id, member_id))
     remove_hold(book_id, member_id)
     return loan
 
@@ -337,16 +348,142 @@ def authors():
     return sorted(counts.items(), key=lambda item: (item[0].lower(), item[0]))
 
 
-def give_back(book_id):
-    """End the book's loan and return it."""
+def give_back(book_id, on=None):
+    """End the book's loan and return it. on is the day returned (YYYY-MM-DD), today by default."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    loan.returned = today_text() if on is None else on
+    record("loans", "book %d came back" % book_id)
     return loan
+
+
+def history(member_id=None, book_id=None):
+    """The loans made, latest first, only for the member and book given, at most config.HISTORY_LIMIT."""
+    entries = [l for l in HISTORY
+               if (member_id is None or l.member_id == member_id)
+               and (book_id is None or l.book_id == book_id)]
+    entries.reverse()
+    return entries[:config.HISTORY_LIMIT]
+
+
+def returns_count():
+    """How many loans have been returned so far."""
+    return sum(1 for l in HISTORY if l.returned is not None)
+
+
+def popular():
+    """(book id, loans) for the config.POPULAR_COUNT books lent most, most first, equal ones by id.
+
+    Only books lent at least once are counted.
+    """
+    counts = {}
+    for loan in HISTORY:
+        counts[loan.book_id] = counts.get(loan.book_id, 0) + 1
+    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    return ranked[:config.POPULAR_COUNT]
+
+
+def title_of(book_id):
+    """The title of a book on the shelf or among the removed books, or None."""
+    book = find_book(book_id) or next((b for b in REMOVED if b.id == book_id), None)
+    return book.title if book is not None else None
 
 
 def repair(book):
     book.damage = None
     return book
+
+
+@dataclass
+class LogEntry:
+    number: int
+    kind: str  # "books", "members" or "loans"
+    what: str
+
+
+LOG = []
+STORES.append(LOG)
+LOG_KINDS = ("books", "members", "loans")
+_newest_number = [0]  # the last number handed out; clearing the log does not reset it
+
+
+def record(kind, what):
+    """Write an entry at the end of the log and keep only the newest config.LOG_LIMIT."""
+    _newest_number[0] += 1
+    LOG.append(LogEntry(_newest_number[0], kind, what))
+    excess = len(LOG) - config.LOG_LIMIT
+    if excess > 0:
+        del LOG[:excess]
+
+
+def log_entries(kind=None):
+    """The log entries, newest first, or only those of one kind. A wrong kind raises ValueError."""
+    if kind is None:
+        entries = list(LOG)
+    elif kind in LOG_KINDS:
+        entries = [e for e in LOG if e.kind == kind]
+    else:
+        raise ValueError("kind must be books, members or loans")
+    return list(reversed(entries))
+
+
+def clear_log():
+    """Empty the log and return how many entries there were."""
+    count = len(LOG)
+    LOG.clear()
+    return count
+
+
+@dataclass
+class Rating:
+    book_id: int
+    stars: int
+
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def valid_stars(stars):
+    """True when stars is a whole number from 1 to MAX_STARS (a bool is not)."""
+    return type(stars) is int and 1 <= stars <= config.MAX_STARS
+
+
+def rate_book(book_id, stars):
+    """Add a rating to a book and return the book. LookupError if no such book."""
+    if not valid_stars(stars):
+        raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    RATINGS.append(Rating(book.id, stars))
+    return book
+
+
+def rating_of(book_id):
+    """The average of the book's stars rounded to one decimal (None without any), and the count."""
+    stars = [r.stars for r in RATINGS if r.book_id == book_id]
+    if not stars:
+        return None, 0
+    average = Decimal(sum(stars)) / Decimal(len(stars))
+    rounded = average.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+    return float(rounded), len(stars)
+
+
+def rated_books():
+    """Each book that has a rating, as (book, rating), in book order."""
+    pairs = []
+    for book in BOOKS:
+        rating, _ = rating_of(book.id)
+        if rating is not None:
+            pairs.append((book, rating))
+    return pairs
+
+
+def top_books():
+    """The TOP_COUNT best rated books, the highest rating first, equal ones by id."""
+    pairs = sorted(rated_books(), key=lambda pair: (-pair[1], pair[0].id))
+    return [book for book, _ in pairs[:config.TOP_COUNT]]
 
 
 @dataclass

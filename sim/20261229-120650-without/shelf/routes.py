@@ -8,6 +8,7 @@ from shelf import config, models
 
 
 def book_json(book):
+    rating, count = models.rating_of(book.id)
     return {
         "id": book.id,
         "title": book.title,
@@ -16,6 +17,8 @@ def book_json(book):
         "available": not models.is_out(book.id),
         "tags": list(book.tags),
         "isbn": book.isbn,
+        "rating": rating,
+        "ratings": count,
         "damage": book.damage,
     }
 
@@ -67,6 +70,16 @@ def list_books(body, query):
         books = [book for book in books if book.reference]
     elif reference == "no":
         books = [book for book in books if not book.reference]
+    if "min_rating" in query:
+        try:
+            minimum = int(query["min_rating"])
+        except ValueError:
+            minimum = None
+        if not models.valid_stars(minimum):
+            message = "min_rating must be a number from 1 to %d" % config.MAX_STARS
+            return 400, {"error": message}
+        rated = [(b, models.rating_of(b.id)[0]) for b in books]
+        books = [b for b, rating in rated if rating is not None and rating >= minimum]
     if "tag" in query:
         tag = query["tag"].strip().lower()
         books = [b for b in books if tag in b.tags]
@@ -91,6 +104,17 @@ def create_book(body, query):
     return 201, book_json(book)
 
 
+def rate_book(body, query):
+    body = body or {}
+    try:
+        book = models.rate_book(body.get("id"), body.get("stars"))
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
 def update_book(body, query):
     body = body or {}
     book_id = body.get("id")
@@ -107,6 +131,10 @@ def update_book(body, query):
     except ValueError as err:
         return 400, {"error": str(err)}
     return 200, book_json(book)
+
+
+def top_books(body, query):
+    return 200, [book_json(b) for b in models.top_books()]
 
 
 def remove_book(body, query):
@@ -265,6 +293,14 @@ def create_return(body, query):
     book_id = body.get("book_id")
     if book_id is None:
         return 400, {"error": "book_id is needed"}
+    on = body.get("on")
+    if on is None:
+        on = models.today_text()
+    else:
+        try:
+            models.parse_day(on)
+        except ValueError as err:
+            return 400, {"error": str(err)}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
     damage = body.get("damage")
@@ -272,7 +308,7 @@ def create_return(body, query):
         damage = str(damage).strip()
         if not 1 <= len(damage) <= config.MAX_DAMAGE_LENGTH:
             return 400, {"error": "damage must be a short text"}
-    loan = models.give_back(book_id)
+    loan = models.give_back(book_id, on)
     models.find_book(book_id).damage = damage
     answer = loan_json(loan)
     queue = models.holds_of_book(book_id)
@@ -293,6 +329,56 @@ def set_book_reference(body, query):
     except ValueError as err:
         return 409, {"error": str(err)}
     return 200, book_json(book)
+def history_json(loan):
+    return {
+        "book_id": loan.book_id,
+        "member_id": loan.member_id,
+        "lent": loan.lent,
+        "returned": loan.returned,
+    }
+
+
+def _number_query(query, key):
+    """The number in query[key], or None when the key is not there. Raises ValueError when it is not a number."""
+    if key not in query:
+        return None
+    return int(query[key])
+
+
+def list_history(body, query):
+    try:
+        member_id = _number_query(query, "member_id")
+        book_id = _number_query(query, "book_id")
+    except ValueError:
+        return 400, {"error": "member_id and book_id must be numbers"}
+    entries = models.history(member_id, book_id)
+    return 200, [history_json(l) for l in entries]
+
+
+def stats(body, query):
+    popular = [
+        {"book_id": book_id, "title": models.title_of(book_id), "loans": count}
+        for book_id, count in models.popular()
+    ]
+    return 200, {
+        "books": len(models.BOOKS),
+        "members": len(models.MEMBERS),
+        "loans": len(models.LOANS),
+        "returns": models.returns_count(),
+        "popular": popular,
+    }
+
+
+def list_log(body, query):
+    try:
+        entries = models.log_entries(query.get("kind"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, [{"number": e.number, "what": e.what} for e in entries]
+
+
+def clear_log(body, query):
+    return 200, {"cleared": models.clear_log()}
 
 
 def hold_json(hold, position):
@@ -354,6 +440,8 @@ def cancel_hold(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("POST", "/books/rate", rate_book),
+    ("GET", "/books/top", top_books),
     ("POST", "/books/update", update_book),
     ("POST", "/books/remove", remove_book),
     ("GET", "/books/removed", list_removed),
@@ -370,9 +458,13 @@ ROUTES = [
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/loans/renew", renew_loan),
     ("POST", "/returns", create_return),
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
     ("GET", "/books/damaged", list_damaged),
     ("POST", "/books/repair", repair_book),
     ("GET", "/holds", list_holds),
     ("POST", "/holds", create_hold),
-    ("POST", "/holds/cancel", cancel_hold)
+    ("POST", "/holds/cancel", cancel_hold),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", stats),
 ]
