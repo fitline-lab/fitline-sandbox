@@ -26,7 +26,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans`: lend a book (`on`: the day lent, YYYY-MM-DD, default today).
 - `POST /loans/renew`: renew a loan for `LOAN_DAYS` more days (`MAX_RENEWALS` times at most).
 - `GET /loans/overdue`: the loans past their due day (`?on=DATE`, default today), with `days_late`.
-- `POST /returns`: take a book back.
+- `POST /returns`: take a book back (`on`: the day of the return, YYYY-MM-DD, default today). The answer has `fine`, the cents owed for a late return.
+- `GET /fines`: the members who owe money, the most first, as `member_id`, `name`, `owes` (cents).
+- `POST /payments`: take money off a member's debt (`{"member_id", "amount"}`, amount in cents).
 
 ## Commands
 
@@ -49,6 +51,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
+- `fines`: list the members who owe money, the most first.
+- `pay MEMBER_ID AMOUNT`: pay part of a member's fine (amount in cents).
 
 ## Tests
 
