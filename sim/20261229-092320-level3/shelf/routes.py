@@ -13,6 +13,7 @@ def book_json(book):
         "title": book.title,
         "author": book.author,
         "isbn": book.isbn,
+        "damage": book.damage,
     }
 
 
@@ -83,6 +84,9 @@ def create_loan(body, query):
         return 404, {"error": "no such member"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
+    book = models.find_book(book_id)
+    if book.damage is not None:
+        return 409, {"error": "the book is damaged"}
     loan = models.lend(book_id, member_id)
     return 201, loan_json(loan)
 
@@ -94,14 +98,36 @@ def create_return(body, query):
         return 400, {"error": "book_id is needed"}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
+    damage = body.get("damage")
+    if damage is not None:
+        damage = damage.strip()
+        if not 1 <= len(damage) <= config.MAX_DAMAGE_LENGTH:
+            return 400, {"error": "damage must be a short text"}
     loan = models.give_back(book_id)
-    answer = loan_json(loan)
-    return 200, answer
+    models.find_book(book_id).damage = damage
+    return 200, loan_json(loan)
+
+
+def list_damaged(body, query):
+    return 200, [book_json(b) for b in models.BOOKS if b.damage is not None]
+
+
+def repair_book(body, query):
+    book_id = (body or {}).get("id")
+    book = models.find_book(book_id)
+    if book is None:
+        return 404, {"error": "no such book"}
+    if book.damage is None:
+        return 409, {"error": "the book is not damaged"}
+    book.damage = None
+    return 200, book_json(book)
 
 
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
+    ("GET", "/books/damaged", list_damaged),
+    ("POST", "/books/repair", repair_book),
     ("POST", "/books", create_book),
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
