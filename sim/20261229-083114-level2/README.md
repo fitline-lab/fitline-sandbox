@@ -30,9 +30,11 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /books/remove`: remove a book that is not out (`{"id"}`); it keeps its id, which is never given again.
 - `GET /books/removed`: the removed books, the latest removed first (the latest `KEEP_REMOVED` only).
 - `GET /books/top`: the `TOP_COUNT` best rated books.
-- `POST /returns`: take a book back (optional `on`, YYYY-MM-DD, the day returned; today by default). The answer has `fine`, the late fine in cents, which the member owes, and `next_member`, the first in the queue on hold, or null.
+- `POST /returns`: take a book back (optional `on`, YYYY-MM-DD, the day returned; today by default), optionally recording damage; the answer has `fine`, the late fine in cents, and `next_member`, the first in the queue on hold, or null.
 - `GET /history`: the loans made, latest first, at most `HISTORY_LIMIT` (`?member_id=N` and `?book_id=N` filter).
 - `GET /stats`: the numbers of books, members, books out now and returns, and the `POPULAR_COUNT` most lent books.
+- `GET /books/damaged`: list damaged books.
+- `POST /books/repair`: repair a book.
 - `GET /authors`: the authors and their number of books.
 - `POST /members/suspend`: suspend a member (`{"id", "suspended"}`; `suspended` defaults to true, false lifts it).
 - `GET /members?suspended=yes`: only the suspended members.
@@ -58,11 +60,13 @@ Run `python3 -m shelf.cli <command>`.
 - `tags`: list the tags and how many books have each.
 - `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]...`: add a book, with an ISBN and any number of tags.
 - `isbn NUMBER`: find a book by ISBN.
-- `add-member NAME`: add a member.
+- `add-member NAME [--email ADDRESS]`: add a member.
 - `reference ID`: make a book stay in the library.
 - `unreference ID`: make a book lendable.
 - `references`: list the reference books.
 - `email MEMBER_ID ADDRESS`: set a member email address.
+- `damaged`: list damaged books.
+- `repair ID`: repair a book.
 - `fines`: list the members who owe money, the most first.
 - `pay MEMBER_ID AMOUNT`: take AMOUNT cents off a member's fine, printing what is left.
 - `suspend ID`: suspend a member so they cannot borrow.

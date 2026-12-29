@@ -27,6 +27,8 @@ def split_tag_options(args):
 
 def book_line(book):
     line = "%d  %s, by %s" % (book.id, book.title, book.author)
+    if book.damage is not None:
+        line += " (damaged)"
     if book.tags:
         line += " [%s]" % ", ".join(book.tags)
     if models.is_out(book.id):
@@ -326,6 +328,31 @@ def isbn_command(args, out):
     print(book_line(book), file=out)
 
 
+def damaged_command(args, out):
+    books = [book for book in models.BOOKS if book.damage is not None]
+    if not books:
+        print("no damaged books", file=out)
+    else:
+        print_books(books, out)
+
+
+def repair_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("no such book", file=out)
+        return 1
+    book = models.find_book(book_id)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    if book.damage is None:
+        print("the book is not damaged", file=out)
+        return 1
+    book.damage = None
+    print("repaired book %d" % book.id, file=out)
+
+
 def add_member_command(args, out):
     args = list(args)
     email = None
@@ -436,6 +463,8 @@ COMMANDS = {
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "references": (references_command, "list the reference books"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
+    "damaged": (damaged_command, "list damaged books"),
+    "repair": (repair_command, "repair a book: repair ID"),
     "suspend": (suspend_command, "suspend a member so they cannot borrow: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),

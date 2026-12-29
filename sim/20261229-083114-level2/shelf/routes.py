@@ -69,6 +69,7 @@ def book_json(book):
         "title": book.title,
         "author": book.author,
         "isbn": book.isbn,
+        "damage": book.damage,
         "reference": book.reference,
         "tags": list(book.tags),
     }
@@ -245,6 +246,8 @@ def create_loan(body, query):
         return 400, {"error": str(err)}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
+    if models.find_book(book_id).damage is not None:
+        return 409, {"error": "the book is damaged"}
     member = models.find_member(member_id)
     if member.suspended:
         return 409, {"error": "the member is suspended"}
@@ -282,7 +285,14 @@ def create_return(body, query):
         return 400, {"error": str(err)}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
+    damage = body.get("damage")
+    if damage is not None:
+        damage = str(damage).strip()
+        if not 1 <= len(damage) <= config.MAX_DAMAGE_LENGTH:
+            return 400, {"error": "damage must be a short text"}
     loan = models.give_back(book_id, on)
+    book = models.find_book(book_id)
+    book.damage = damage
     fine = models.fine_for(loan, on)
     if fine:
         models.find_member(loan.member_id).owes += fine
@@ -290,6 +300,21 @@ def create_return(body, query):
     queue = models.holds_for(book_id)
     answer["next_member"] = queue[0].member_id if queue else None
     return 200, answer
+
+
+def list_damaged(body, query):
+    return 200, [book_json(b) for b in models.BOOKS if b.damage is not None]
+
+
+def repair_book(body, query):
+    book_id = (body or {}).get("id")
+    book = models.find_book(book_id)
+    if book is None:
+        return 404, {"error": "no such book"}
+    if book.damage is None:
+        return 409, {"error": "the book is not damaged"}
+    book.damage = None
+    return 200, book_json(book)
 
 
 def create_payment(body, query):
@@ -444,6 +469,8 @@ ROUTES = [
     ("POST", "/returns", create_return),
     ("GET", "/history", list_history),
     ("GET", "/stats", stats),
+    ("GET", "/books/damaged", list_damaged),
+    ("POST", "/books/repair", repair_book),
     ("POST", "/books/reference", set_reference),
     ("GET", "/authors", list_authors),
     ("POST", "/members/suspend", suspend_member),
