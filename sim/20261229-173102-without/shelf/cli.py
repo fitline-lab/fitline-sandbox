@@ -40,6 +40,17 @@ def loans_command(args, out):
 
 
 def add_book_command(args, out):
+    args, isbn = list(args), None
+    if "--isbn" in args:
+        at = args.index("--isbn")
+        isbn = args[at + 1]
+        del args[at:at + 2]
+    if isbn is not None:
+        try:
+            isbn = models.clean_isbn(isbn)
+        except ValueError as err:
+            print("not added: %s" % err, file=out)
+            return 1
     words = list(args)
     title, author = (words + ["", ""])[:2]
     try:
@@ -47,6 +58,7 @@ def add_book_command(args, out):
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
+    book.isbn = isbn
     print("added book %d" % book.id, file=out)
 
 
@@ -85,6 +97,12 @@ def top_command(args, out):
     print_books(models.top_books(), out)
     if not models.top_books():
         print("no rated books", file=out)
+def isbn_command(args, out):
+    book = models.find_isbn(models.plain_isbn(" ".join(args)))
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print_books([book], out)
 
 
 # The command table: name -> (function, help).
@@ -96,6 +114,7 @@ COMMANDS = {
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
     "top": (top_command, "list the best rated books"),
+    "isbn": (isbn_command, "find a book by its ISBN: isbn NUMBER"),
     "search": (search_command, "find books: search WORDS"),
     "authors": (authors_command, "list the authors"),
 }
