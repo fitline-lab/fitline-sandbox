@@ -17,6 +17,7 @@ def book_json(book):
         "available": not models.is_out(book.id),
         "isbn": book.isbn,
         "damage": book.damage,
+        "tags": list(book.tags),
     }
 
 
@@ -53,7 +54,9 @@ def page_size(query):
 
 def list_books(body, query):
     try:
-        books = models.search_books(query.get("q"), query.get("sort"), query.get("available"))
+        books = models.search_books(
+            query.get("q"), query.get("sort"), query.get("available"), query.get("tag")
+        )
         size = page_size(query)
     except ValueError as err:
         return 400, {"error": str(err)}
@@ -93,10 +96,16 @@ def top_books(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
+        book = models.add_book(
+            body.get("title"), body.get("author"), body.get("isbn"), body.get("tags", [])
+        )
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
+
+
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": n} for tag, n in models.tag_counts()]
 
 
 def find_book_by_isbn(body, query):
@@ -223,6 +232,7 @@ ROUTES = [
     ("POST", "/books", create_book),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", top_books),
+    ("GET", "/tags", list_tags),
     ("GET", "/authors", list_authors),
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
