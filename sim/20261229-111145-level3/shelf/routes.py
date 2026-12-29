@@ -9,11 +9,25 @@ from shelf import config, models
 
 def book_json(book):
     return {
+        "available": not models.is_out(book.id),
         "id": book.id,
         "title": book.title,
         "author": book.author,
         "isbn": book.isbn,
     }
+
+
+def page_size(query):
+    """The page size asked for by per_page, or config.PAGE_SIZE. Raise ValueError if bad."""
+    if "per_page" not in query:
+        return config.PAGE_SIZE
+    try:
+        size = int(query["per_page"])
+    except ValueError:
+        size = 0
+    if not 1 <= size <= config.MAX_PAGE_SIZE:
+        raise ValueError("per_page must be a number from 1 to %d" % config.MAX_PAGE_SIZE)
+    return size
 
 
 def member_json(member):
@@ -36,10 +50,18 @@ def loan_json(loan):
 
 
 def list_books(body, query):
-    books = list(models.BOOKS)
+    try:
+        size = page_size(query)
+        books = models.search_books(query.get("q"), query.get("sort"), query.get("available"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
     page = max(int(query.get("page", "1")), 1)
-    start = (page - 1) * config.PAGE_SIZE
-    return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+    start = (page - 1) * size
+    return 200, [book_json(b) for b in books[start:start + size]]
+
+
+def list_authors(body, query):
+    return 200, [{"author": a, "books": n} for a, n in models.authors()]
 
 
 def create_book(body, query):
@@ -168,5 +190,6 @@ ROUTES = [
     ("POST", "/loans", create_loan),
     ("POST", "/loans/renew", create_renewal),
     ("GET", "/loans/overdue", list_overdue),
+    ("GET", "/authors", list_authors),
     ("POST", "/returns", create_return),
 ]
