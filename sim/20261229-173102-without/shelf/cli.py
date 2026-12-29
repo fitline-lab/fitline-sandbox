@@ -10,6 +10,8 @@ def print_books(books, out):
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
         if models.rating(book.id) is not None:
             line += " *%.1f" % models.rating(book.id)
+        if book.reference:
+            line += " (reference)"
         if models.find_loan(book.id) is not None:
             line += " (out)"
         print(line, file=out)
@@ -97,6 +99,28 @@ def top_command(args, out):
     print_books(models.top_books(), out)
     if not models.top_books():
         print("no rated books", file=out)
+def change_reference(args, out, reference, said):
+    try:
+        book = models.set_reference(int(args[0]) if args and args[0].isdigit() else None, reference)
+    except (LookupError, ValueError) as err:
+        print(err.args[0], file=out)
+        return 1
+    print(said % book.id, file=out)
+
+
+def reference_command(args, out):
+    return change_reference(args, out, True, "book %d stays in the library")
+
+
+def unreference_command(args, out):
+    return change_reference(args, out, False, "book %d can be lent")
+
+
+def references_command(args, out):
+    found = [b for b in models.BOOKS if b.reference]
+    print_books(found, out)
+    if not found:
+        print("no reference books", file=out)
 def isbn_command(args, out):
     book = models.find_isbn(models.plain_isbn(" ".join(args)))
     if book is None:
@@ -114,6 +138,9 @@ COMMANDS = {
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
     "top": (top_command, "list the best rated books"),
+    "reference": (reference_command, "keep a book in the library: reference ID"),
+    "unreference": (unreference_command, "allow a book to be lent: unreference ID"),
+    "references": (references_command, "list the books that stay in the library"),
     "isbn": (isbn_command, "find a book by its ISBN: isbn NUMBER"),
     "search": (search_command, "find books: search WORDS"),
     "authors": (authors_command, "list the authors"),
