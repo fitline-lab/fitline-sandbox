@@ -20,10 +20,11 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans`: lend a book (`on` is the day lent, today by default).
 - `POST /loans/renew`: renew a loan, moving its due day later.
 - `GET /loans/overdue`: the loans past their due day (`?on=DATE`, today by default).
-- `GET /authors`: the authors, with the number of books of each.
-- `POST /returns`: take a book back (`on` is the day returned, today by default); the answer has the `fine` for a late return, which the member owes.
+- `POST /returns` also takes `on` (the day returned, today by default); a late return answers a `fine`, which the member owes.
 - `POST /payments`: take `amount` cents off what a member owes, with `{"member_id", "amount"}`.
 - `GET /fines`: the members who owe money, the most first.
+- `GET /authors`: the authors, with the number of books of each.
+- `POST /returns`: take a book back.
 - `GET /log`: the log, newest first; `?kind=books|members|loans` for one kind.
 - `POST /log/clear`: empty the log; answers `{"cleared": n}`.
 - `POST /books/reference`: make a book a reference book or make it lendable.
