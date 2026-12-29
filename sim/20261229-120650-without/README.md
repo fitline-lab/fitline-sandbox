@@ -29,6 +29,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /returns`: take a book back, optionally recording damage and the day returned (`on`, YYYY-MM-DD; today by default). The answer has `fine`, the cents owed for a late return.
 - `GET /fines`: the members who owe fines, the most first.
 - `POST /payments`: pay part of a member's fines, `member_id` and a whole-number `amount` in cents.
+- `POST /books/rate`: rate a book with `{"id", "stars"}`, stars from 1 to 5.
+- `GET /books/top`: the best rated books.
 - `GET /books/damaged`: list damaged books.
 - `POST /books/repair`: repair a book.
 - `GET /holds?book_id=NUMBER`: the queue of holds on a book.
@@ -50,6 +52,8 @@ Run `python3 -m shelf.cli <command>`.
 - `remove-book ID`: remove a book (not while it is out).
 - `rename-book ID TITLE...`: change a book's title.
 - `add-member NAME`: add a member.
+- `rate BOOK_ID STARS`: rate a book from 1 to 5 stars.
+- `top`: list the best rated books.
 - `overdue [DATE]`: list the loans overdue on DATE (default today).
 - `renew BOOK_ID`: renew a loan, moving its due day later.
 - `damaged`: list damaged books.
