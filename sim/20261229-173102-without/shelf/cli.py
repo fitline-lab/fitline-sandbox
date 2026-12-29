@@ -43,7 +43,32 @@ def tags_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.suspended:
+            line += " (suspended)"
         print(line, file=out)
+
+
+def set_suspended(args, out, suspended, said):
+    member = models.find_member(int(args[0]) if args and args[0].isdigit() else None)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    member.suspended = suspended
+    print(said % member.id, file=out)
+
+
+def suspend_command(args, out):
+    return set_suspended(args, out, True, "member %d suspended")
+
+
+def unsuspend_command(args, out):
+    return set_suspended(args, out, False, "member %d can borrow again")
+
+
+def suspended_command(args, out):
+    for member in models.MEMBERS:
+        if member.suspended:
+            print("%d  %s" % (member.id, member.name), file=out)
 
 
 def loans_command(args, out):
@@ -142,6 +167,21 @@ def isbn_command(args, out):
         print("no such book", file=out)
         return 1
     print_books([book], out)
+def log_command(args, out):
+    try:
+        entries = models.log_entries(args[0] if args else None)
+    except ValueError as err:
+        print(err, file=out)
+        return 1
+    for number, what in entries:
+        print("%d  %s" % (number, what), file=out)
+    if not entries:
+        print("the log is empty", file=out)
+
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % len(models.LOG), file=out)
+    models.LOG.clear()
 
 
 # The command table: name -> (function, help).
@@ -152,6 +192,9 @@ COMMANDS = {
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "tags": (tags_command, "list the tags"),
+    "suspend": (suspend_command, "suspend a member: suspend ID"),
+    "unsuspend": (unsuspend_command, "end a suspension: unsuspend ID"),
+    "suspended": (suspended_command, "list the suspended members"),
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
     "top": (top_command, "list the best rated books"),
     "reference": (reference_command, "keep a book in the library: reference ID"),
@@ -160,6 +203,8 @@ COMMANDS = {
     "isbn": (isbn_command, "find a book by its ISBN: isbn NUMBER"),
     "search": (search_command, "find books: search WORDS"),
     "authors": (authors_command, "list the authors"),
+    "log": (log_command, "what happened: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "empty the log"),
 }
 
 
