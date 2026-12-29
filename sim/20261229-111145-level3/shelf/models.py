@@ -19,6 +19,7 @@ class Book:
     id: int
     title: str
     author: str
+    reference: bool = False
     isbn: str = None
     tags: list = field(default_factory=list)
 
@@ -94,6 +95,26 @@ def tag_counts():
         for tag in book.tags:
             counts[tag] = counts.get(tag, 0) + 1
     return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+
+
+REFERENCE_BOOKS = []
+STORES.append(REFERENCE_BOOKS)
+
+
+def set_reference(book, reference=True):
+    """Make a book a reference book, or make it lendable again."""
+    if reference:
+        if find_loan(book.id) is not None:
+            raise ValueError("the book is out")
+        if not book.reference and len(REFERENCE_BOOKS) >= config.MAX_REFERENCE_BOOKS:
+            raise ValueError("too many reference books")
+        if not book.reference:
+            book.reference = True
+            REFERENCE_BOOKS.append(book)
+    elif book.reference:
+        book.reference = False
+        REFERENCE_BOOKS.remove(book)
+    return book
 
 
 def is_out(book_id):
