@@ -1,6 +1,8 @@
 """Data classes and the in-memory stores."""
 
+import re
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 
 from shelf import config
 
@@ -83,6 +85,18 @@ class Book:
 BOOKS = []
 STORES.append(BOOKS)
 
+# Every id ever given to a book, in order. Removed books leave BOOKS, but their
+# ids are still here, so an id is never given to a second book.
+ISSUED_BOOK_IDS = []
+STORES.append(ISSUED_BOOK_IDS)
+
+# The removed books, the latest removed first. Only config.KEEP_REMOVED are kept.
+REMOVED_BOOKS = []
+STORES.append(REMOVED_BOOKS)
+
+# Marks a part of a book that update_book should leave as it is.
+KEEP = object()
+
 
 def clean_tags(tags):
     """Check a list of tags and return it cleaned: stripped, lower case, each tag once,
@@ -101,12 +115,17 @@ def clean_tags(tags):
     return cleaned
 
 
-def add_book(title, author, isbn=None, tags=None):
-    """Add a book and return it."""
-    if not title or not author:
+def check_title_author(title, author):
+    """Raise ValueError when the title or the author is not usable."""
+    if not isinstance(title, str) or not isinstance(author, str) or not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
+
+
+def add_book(title, author, isbn=None, tags=None):
+    """Add a book and return it."""
+    check_title_author(title, author)
     if isbn is not None:
         isbn = normalize_isbn(isbn)
         if len(isbn) not in config.ISBN_LENGTHS:
@@ -114,10 +133,47 @@ def add_book(title, author, isbn=None, tags=None):
         if any(b.isbn == isbn for b in BOOKS):
             raise ValueError("the isbn is taken")
     tags = clean_tags([] if tags is None else tags)
-    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=tags)
+    book_id = len(ISSUED_BOOK_IDS) + 1
+    ISSUED_BOOK_IDS.append(book_id)
+    book = Book(book_id, title, author, isbn=isbn, tags=tags)
     BOOKS.append(book)
     record("books", "added book %d" % book.id)
     return book
+
+
+def update_book(book, title=KEEP, author=KEEP, tags=KEEP):
+    """Change the parts of a book that are given and return the book.
+
+    A part left out is kept. Raise ValueError and change nothing when a part is bad.
+    """
+    if title is KEEP and author is KEEP and tags is KEEP:
+        raise ValueError("nothing to change")
+    new_title = book.title if title is KEEP else title
+    new_author = book.author if author is KEEP else author
+    check_title_author(new_title, new_author)
+    new_tags = book.tags if tags is KEEP else clean_tags(tags)
+    book.title, book.author, book.tags = new_title, new_author, new_tags
+    return book
+
+
+def remove_book(book):
+    """Take a book out of the library and keep it in the removed books.
+
+    Raise ValueError and change nothing when the book is out.
+    """
+    if is_out(book.id):
+        raise ValueError("the book is out")
+    BOOKS.remove(book)
+    if book.reference:
+        REFERENCE_BOOKS.remove(book)
+    REMOVED_BOOKS.insert(0, book)
+    del REMOVED_BOOKS[config.KEEP_REMOVED:]
+    return book
+
+
+def removed_books():
+    """The removed books, the latest removed first."""
+    return list(REMOVED_BOOKS)
 
 
 def normalize_isbn(isbn):
@@ -249,6 +305,19 @@ def find_member(member_id):
     return next((m for m in MEMBERS if m.id == member_id), None)
 
 
+DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def parse_date(text):
+    """The date for YYYY-MM-DD text. Raise ValueError when it is not one."""
+    if not isinstance(text, str) or not DATE_RE.fullmatch(text):
+        raise ValueError("on must be a date, YYYY-MM-DD")
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        raise ValueError("on must be a date, YYYY-MM-DD") from None
+
+
 def set_suspended(member_id, suspended):
     """Suspend or unsuspend a member and return the member, or None when there is none."""
     member = find_member(member_id)
@@ -261,6 +330,9 @@ def set_suspended(member_id, suspended):
 class Loan:
     book_id: int
     member_id: int
+    lent: date
+    due: date
+    renewals: int = 0
 
 
 LOANS = []
@@ -277,9 +349,11 @@ def count_loans(member_id):
     return sum(1 for l in LOANS if l.member_id == member_id)
 
 
-def lend(book_id, member_id):
-    """Lend a book and return the loan."""
-    loan = Loan(book_id, member_id)
+def lend(book_id, member_id, lent=None):
+    """Lend a book and return the loan. lent is the day lent; today by default."""
+    lent = lent or date.today()
+    due = lent + timedelta(days=config.LOAN_DAYS)
+    loan = Loan(book_id, member_id, lent, due)
     LOANS.append(loan)
     record("loans", "lent book %d to member %d" % (book_id, member_id))
     return loan
@@ -332,3 +406,29 @@ def top_books():
             rated.append((rating, book))
     rated.sort(key=lambda pair: (-pair[0], pair[1].id))
     return [book for _, book in rated[:config.TOP_COUNT]]
+
+
+def renew(book_id):
+    """Move the due day of the book's loan LOAN_DAYS later and return the loan.
+
+    Raise LookupError when the book is not out, and ValueError when the loan
+    has no renewals left.
+    """
+    loan = find_loan(book_id)
+    if loan is None:
+        raise LookupError("the book is not out")
+    if loan.renewals >= config.MAX_RENEWALS:
+        raise ValueError("no renewals left")
+    loan.due = loan.due + timedelta(days=config.LOAN_DAYS)
+    loan.renewals += 1
+    return loan
+
+
+def overdue_loans(on=None):
+    """The loans whose due day is earlier than on (today by default), earliest due first.
+
+    Return a list of (loan, days_late) pairs.
+    """
+    on = on or date.today()
+    late = sorted((l for l in LOANS if l.due < on), key=lambda l: l.due)
+    return [(l, (on - l.due).days) for l in late]
