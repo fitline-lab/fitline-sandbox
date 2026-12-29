@@ -255,6 +255,14 @@ def create_return(body, query):
     book_id = body.get("book_id")
     if book_id is None:
         return 400, {"error": "book_id is needed"}
+    on = body.get("on")
+    if on is None:
+        on = models.today_text()
+    else:
+        try:
+            models.parse_day(on)
+        except ValueError as err:
+            return 400, {"error": str(err)}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
     damage = body.get("damage")
@@ -262,12 +270,52 @@ def create_return(body, query):
         damage = str(damage).strip()
         if not 1 <= len(damage) <= config.MAX_DAMAGE_LENGTH:
             return 400, {"error": "damage must be a short text"}
-    loan = models.give_back(book_id)
+    loan = models.give_back(book_id, on)
     models.find_book(book_id).damage = damage
     answer = loan_json(loan)
     queue = models.holds_of_book(book_id)
     answer["next_member"] = queue[0].member_id if queue else None
     return 200, answer
+
+
+def history_json(loan):
+    return {
+        "book_id": loan.book_id,
+        "member_id": loan.member_id,
+        "lent": loan.lent,
+        "returned": loan.returned,
+    }
+
+
+def _number_query(query, key):
+    """The number in query[key], or None when the key is not there. Raises ValueError when it is not a number."""
+    if key not in query:
+        return None
+    return int(query[key])
+
+
+def list_history(body, query):
+    try:
+        member_id = _number_query(query, "member_id")
+        book_id = _number_query(query, "book_id")
+    except ValueError:
+        return 400, {"error": "member_id and book_id must be numbers"}
+    entries = models.history(member_id, book_id)
+    return 200, [history_json(l) for l in entries]
+
+
+def stats(body, query):
+    popular = [
+        {"book_id": book_id, "title": models.title_of(book_id), "loans": count}
+        for book_id, count in models.popular()
+    ]
+    return 200, {
+        "books": len(models.BOOKS),
+        "members": len(models.MEMBERS),
+        "loans": len(models.LOANS),
+        "returns": models.returns_count(),
+        "popular": popular,
+    }
 
 
 def hold_json(hold, position):
@@ -348,5 +396,7 @@ ROUTES = [
     ("POST", "/books/repair", repair_book),
     ("GET", "/holds", list_holds),
     ("POST", "/holds", create_hold),
-    ("POST", "/holds/cancel", cancel_hold)
+    ("POST", "/holds/cancel", cancel_hold),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", stats),
 ]

@@ -26,7 +26,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans`: lend a book (optional `on`, the day lent, YYYY-MM-DD; today by default).
 - `GET /loans/overdue?on=DATE`: the loans due before DATE (default today), with `days_late`.
 - `POST /loans/renew`: renew a loan, moving its due day later.
-- `POST /returns`: take a book back, optionally recording damage.
+- `POST /returns`: take a book back (optional `on`, the day returned, YYYY-MM-DD; today by default), optionally recording damage.
+- `GET /history`: the loans made, latest first, with `lent` and `returned` (null while out); filter by `member_id=N` or `book_id=N`; at most `config.HISTORY_LIMIT`.
+- `GET /stats`: the numbers of books, members, loans out and returns, and the most lent books (`popular`).
 - `GET /books/damaged`: list damaged books.
 - `POST /books/repair`: repair a book.
 - `GET /holds?book_id=NUMBER`: the queue of holds on a book.
@@ -58,6 +60,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspended`: list the suspended members.
 - `holds BOOK_ID`: list the holds on a book, in queue order.
 - `hold BOOK_ID MEMBER_ID`: put a member on hold for a book.
+- `history MEMBER_ID`: list a member's loans, latest first, with the day returned or still out.
+- `stats`: count the books, members, loans and returns.
 
 ## Tests
 
