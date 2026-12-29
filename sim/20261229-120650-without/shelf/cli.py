@@ -262,6 +262,36 @@ def clear_log_command(args, out):
     print("cleared %d entries" % models.clear_log(), file=out)
 
 
+def overdue_command(args, out):
+    on = args[0] if args else models.today_text()
+    try:
+        models.parse_day(on)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    late = models.overdue(on)
+    if not late:
+        print("nothing is overdue", file=out)
+        return 0
+    for loan, days in late:
+        print("book %d  member %d  due %s  %d days late"
+              % (loan.book_id, loan.member_id, loan.due, days), file=out)
+
+
+def renew_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("renew needs a book id: renew BOOK_ID", file=out)
+        return 1
+    try:
+        loan = models.renew(book_id)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("due %s" % loan.due, file=out)
+
+
 def email_command(args, out):
     member_id = int(args[0]) if args and args[0].isdigit() else None
     member = models.find_member(member_id)
@@ -295,6 +325,8 @@ COMMANDS = {
     "remove-book": (remove_book_command, "remove a book: remove-book ID"),
     "rename-book": (rename_book_command, "change a book's title: rename-book ID TITLE..."),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "overdue": (overdue_command, "list the loans overdue on DATE (default today): overdue [DATE]"),
+    "renew": (renew_command, "renew a loan, moving its due day later: renew BOOK_ID"),
     "damaged": (damaged_command, "list damaged books"),
     "repair": (repair_command, "repair a book: repair ID"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
