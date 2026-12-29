@@ -128,6 +128,18 @@ def loans_command(args, out):
     for loan in models.LOANS:
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
 
+def history_command(args, out):
+    try:
+        member_id = int(args[0])
+        if models.find_member(member_id) is None: raise ValueError
+    except (IndexError, ValueError):
+        print("no such member", file=out); return 1
+    for loan in reversed([l for l in models.HISTORY if l.member_id == member_id]):
+        print("%s  book %d  %s" % (loan.lent, loan.book_id, "returned %s" % loan.returned if loan.returned else "still out"), file=out)
+
+def stats_command(args, out):
+    print("books %d  members %d  loans %d  returns %d" % (len(models.BOOKS), len(models.MEMBERS), len(models.LOANS), sum(l.returned is not None for l in models.HISTORY)), file=out)
+
 
 def add_book_command(args, out):
     words, tags = [], []
@@ -230,6 +242,8 @@ COMMANDS = {
     "tags": (tags_command, "list the tags and how many books have each"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
+    "history": (history_command, "show a member's loan history: history MEMBER_ID"),
+    "stats": (stats_command, "show library statistics"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),

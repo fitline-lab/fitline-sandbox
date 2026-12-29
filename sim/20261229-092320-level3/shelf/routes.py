@@ -209,14 +209,34 @@ def create_return(body, query):
         return 400, {"error": "book_id is needed"}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
+    try:
+        if body.get("on") is not None:
+            models.parse_date(body["on"])
+    except ValueError as err:
+        return 400, {"error": str(err)}
     damage = body.get("damage")
     if damage is not None:
         damage = damage.strip()
         if not 1 <= len(damage) <= config.MAX_DAMAGE_LENGTH:
             return 400, {"error": "damage must be a short text"}
-    loan = models.give_back(book_id)
+    loan = models.give_back(book_id, body.get("on"))
     models.find_book(book_id).damage = damage
     return 200, loan_json(loan)
+
+def list_history(body, query):
+    found = list(reversed(models.HISTORY))
+    for key in ("member_id", "book_id"):
+        if key in query:
+            try: value = int(query[key])
+            except ValueError: found = []
+            else: found = [loan for loan in found if getattr(loan, key) == value]
+    return 200, [{"book_id": l.book_id, "member_id": l.member_id, "lent": l.lent, "returned": l.returned} for l in found[:config.HISTORY_LIMIT]]
+
+def get_stats(body, query):
+    counts = {}
+    for loan in models.HISTORY: counts[loan.book_id] = counts.get(loan.book_id, 0) + 1
+    popular = sorted(counts, key=lambda book_id: (-counts[book_id], book_id))
+    return 200, {"books": len(models.BOOKS), "members": len(models.MEMBERS), "loans": len(models.LOANS), "returns": sum(l.returned is not None for l in models.HISTORY), "popular": [{"book_id": i, "title": models.find_book(i).title, "loans": counts[i]} for i in popular[:config.POPULAR_COUNT]]}
 
 
 def list_damaged(body, query):
@@ -252,4 +272,6 @@ ROUTES = [
     ("POST", "/loans/renew", create_renew),
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", get_stats),
 ]
