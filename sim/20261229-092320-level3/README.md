@@ -11,8 +11,10 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /books`: the books, a page at a time. Query values, which may be combined:
   `q=TEXT` (title or author contains TEXT, ignoring case), `sort=title|author`,
   `available=yes|no` (not lent / lent), `tag=WORD` (only books with that tag, ignoring case),
-  `per_page=N` (1 to 50), `page=N`.
+  `per_page=N` (1 to 50), `page=N`, `min_rating=N` (only the books rated N or more).
 - `POST /books`: add a book, with optional `"tags"` (a list of words).
+- `POST /books/rate`: rate a book with `{"id", "stars"}`.
+- `GET /books/top`: the best rated books.
 - `GET /tags`: each tag in use and the number of books with it.
 - `GET /books/damaged`: list damaged books.
 - `POST /books/repair`: repair a book.
@@ -48,6 +50,8 @@ Run `python3 -m shelf.cli <command>`.
 - `search WORDS...`: find the books whose title or author contains the words.
 - `authors`: list the authors and their number of books.
 - `tags`: list the tags and how many books have each.
+- `rate BOOK_ID STARS`: rate a book.
+- `top`: list the top rated books.
 - `members`: list the members.
 - `loans`: list the books that are out.
 - `log [books|members|loans]`: show the log, newest first.

@@ -15,6 +15,10 @@ MAX_DAMAGE_LENGTH = 100
 ISBN_LENGTHS = (10, 13)
 KEEP_REMOVED = 10  # removed books kept for GET /books/removed
 
+# Ratings of books
+MAX_STARS = 5
+TOP_COUNT = 3
+
 # Members
 MAX_NAME_LENGTH = 100
 MAX_HOLDS = 3  # books one member may wait for at once
