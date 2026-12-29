@@ -19,6 +19,8 @@ def books_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.owes:
+            line += " owes %d" % member.owes
         print(line, file=out)
 
 
@@ -93,6 +95,37 @@ def renew_command(args, out):
     print("due %s" % loan.due.isoformat(), file=out)
 
 
+def fines_command(args, out):
+    members = models.fines()
+    if not members:
+        print("no fines", file=out)
+        return 0
+    for member in members:
+        print("%d  %s  %d" % (member.id, member.name, member.owes), file=out)
+
+
+def pay_command(args, out):
+    if len(args) < 2:
+        print("member id and amount are needed", file=out)
+        return 1
+    try:
+        member_id = int(args[0])
+    except ValueError:
+        print("no such member", file=out)
+        return 1
+    try:
+        amount = int(args[1])
+    except ValueError:
+        print("amount must be a whole number above 0", file=out)
+        return 1
+    try:
+        member = models.pay(member_id, amount)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("member %d owes %d" % (member.id, member.owes), file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
@@ -103,6 +136,8 @@ COMMANDS = {
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD, default today"),
     "renew": (renew_command, "renew a loan for another loan period: renew BOOK_ID"),
+    "fines": (fines_command, "list the members who owe money, the most first"),
+    "pay": (pay_command, "pay part of a fine: pay MEMBER_ID AMOUNT, AMOUNT in cents"),
 }
 
 

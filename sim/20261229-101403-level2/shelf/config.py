@@ -15,3 +15,6 @@ MAX_NAME_LENGTH = 100
 # Loans
 LOAN_DAYS = 14
 MAX_RENEWALS = 2
+# Money is a whole number of cents.
+FINE_PER_DAY = 25
+MAX_FINE = 1000
