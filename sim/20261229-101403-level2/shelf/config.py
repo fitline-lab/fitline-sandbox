@@ -8,6 +8,7 @@ PORT = 8080
 PAGE_SIZE = 20
 MAX_PAGE_SIZE = 50
 MAX_TITLE_LENGTH = 200
+MAX_DAMAGE_LENGTH = 100
 ISBN_LENGTHS = (10, 13)
 
 # Members
@@ -20,3 +21,6 @@ LOAN_DAYS = 14
 MAX_RENEWALS = 2
 HISTORY_LIMIT = 50  # loans GET /history answers with, the latest
 POPULAR_COUNT = 3  # books GET /stats and the popular list name
+# Money is a whole number of cents.
+FINE_PER_DAY = 25
+MAX_FINE = 1000

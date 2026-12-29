@@ -13,7 +13,6 @@ def book_json(book):
         "available": not models.book_is_out(book),
         "title": book.title,
         "author": book.author,
-        "isbn": book.isbn,
     }
 
 
@@ -21,6 +20,7 @@ def member_json(member):
     return {
         "id": member.id,
         "name": member.name,
+        "owes": member.owes,
         "suspended": member.suspended,
         "loans": len(models.loans_of(member.id)),
     }
@@ -70,17 +70,10 @@ def list_authors(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
+        book = models.add_book(body.get("title"), body.get("author"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
-
-
-def find_book_by_isbn(body, query):
-    book = models.find_isbn(query.get("isbn"))
-    if book is None:
-        return 404, {"error": "no such book"}
-    return 200, book_json(book)
 
 
 def list_members(body, query):
@@ -150,19 +143,39 @@ def create_return(body, query):
     book_id = body.get("book_id")
     if book_id is None:
         return 400, {"error": "book_id is needed"}
-    returned = None
+    on = None
     if body.get("on") is not None:
         try:
-            returned = models.parse_date(body["on"])
+            on = models.parse_date(body["on"])
         except ValueError as err:
             return 400, {"error": str(err)}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
-    loan = models.give_back(book_id)
-    models.remember_return(book_id, returned)
+    loan, fine = models.give_back(book_id, on)
+    models.remember_return(book_id, on)
     answer = loan_json(loan)
+    answer["fine"] = fine
     answer["next_member"] = models.next_holder(book_id)
     return 200, answer
+
+
+def list_fines(body, query):
+    return 200, [
+        {"member_id": m.id, "name": m.name, "owes": m.owes}
+        for m in models.fines()
+    ]
+
+
+def create_payment(body, query):
+    body = body or {}
+    member_id, amount = body.get("member_id"), body.get("amount")
+    try:
+        member = models.pay(member_id, amount)
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
 
 
 def hold_json(hold):
@@ -267,7 +280,6 @@ def show_stats(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
-    ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
     ("GET", "/authors", list_authors),
@@ -279,6 +291,8 @@ ROUTES = [
     ("GET", "/loans/overdue", list_overdue),
     ("GET", "/history", list_history),
     ("GET", "/stats", show_stats),
+    ("GET", "/fines", list_fines),
+    ("POST", "/payments", create_payment),
     ("GET", "/holds", list_holds),
     ("POST", "/holds", create_hold),
     ("POST", "/holds/cancel", cancel_hold_route),
