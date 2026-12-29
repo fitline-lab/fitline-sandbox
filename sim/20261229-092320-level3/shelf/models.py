@@ -21,6 +21,7 @@ class Book:
     author: str
     isbn: str = None
     reference: bool = False
+    damage: str = None
 
 
 BOOKS = []
@@ -44,7 +45,7 @@ def add_book(title, author, isbn=None):
         raise ValueError("that is not an isbn")
     if isbn is not None and any(book.isbn == isbn for book in BOOKS):
         raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    book = Book(len(BOOKS) + 1, title, author, isbn, False, None)
     BOOKS.append(book)
     return book
 
