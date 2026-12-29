@@ -14,6 +14,7 @@ def book_json(book):
         "author": book.author,
         "rating": models.rating(book.id),
         "ratings": len(models.stars_of(book.id)),
+        "available": models.find_loan(book.id) is None,
     }
 
 
@@ -38,9 +39,23 @@ def list_books(body, query):
         if not (lowest.isdigit() and 1 <= int(lowest) <= config.MAX_STARS):
             return 400, {"error": "min_rating must be a number from 1 to %d" % config.MAX_STARS}
         books = [b for b in books if (models.rating(b.id) or 0) >= int(lowest)]
+    size_text = query.get("per_page", str(config.PAGE_SIZE))
+    if "per_page" in query and not (size_text.isdigit() and 1 <= int(size_text) <= config.MAX_PAGE_SIZE):
+        return 400, {"error": "per_page must be a number from 1 to %d" % config.MAX_PAGE_SIZE}
+    if query.get("sort", "title") not in ("title", "author"):
+        return 400, {"error": "sort must be title or author"}
+    if query.get("available", "yes") not in ("yes", "no"):
+        return 400, {"error": "available must be yes or no"}
+    if "q" in query:
+        books = models.search_books(books, query["q"])
+    if "available" in query:
+        books = [b for b in books if (models.find_loan(b.id) is None) == (query["available"] == "yes")]
+    if "sort" in query:
+        books = models.sort_books(books, query["sort"])
     page = max(int(query.get("page", "1")), 1)
-    start = (page - 1) * config.PAGE_SIZE
-    return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+    size = int(size_text)
+    start = (page - 1) * size
+    return 200, [book_json(b) for b in books[start:start + size]]
 
 
 def rate_book(body, query):
@@ -70,6 +85,10 @@ def create_book(body, query):
 def list_members(body, query):
     members = list(models.MEMBERS)
     return 200, [member_json(m) for m in members]
+
+
+def list_authors(body, query):
+    return 200, [{"author": author, "books": number} for author, number in models.author_counts()]
 
 
 def create_member(body, query):
@@ -123,4 +142,5 @@ ROUTES = [
     ("POST", "/returns", create_return),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", list_top),
+    ("GET", "/authors", list_authors),
 ]
