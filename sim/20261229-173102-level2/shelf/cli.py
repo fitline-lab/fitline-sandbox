@@ -131,6 +131,21 @@ def top_command(args, out):
     print_books(models.top_books(), out)
     if not models.top_books():
         print("no rated books", file=out)
+def log_command(args, out):
+    try:
+        entries = models.log_entries(args[0] if args else None)
+    except ValueError as err:
+        print(err, file=out)
+        return 1
+    for number, what in entries:
+        print("%d  %s" % (number, what), file=out)
+    if not entries:
+        print("the log is empty", file=out)
+
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % len(models.LOG), file=out)
+    models.LOG.clear()
 
 
 # The command table: name -> (function, help).
@@ -147,6 +162,8 @@ COMMANDS = {
     "top": (top_command, "list the best rated books"),
     "search": (search_command, "find books: search WORDS"),
     "authors": (authors_command, "list the authors"),
+    "log": (log_command, "what happened: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "empty the log"),
 }
 
 
