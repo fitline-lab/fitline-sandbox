@@ -359,10 +359,13 @@ class Loan:
     lent: str = ""
     due: str = ""
     renewals: int = 0
+    returned: str = None
 
 
 LOANS = []
 STORES.append(LOANS)
+HISTORY = []
+STORES.append(HISTORY)
 
 
 def find_loan(book_id):
@@ -384,6 +387,7 @@ def lend(book_id, member_id, on=None):
     due = lent + datetime.timedelta(days=config.LOAN_DAYS)
     loan = Loan(book_id, member_id, format_date(lent), format_date(due), 0)
     LOANS.append(loan)
+    HISTORY.append(loan)
     record("loans", "lent book %d to member %d" % (book_id, member_id))
     return loan
 
@@ -419,9 +423,10 @@ def overdue(on=None):
     return late
 
 
-def give_back(book_id):
+def give_back(book_id, on=None):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
+    loan.returned = format_date(parse_date(on) if on is not None else today())
     LOANS.remove(loan)
     record("loans", "book %d came back" % book_id)
     return loan
