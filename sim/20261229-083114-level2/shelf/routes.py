@@ -7,8 +7,27 @@ and returns (status, data).
 from shelf import config, models
 
 
+def rate_book(body, query):
+    body = body or {}
+    try:
+        book = models.rate_book(body.get("id"), body.get("stars"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def top_books(body, query):
+    rated = [b for b in models.BOOKS if models.average_rating(b.id) is not None]
+    rated.sort(key=lambda b: (-models.average_rating(b.id), b.id))
+    return 200, [book_json(b) for b in rated[:config.TOP_COUNT]]
+
+
 def book_json(book):
     return {
+        "rating": models.average_rating(book.id),
+        "ratings": models.rating_count(book.id),
         "id": book.id,
         "title": book.title,
         "author": book.author,
@@ -21,6 +40,8 @@ def member_json(member):
     return {
         "id": member.id,
         "name": member.name,
+        "suspended": member.suspended,
+        "loans": models.count_loans(member.id),
     }
 
 
@@ -31,11 +52,26 @@ def loan_json(loan):
     }
 
 
+def parse_stars(text):
+    """A whole number from 1 to MAX_STARS, or None."""
+    try:
+        stars = int(text)
+    except (TypeError, ValueError):
+        return None
+    return stars if 1 <= stars <= config.MAX_STARS else None
+
+
 def list_books(body, query):
+    books = list(models.BOOKS)
     if "tag" in query:
         books = models.books_with_tag(query["tag"])
-    else:
-        books = list(models.BOOKS)
+    if "min_rating" in query:
+        min_rating = parse_stars(query["min_rating"])
+        if min_rating is None:
+            return 400, {"error": "min_rating must be a number from 1 to %d" % config.MAX_STARS}
+        books = [b for b in books
+                 if models.average_rating(b.id) is not None
+                 and models.average_rating(b.id) >= min_rating]
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * config.PAGE_SIZE
     return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
@@ -64,6 +100,8 @@ def find_book_by_isbn(body, query):
 
 def list_members(body, query):
     members = list(models.MEMBERS)
+    if query.get("suspended") == "yes":
+        members = [m for m in members if m.suspended]
     return 200, [member_json(m) for m in members]
 
 
@@ -91,8 +129,26 @@ def create_loan(body, query):
         return 404, {"error": "no such member"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
+    member = models.find_member(member_id)
+    if member.suspended:
+        return 409, {"error": "the member is suspended"}
+    if models.count_loans(member_id) >= config.MAX_LOANS:
+        return 409, {"error": "the member has too many loans"}
     loan = models.lend(book_id, member_id)
     return 201, loan_json(loan)
+
+
+def suspend_member(body, query):
+    body = body or {}
+    member_id = body.get("id")
+    if member_id is None:
+        return 400, {"error": "id is needed"}
+    flag = body.get("suspended")
+    suspended = True if flag is None else bool(flag)
+    member = models.suspend_member(member_id, suspended)
+    if member is None:
+        return 404, {"error": "no such member"}
+    return 200, member_json(member)
 
 
 def create_return(body, query):
@@ -110,6 +166,8 @@ def create_return(body, query):
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
+    ("GET", "/books/top", top_books),
+    ("POST", "/books/rate", rate_book),
     ("POST", "/books", create_book),
     ("GET", "/tags", list_tags),
     ("GET", "/isbn", find_book_by_isbn),
@@ -118,4 +176,5 @@ ROUTES = [
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("POST", "/members/suspend", suspend_member),
 ]

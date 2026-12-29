@@ -1,6 +1,7 @@
 """Data classes and the in-memory stores."""
 
 from dataclasses import dataclass, field
+from decimal import ROUND_HALF_UP, Decimal
 
 from shelf import config
 
@@ -95,6 +96,7 @@ def tag_counts():
 class Member:
     id: int
     name: str
+    suspended: bool = False
 
 
 MEMBERS = []
@@ -117,6 +119,14 @@ def find_member(member_id):
     return next((m for m in MEMBERS if m.id == member_id), None)
 
 
+def suspend_member(member_id, suspended=True):
+    """Suspend or unsuspend a member and return the member, or None if there is no such member."""
+    member = find_member(member_id)
+    if member is not None:
+        member.suspended = bool(suspended)
+    return member
+
+
 @dataclass
 class Loan:
     book_id: int
@@ -132,6 +142,11 @@ def find_loan(book_id):
     return next((l for l in LOANS if l.book_id == book_id), None)
 
 
+def count_loans(member_id):
+    """How many books this member has out now."""
+    return sum(1 for l in LOANS if l.member_id == member_id)
+
+
 def lend(book_id, member_id):
     """Lend a book and return the loan."""
     loan = Loan(book_id, member_id)
@@ -144,3 +159,38 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+@dataclass
+class Rating:
+    book_id: int
+    stars: int
+
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def rate_book(book_id, stars):
+    """Rate a book and return it. Raises ValueError for bad stars, LookupError for no such book."""
+    if type(stars) is not int or not 1 <= stars <= config.MAX_STARS:
+        raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    RATINGS.append(Rating(book_id, stars))
+    return book
+
+
+def rating_count(book_id):
+    """How many ratings the book got."""
+    return sum(1 for r in RATINGS if r.book_id == book_id)
+
+
+def average_rating(book_id):
+    """The average of the book's stars, rounded to one decimal (half up), or None without ratings."""
+    stars = [r.stars for r in RATINGS if r.book_id == book_id]
+    if not stars:
+        return None
+    average = Decimal(sum(stars)) / Decimal(len(stars))
+    return float(average.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
