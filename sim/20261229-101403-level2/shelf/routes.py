@@ -268,6 +268,18 @@ def cancel_hold_route(body, query):
     return 200, {"book_id": book_id, "member_id": member_id}
 
 
+def list_log(body, query):
+    kind = query.get("kind")
+    if kind is not None and kind not in models.LOG_KINDS:
+        return 400, {"error": "kind must be books, members or loans"}
+    return 200, [{"number": e.number, "what": e.what}
+                 for e in models.log_entries(kind)]
+
+
+def clear_log(body, query):
+    return 200, {"cleared": models.clear_log()}
+
+
 def renew_loan(body, query):
     body = body or {}
     book_id = body.get("book_id")
@@ -347,4 +359,6 @@ ROUTES = [
     ("GET", "/holds", list_holds),
     ("POST", "/holds", create_hold),
     ("POST", "/holds/cancel", cancel_hold_route),
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
 ]

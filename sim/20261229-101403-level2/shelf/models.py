@@ -10,10 +10,15 @@ from shelf import config
 STORES = []
 
 
+_last_number = 0  # the number of the newest log entry written
+
+
 def reset():
-    """Empty every store. Tests call this first."""
+    """Empty every store and start the log numbers again. Tests call this first."""
+    global _last_number
     for store in STORES:
         store.clear()
+    _last_number = 0
 
 
 @dataclass
@@ -60,6 +65,7 @@ def add_book(title, author, isbn=None):
         raise ValueError("the isbn is taken")
     book = Book(len(BOOKS) + 1, title, author, isbn=isbn)
     BOOKS.append(book)
+    write_log("books", "added book %d" % book.id)
     return book
 
 
@@ -163,6 +169,7 @@ def add_member(name, email=None):
             raise ValueError("the email is taken")
     member = Member(len(MEMBERS) + 1, name, email=email)
     MEMBERS.append(member)
+    write_log("members", "added member %d" % member.id)
     return member
 
 
@@ -291,6 +298,7 @@ def lend(book_id, member_id, lent=None):
     loan = Loan(book_id, member_id, lent, due)
     LOANS.append(loan)
     HOLDS[:] = [h for h in HOLDS if not (h.book_id == book_id and h.member_id == member_id)]
+    write_log("loans", "lent book %d to member %d" % (book_id, member_id))
     return loan
 
 
@@ -325,6 +333,7 @@ def give_back(book_id, on=None):
     on = today() if on is None else on
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    write_log("loans", "book %d came back" % book_id)
     late_days = max((on - loan.due).days, 0)
     fine = min(late_days * config.FINE_PER_DAY, config.MAX_FINE)
     if fine:
@@ -424,3 +433,47 @@ def next_holder(book_id):
     """The member id first in the book's queue, or None."""
     queue = holds_of(book_id)
     return queue[0].member_id if queue else None
+
+
+# The library's log: what happened, each entry numbered from 1.
+LOG_KINDS = ("books", "members", "loans")
+
+
+@dataclass
+class LogEntry:
+    number: int
+    kind: str
+    what: str
+
+
+LOG = []
+STORES.append(LOG)
+
+
+def trim_log():
+    """Drop the oldest entries beyond config.LOG_LIMIT."""
+    excess = len(LOG) - config.LOG_LIMIT
+    if excess > 0:
+        del LOG[:excess]
+
+
+def write_log(kind, what):
+    """Write one entry at the end of the log, numbered one more than the last."""
+    global _last_number
+    _last_number += 1
+    LOG.append(LogEntry(_last_number, kind, what))
+    trim_log()
+
+
+def log_entries(kind=None):
+    """The entries of this kind (all when kind is None), the newest first."""
+    trim_log()
+    return [e for e in reversed(LOG) if kind is None or e.kind == kind]
+
+
+def clear_log():
+    """Empty the log and return how many entries there were. Numbers go on."""
+    trim_log()
+    count = len(LOG)
+    LOG.clear()
+    return count
