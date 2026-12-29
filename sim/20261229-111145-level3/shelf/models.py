@@ -115,7 +115,19 @@ def add_member(name, email=None):
 
 def set_member_email_values(email):
     if not isinstance(email, str) or "@" not in email or len(email) > config.MAX_EMAIL_LENGTH:
-        raise ValueError("invalid email")
+        raise ValueError("that is not an email address")
+
+
+def normalize_email(email):
+    return email.strip().lower()
+
+
+def set_suspended(member_id, suspended=True):
+    member = find_member(member_id)
+    if member is None:
+        raise LookupError("no such member")
+    member.suspended = suspended
+    return member
 
 
 def set_member_email(member, email):
