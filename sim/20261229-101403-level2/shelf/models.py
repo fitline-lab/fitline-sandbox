@@ -146,6 +146,7 @@ def authors():
 class Member:
     id: int
     name: str
+    owes: int = 0  # cents
     suspended: bool = False
 
 
@@ -246,11 +247,43 @@ def overdue(on):
     return sorted(late, key=lambda l: l.due)
 
 
-def give_back(book_id):
-    """End the book's loan and return it."""
+def give_back(book_id, on=None):
+    """End the book's loan on day on (today by default) and return (loan, fine).
+
+    The fine is FINE_PER_DAY for each day after the due day, at most MAX_FINE,
+    and 0 when the book is not late. The member owes the fine.
+    """
+    on = today() if on is None else on
     loan = find_loan(book_id)
     LOANS.remove(loan)
-    return loan
+    late_days = max((on - loan.due).days, 0)
+    fine = min(late_days * config.FINE_PER_DAY, config.MAX_FINE)
+    if fine:
+        find_member(loan.member_id).owes += fine
+    return loan, fine
+
+
+def pay(member_id, amount):
+    """Take amount cents off what the member owes and return the member.
+
+    Raise LookupError when there is no such member, ValueError when the amount
+    is not a whole number above 0 or is more than the member owes.
+    """
+    member = find_member(member_id)
+    if member is None:
+        raise LookupError("no such member")
+    if not isinstance(amount, int) or isinstance(amount, bool) or amount < 1:
+        raise ValueError("amount must be a whole number above 0")
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= amount
+    return member
+
+
+def fines():
+    """The members who owe something, the most first, equal ones by id."""
+    owing = [m for m in MEMBERS if m.owes > 0]
+    return sorted(owing, key=lambda m: (-m.owes, m.id))
 
 
 @dataclass
