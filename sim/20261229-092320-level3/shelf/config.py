@@ -15,6 +15,10 @@ MAX_DAMAGE_LENGTH = 100
 ISBN_LENGTHS = (10, 13)
 KEEP_REMOVED = 10  # removed books kept for GET /books/removed
 
+# Ratings of books
+MAX_STARS = 5
+TOP_COUNT = 3
+
 # Members
 MAX_NAME_LENGTH = 100
 MAX_HOLDS = 3  # books one member may wait for at once
@@ -26,3 +30,5 @@ MAX_RENEWALS = 2
 MAX_LOANS = 3  # books one member may have out at once
 HISTORY_LIMIT = 50
 POPULAR_COUNT = 3
+FINE_PER_DAY = 25  # cents per day a book is back after its due day
+MAX_FINE = 1000  # cents, the most one late return costs

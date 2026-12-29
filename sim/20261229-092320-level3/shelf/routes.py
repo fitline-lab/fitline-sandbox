@@ -12,6 +12,8 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "rating": models.book_rating(book.id),
+        "ratings": len(models.stars_of(book.id)),
         "available": not models.is_out(book.id),
         "isbn": book.isbn,
         "damage": book.damage,
@@ -26,6 +28,7 @@ def member_json(member):
         "email": member.email,
         "suspended": member.suspended,
         "loans": models.loans_of(member.id),
+        "owes": member.owes,
     }
 
 
@@ -61,6 +64,15 @@ def list_books(body, query):
         size = page_size(query)
     except ValueError as err:
         return 400, {"error": str(err)}
+    if "min_rating" in query:
+        try:
+            least = models.whole_number(int(query["min_rating"]), 1, config.MAX_STARS)
+        except ValueError:
+            least = None
+        if least is None:
+            return 400, {"error": "min_rating must be a number from 1 to %d" % config.MAX_STARS}
+        books = [b for b in books if models.book_rating(b.id) is not None
+                 and models.book_rating(b.id) >= least]
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * size
     return 200, [book_json(b) for b in books[start:start + size]]
@@ -68,6 +80,21 @@ def list_books(body, query):
 
 def list_authors(body, query):
     return 200, [{"author": name, "books": count} for name, count in models.author_counts()]
+
+
+def rate_book(body, query):
+    body = body or {}
+    try:
+        book = models.rate_book(body.get("id"), body.get("stars"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def top_books(body, query):
+    return 200, [book_json(b) for b in models.top_books()]
 
 
 def log_json(entry):
@@ -255,6 +282,11 @@ def create_return(body, query):
     book_id = body.get("book_id")
     if book_id is None:
         return 400, {"error": "book_id is needed"}
+    on = body.get("on")
+    try:
+        day = models.parse_date(on) if on is not None else models.today()
+    except ValueError as err:
+        return 400, {"error": str(err)}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
     try:
@@ -269,7 +301,12 @@ def create_return(body, query):
             return 400, {"error": "damage must be a short text"}
     loan = models.give_back(book_id, body.get("on"))
     models.find_book(book_id).damage = damage
+    fine = models.fine_for(loan.due, day)
+    member = models.find_member(loan.member_id)
+    if member is not None:
+        member.owes += fine
     answer = loan_json(loan)
+    answer["fine"] = fine
     queue = models.holds_on(book_id)
     answer["next_member"] = queue[0].member_id if queue else None
     return 200, answer
@@ -288,6 +325,22 @@ def get_stats(body, query):
     for loan in models.HISTORY: counts[loan.book_id] = counts.get(loan.book_id, 0) + 1
     popular = sorted(counts, key=lambda book_id: (-counts[book_id], book_id))
     return 200, {"books": len(models.BOOKS), "members": len(models.MEMBERS), "loans": len(models.LOANS), "returns": sum(l.returned is not None for l in models.HISTORY), "popular": [{"book_id": i, "title": models.find_book(i).title, "loans": counts[i]} for i in popular[:config.POPULAR_COUNT]]}
+
+
+def list_fines(body, query):
+    return 200, [{"member_id": m.id, "name": m.name, "owes": m.owes} for m in models.fines()]
+
+
+def create_payment(body, query):
+    body = body or {}
+    member = models.find_member(body.get("member_id"))
+    if member is None:
+        return 404, {"error": "no such member"}
+    try:
+        models.pay(member, body.get("amount"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
 
 
 def list_damaged(body, query):
@@ -373,6 +426,8 @@ ROUTES = [
     ("POST", "/books/remove", remove_book),
     ("GET", "/books/removed", list_removed),
     ("POST", "/books", create_book),
+    ("POST", "/books/rate", rate_book),
+    ("GET", "/books/top", top_books),
     ("GET", "/tags", list_tags),
     ("GET", "/authors", list_authors),
     ("GET", "/log", list_log),
@@ -389,6 +444,8 @@ ROUTES = [
     ("POST", "/returns", create_return),
     ("GET", "/history", list_history),
     ("GET", "/stats", get_stats),
+    ("GET", "/fines", list_fines),
+    ("POST", "/payments", create_payment),
     ("GET", "/holds", list_holds),
     ("POST", "/holds", create_hold),
     ("POST", "/holds/cancel", cancel_hold),

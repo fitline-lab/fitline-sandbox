@@ -144,11 +144,66 @@ def tag_counts():
 
 
 @dataclass
+class Rating:
+    book_id: int
+    stars: int
+
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def whole_number(value, low, high):
+    """value as an int from low to high, or None. Booleans and text are not numbers."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    if isinstance(value, int) and low <= value <= high:
+        return value
+    return None
+
+
+def stars_of(book_id):
+    """The stars the book got, one number per rating."""
+    return [r.stars for r in RATINGS if r.book_id == book_id]
+
+
+def book_rating(book_id):
+    """The average of the book's stars rounded to one decimal, or None without ratings."""
+    stars = stars_of(book_id)
+    if not stars:
+        return None
+    return round(sum(stars) / len(stars), 1)
+
+
+def rate_book(book_id, stars):
+    """Rate a book and return it. Raise ValueError for bad stars, LookupError for no such book."""
+    value = whole_number(stars, 1, config.MAX_STARS)
+    if value is None:
+        raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    RATINGS.append(Rating(book.id, value))
+    return book
+
+
+def top_books():
+    """The TOP_COUNT best rated books, the highest rating first, equal ones by id."""
+    rated = [(book_rating(b.id), b) for b in BOOKS]
+    rated = [(rating, b) for rating, b in rated if rating is not None]
+    rated.sort(key=lambda item: (-item[0], item[1].id))
+    return [b for _, b in rated[:config.TOP_COUNT]]
+
+
+@dataclass
 class Member:
     id: int
     name: str
     email: str = None
     suspended: bool = False
+    owes: int = 0  # cents
 
 
 MEMBERS = []
@@ -216,6 +271,36 @@ def format_date(day):
 def today():
     """Today's date as a datetime.date."""
     return datetime.date.today()
+
+
+def fine_for(due, on):
+    """The fine in cents for a book due on the day due (text) and back on the day on (a date).
+
+    One FINE_PER_DAY for each day after the due day, at most MAX_FINE; 0 when not late.
+    """
+    late = (on - parse_date(due)).days
+    if late <= 0:
+        return 0
+    return min(late * config.FINE_PER_DAY, config.MAX_FINE)
+
+
+def pay(member, amount):
+    """Take amount cents (a whole number above 0) off what the member owes. Return the member.
+
+    ValueError when the amount is bad or more than the member owes.
+    """
+    if type(amount) is not int or amount < 1:
+        raise ValueError("amount must be a whole number above 0")
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= amount
+    return member
+
+
+def fines():
+    """The members who owe something, the most first, equal ones by id."""
+    owing = [m for m in MEMBERS if m.owes > 0]
+    return sorted(owing, key=lambda m: (-m.owes, m.id))
 
 
 def set_suspended(member_id, suspended=True):
