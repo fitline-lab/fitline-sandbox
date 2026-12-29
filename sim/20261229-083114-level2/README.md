@@ -8,8 +8,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, a page at a time. Query values: `q` (text in the title or author), `sort` (`title` or `author`), `available` (`yes` or `no`), `per_page` (1 to 50).
-- `POST /books`: add a book, optionally with an ISBN.
+- `GET /books`: the books, a page at a time. Query values: `q` (text in the title or author), `sort` (`title` or `author`), `available` (`yes` or `no`), `per_page` (1 to 50), `tag` (only the books with that tag).
+- `POST /books`: add a book, optionally with an ISBN and `"tags"` (a list of words).
+- `GET /tags`: each tag in use and how many books have it, most used first.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
@@ -34,7 +35,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books [--sort title|author] [--available]`: list the books.
+- `books [--sort title|author] [--available] [--tag WORD]`: list the books.
 - `search WORDS...`: list the books whose title or author has the words.
 - `authors`: list the authors and their number of books.
 - `members`: list the members.
@@ -43,7 +44,8 @@ Run `python3 -m shelf.cli <command>`.
 - `rate BOOK_ID STARS`: rate a book, from 1 to `MAX_STARS` stars.
 - `top`: list the best rated books.
 - `loans`: list the books that are out.
-- `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
+- `tags`: list the tags and how many books have each.
+- `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]...`: add a book, with an ISBN and any number of tags.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME [--email ADDRESS]`: add a member.
 - `email MEMBER_ID ADDRESS`: set a member email address.
