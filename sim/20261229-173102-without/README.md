@@ -15,6 +15,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
+- `POST /members/email`: set a member's email address; `GET /members?email=` finds one.
 - `GET /tags`: the tags and how many books have each; `GET /books?tag=` filters.
 - `GET /loans/overdue`: the late loans.
 - `POST /loans/renew`: give a loan more time.
@@ -26,6 +27,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /books/damaged`, `POST /books/repair`: the damaged books, and their repair.
 - `GET /log`, `POST /log/clear`: the library's log.
 - `POST /books/update`, `POST /books/remove`, `GET /books/removed`: change and remove books.
+- `GET /history`: the loans, also ended ones.
+- `GET /stats`: the library's numbers.
 - `POST /holds`, `GET /holds`, `POST /holds/cancel`: wait for a book that is out.
 
 ## Commands
@@ -37,6 +40,7 @@ Run `python3 -m shelf.cli <command>`.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR`: add a book.
 - `add-member NAME`: add a member.
+- `email MEMBER_ID ADDRESS`: set a member's email address.
 - `tags`: list the tags.
 - `overdue [DATE]`: list the late loans.
 - `renew BOOK_ID`: give a loan more time.
@@ -55,6 +59,8 @@ Run `python3 -m shelf.cli <command>`.
 - `clear-log`: empty the log.
 - `remove-book ID`: remove a book.
 - `rename-book ID TITLE`: rename a book.
+- `history MEMBER_ID`: what a member had.
+- `stats`: count the library.
 - `holds BOOK_ID`: list who waits.
 - `hold BOOK_ID MEMBER_ID`: wait for a book.
 
