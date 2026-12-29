@@ -121,8 +121,8 @@ ROUTES = [
     ("POST", "/books", create_book),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
+    ("GET", "/authors", list_authors),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
-    ("GET", "/authors", list_authors),
 ]
