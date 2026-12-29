@@ -20,6 +20,7 @@ class Book:
     title: str
     author: str
     isbn: str = None
+    damage: str = None
 
 
 BOOKS = []
@@ -101,6 +102,18 @@ STORES.append(LOANS)
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
+
+
+def damage_book(book_id, damage):
+    book = find_book(book_id)
+    book.damage = damage
+    return book
+
+
+def repair_book(book_id):
+    book = find_book(book_id)
+    book.damage = None
+    return book
 
 
 def lend(book_id, member_id):
