@@ -15,6 +15,8 @@ def print_books(books, out):
             line += " *%.1f" % models.rating(book.id)
         if models.find_loan(book.id) is not None:
             line += " (out)"
+        if book.damage:
+            line += " (damaged)"
         print(line, file=out)
 
 
@@ -164,6 +166,19 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def damaged_command(args, out):
+    print_books(models.damaged_books(), out)
+    if not models.damaged_books():
+        print("no damaged books", file=out)
+
+
+def repair_command(args, out):
+    try:
+        book = models.repair(int(args[0]) if args and args[0].isdigit() else None)
+    except (LookupError, ValueError) as err:
+        print(err.args[0], file=out)
+        return 1
+    print("repaired book %d" % book.id, file=out)
 def email_command(args, out):
     who = models.find_member(int(args[0]) if args and args[0].isdigit() else None)
     if who is None:
@@ -246,6 +261,8 @@ COMMANDS = {
     "top": (top_command, "list the best rated books"),
     "search": (search_command, "find books: search WORDS"),
     "authors": (authors_command, "list the authors"),
+    "damaged": (damaged_command, "list the damaged books"),
+    "repair": (repair_command, "mark a book as repaired: repair ID"),
     "log": (log_command, "what happened: log [books|members|loans]"),
     "clear-log": (clear_log_command, "empty the log"),
     "remove-book": (remove_book_command, "remove a book: remove-book ID"),
