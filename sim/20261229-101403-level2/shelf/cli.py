@@ -8,8 +8,6 @@ from shelf import models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
-        if book.damage is not None:
-            line += " (damaged)"
         print(line, file=out)
 
 
@@ -31,51 +29,13 @@ def loans_command(args, out):
 
 def add_book_command(args, out):
     words = list(args)
-    isbn = None
-    if "--isbn" in words:
-        index = words.index("--isbn")
-        isbn = words[index + 1] if index + 1 < len(words) else ""
-        del words[index:index + 2]
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, isbn)
+        book = models.add_book(title, author)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
     print("added book %d" % book.id, file=out)
-
-
-def damaged_command(args, out):
-    damaged = [book for book in models.BOOKS if book.damage is not None]
-    if not damaged:
-        print("no damaged books", file=out)
-    else:
-        print_books(damaged, out)
-
-
-def repair_command(args, out):
-    try:
-        book_id = int(args[0])
-    except (IndexError, ValueError):
-        print("no such book", file=out)
-        return 1
-    book = models.find_book(book_id)
-    if book is None:
-        print("no such book", file=out)
-        return 1
-    if book.damage is None:
-        print("the book is not damaged", file=out)
-        return 1
-    models.repair_book(book_id)
-    print("repaired book %d" % book_id, file=out)
-
-
-def isbn_command(args, out):
-    book = models.find_isbn(" ".join(args))
-    if book is None:
-        print("no such book", file=out)
-        return 1
-    print_books([book], out)
 
 
 def add_member_command(args, out):
@@ -87,16 +47,48 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def overdue_command(args, out):
+    try:
+        on = models.parse_date(args[0]) if args else models.today()
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    late = models.overdue(on)
+    if not late:
+        print("nothing is overdue", file=out)
+        return 0
+    for loan in late:
+        print("book %d  member %d  due %s  %d days late" % (
+            loan.book_id, loan.member_id, loan.due.isoformat(), (on - loan.due).days,
+        ), file=out)
+
+
+def renew_command(args, out):
+    if not args:
+        print("book id is needed", file=out)
+        return 1
+    try:
+        book_id = int(args[0])
+    except ValueError:
+        print("book id must be a number", file=out)
+        return 1
+    try:
+        loan = models.renew(book_id)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("due %s" % loan.due.isoformat(), file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
-    "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
+    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
-    "damaged": (damaged_command, "list damaged books"),
-    "repair": (repair_command, "repair a book: repair ID"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD, default today"),
+    "renew": (renew_command, "renew a loan for another loan period: renew BOOK_ID"),
 }
 
 

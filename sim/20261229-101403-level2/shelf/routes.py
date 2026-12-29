@@ -12,8 +12,6 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
-        "isbn": book.isbn,
-        "damage": book.damage,
     }
 
 
@@ -28,6 +26,9 @@ def loan_json(loan):
     return {
         "book_id": loan.book_id,
         "member_id": loan.member_id,
+        "lent": loan.lent.isoformat(),
+        "due": loan.due.isoformat(),
+        "renewals": loan.renewals,
     }
 
 
@@ -41,17 +42,10 @@ def list_books(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
+        book = models.add_book(body.get("title"), body.get("author"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
-
-
-def find_book_by_isbn(body, query):
-    book = models.find_isbn(query.get("isbn"))
-    if book is None:
-        return 404, {"error": "no such book"}
-    return 200, book_json(book)
 
 
 def list_members(body, query):
@@ -77,15 +71,19 @@ def create_loan(body, query):
     book_id, member_id = body.get("book_id"), body.get("member_id")
     if book_id is None or member_id is None:
         return 400, {"error": "book_id and member_id are needed"}
+    lent = None
+    if body.get("on") is not None:
+        try:
+            lent = models.parse_date(body["on"])
+        except ValueError as err:
+            return 400, {"error": str(err)}
     if models.find_book(book_id) is None:
         return 404, {"error": "no such book"}
     if models.find_member(member_id) is None:
         return 404, {"error": "no such member"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
-    if models.find_book(book_id).damage is not None:
-        return 409, {"error": "the book is damaged"}
-    loan = models.lend(book_id, member_id)
+    loan = models.lend(book_id, member_id, lent)
     return 201, loan_json(loan)
 
 
@@ -96,41 +94,47 @@ def create_return(body, query):
         return 400, {"error": "book_id is needed"}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
-    damage = body.get("damage")
-    if damage is not None:
-        damage = str(damage).strip()
-        if not 1 <= len(damage) <= config.MAX_DAMAGE_LENGTH:
-            return 400, {"error": "damage must be a short text"}
     loan = models.give_back(book_id)
-    if damage is not None:
-        models.damage_book(book_id, damage)
+    answer = loan_json(loan)
+    return 200, answer
+
+
+def renew_loan(body, query):
+    body = body or {}
+    book_id = body.get("book_id")
+    if book_id is None:
+        return 400, {"error": "book_id is needed"}
+    try:
+        loan = models.renew(book_id)
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 409, {"error": str(err)}
     return 200, loan_json(loan)
 
 
-def list_damaged(body, query):
-    return 200, [book_json(b) for b in models.BOOKS if b.damage is not None]
-
-
-def repair_book(body, query):
-    body = body or {}
-    book = models.find_book(body.get("id"))
-    if book is None:
-        return 404, {"error": "no such book"}
-    if book.damage is None:
-        return 409, {"error": "the book is not damaged"}
-    return 200, book_json(models.repair_book(book.id))
+def list_overdue(body, query):
+    try:
+        on = models.today() if "on" not in query else models.parse_date(query["on"])
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    answer = []
+    for loan in models.overdue(on):
+        row = loan_json(loan)
+        row["days_late"] = (on - loan.due).days
+        answer.append(row)
+    return 200, answer
 
 
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
-    ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
-    ("GET", "/books/damaged", list_damaged),
-    ("POST", "/books/repair", repair_book),
+    ("POST", "/loans/renew", renew_loan),
+    ("GET", "/loans/overdue", list_overdue),
 ]
