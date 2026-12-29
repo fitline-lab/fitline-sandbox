@@ -2,7 +2,7 @@
 
 import sys
 
-from shelf import models
+from shelf import models, routes
 
 
 def print_books(books, out):
@@ -176,6 +176,33 @@ def isbn_command(args, out):
     print_books([book], out)
 
 
+def holds_command(args, out):
+    try:
+        book = models.find_book(int(args[0]))
+    except (IndexError, ValueError):
+        book = None
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    queue = models.holds_of_book(book.id)
+    if not queue:
+        print("no holds", file=out)
+    for position, hold in enumerate(queue, 1):
+        print("%d  member %d" % (position, hold.member_id), file=out)
+
+
+def hold_command(args, out):
+    try:
+        book_id, member_id = int(args[0]), int(args[1])
+    except (IndexError, ValueError):
+        book_id = member_id = None
+    status, data = routes.create_hold({"book_id": book_id, "member_id": member_id}, {})
+    if status != 201:
+        print(data["error"], file=out)
+        return 1
+    print("hold %d" % data["position"], file=out)
+
+
 def add_member_command(args, out):
     args = list(args)
     email = None
@@ -228,6 +255,8 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
+    "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
 }
 
 
