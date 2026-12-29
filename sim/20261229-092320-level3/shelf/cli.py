@@ -6,6 +6,11 @@ from shelf import models
 
 
 def reference_label(book, line):
+    if models.is_out(book.id):
+        if " [" in line:
+            line = line.replace(" [", " (out) [", 1)
+        else:
+            line += " (out)"
     if book.reference:
         line += " (reference)"
     return line
@@ -14,8 +19,6 @@ def reference_label(book, line):
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
-        if models.is_out(book.id):
-            line += " (out)"
         print(reference_label(book, line), file=out)
 
 
