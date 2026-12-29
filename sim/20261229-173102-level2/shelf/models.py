@@ -20,6 +20,7 @@ class Book:
     title: str
     author: str
     reference: bool = False
+    isbn: str = None
 
 
 BOOKS = []
@@ -54,6 +55,26 @@ def set_reference(book_id, reference):
             raise ValueError("too many reference books")
     book.reference = reference
     return book
+def plain_isbn(text):
+    """An ISBN without its hyphens and spaces."""
+    return text.replace("-", "").replace(" ", "")
+
+
+def find_isbn(isbn):
+    """The book with this ISBN, or None."""
+    return next((b for b in BOOKS if b.isbn == isbn), None)
+
+
+def clean_isbn(isbn):
+    """The ISBN as it is kept."""
+    if not isinstance(isbn, str):
+        raise ValueError("that is not an isbn")
+    isbn = plain_isbn(isbn)
+    if not isbn.isdigit() or len(isbn) not in config.ISBN_LENGTHS:
+        raise ValueError("that is not an isbn")
+    if find_isbn(isbn) is not None:
+        raise ValueError("the isbn is taken")
+    return isbn
 RATINGS = []  # (book_id, stars)
 STORES.append(RATINGS)
 
