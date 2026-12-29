@@ -190,6 +190,23 @@ def holds_command(args, out):
         print("%d  member %d" % (position, hold.member_id), file=out)
 
 
+def log_command(args, out):
+    kind = args[0] if args else None
+    if kind is not None and kind not in models.LOG_KINDS:
+        print("kind must be books, members or loans", file=out)
+        return 1
+    entries = models.log_entries(kind)
+    if not entries:
+        print("the log is empty", file=out)
+        return 0
+    for entry in entries:
+        print("%d  %s" % (entry.number, entry.what), file=out)
+
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % models.clear_log(), file=out)
+
+
 def hold_command(args, out):
     if len(args) < 2:
         print("usage: hold BOOK_ID MEMBER_ID", file=out)
@@ -220,6 +237,8 @@ COMMANDS = {
     "renew": (renew_command, "renew a loan for another loan period: renew BOOK_ID"),
     "holds": (holds_command, "list the holds on a book, the next first: holds BOOK_ID"),
     "hold": (hold_command, "wait for a book that is out: hold BOOK_ID MEMBER_ID"),
+    "log": (log_command, "show the log, the newest first: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "empty the log: clear-log"),
 }
 
 
