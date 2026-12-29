@@ -8,6 +8,8 @@ from shelf import models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.damage is not None:
+            line += " (damaged)"
         if models.is_out(book.id):
             line += " (out)"
         if book.tags:
@@ -45,6 +47,31 @@ def tags_command(args, out):
         print("%s  %d" % (tag, n), file=out)
 
 
+def damaged_command(args, out):
+    damaged = [b for b in models.BOOKS if b.damage is not None]
+    if not damaged:
+        print("no damaged books", file=out)
+    else:
+        print_books(damaged, out)
+
+
+def repair_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("no such book", file=out)
+        return 1
+    book = models.find_book(book_id)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    if book.damage is None:
+        print("the book is not damaged", file=out)
+        return 1
+    book.damage = None
+    print("repaired book %d" % book.id, file=out)
+
+
 def search_command(args, out):
     books = models.search_books(text=" ".join(args))
     if not books:
@@ -60,6 +87,8 @@ def authors_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.email:
+            line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
         print(line, file=out)
@@ -130,17 +159,41 @@ def isbn_command(args, out):
 
 
 def add_member_command(args, out):
+    args = list(args)
+    email = None
+    if "--email" in args:
+        option = args.index("--email")
+        email = args[option + 1] if option + 1 < len(args) else None
+        args = args[:option] + args[option + 2:]
     try:
-        member = models.add_member(" ".join(args))
+        member = models.add_member(" ".join(args), email)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
     print("added member %d" % member.id, file=out)
 
 
+def email_command(args, out):
+    try:
+        member = models.find_member(int(args[0]))
+    except (IndexError, ValueError):
+        member = None
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    try:
+        models.set_member_email(member, args[1])
+    except (IndexError, ValueError) as err:
+        print(str(err) if isinstance(err, ValueError) else "that is not an email address", file=out)
+        return 1
+    print("member %d has email %s" % (member.id, member.email), file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books: books [--sort title|author] [--available] [--tag WORD]"),
+    "damaged": (damaged_command, "list damaged books"),
+    "repair": (repair_command, "repair a book: repair ID"),
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
     "tags": (tags_command, "list the tags and how many books have each"),
@@ -149,6 +202,7 @@ COMMANDS = {
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
