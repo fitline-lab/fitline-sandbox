@@ -22,6 +22,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans/renew`: renew a loan, moving its due day `LOAN_DAYS` later.
 - `GET /loans/overdue`: the loans past their due day (`?on=DATE`, today by default).
 - `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to `MAX_STARS`.
+- `POST /books/update`: change a book's `title`, `author` and/or `tags` (`{"id"}` and any of them).
+- `POST /books/remove`: remove a book that is not out (`{"id"}`); it keeps its id, which is never given again.
+- `GET /books/removed`: the removed books, the latest removed first (the latest `KEEP_REMOVED` only).
 - `GET /books/top`: the `TOP_COUNT` best rated books.
 - `POST /returns`: take a book back (optional `on`, YYYY-MM-DD, the day returned; today by default). The answer has `fine`, the late fine in cents, which the member owes, and `next_member`, the first in the queue on hold, or null.
 - `GET /authors`: the authors and their number of books.
@@ -56,6 +59,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspended`: list the suspended members.
 - `holds BOOK_ID`: list the holds on a book, in queue order.
 - `hold BOOK_ID MEMBER_ID`: put a member on hold for a book.
+- `remove-book BOOK_ID`: remove a book that is not out.
+- `rename-book BOOK_ID TITLE...`: change the title of a book.
 
 ## Tests
 

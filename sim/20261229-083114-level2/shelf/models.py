@@ -29,6 +29,15 @@ class Book:
 BOOKS = []
 STORES.append(BOOKS)
 
+# Every id ever given to a book, in order. A removed book keeps its id, so
+# the next book always gets a number that no book had before.
+ISSUED_BOOK_IDS = []
+STORES.append(ISSUED_BOOK_IDS)
+
+# The removed books, the latest last. Only the latest config.KEEP_REMOVED are kept.
+REMOVED_BOOKS = []
+STORES.append(REMOVED_BOOKS)
+
 
 def clean_tags(tags):
     """Check a list of tags and return it stripped, lower case, without repeats."""
@@ -47,12 +56,17 @@ def clean_tags(tags):
     return cleaned
 
 
-def add_book(title, author, isbn=None, tags=None):
-    """Add a book and return it. No isbn or tags given means none."""
+def check_title_author(title, author):
+    """Raise ValueError when the title or author is not usable."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
+
+
+def add_book(title, author, isbn=None, tags=None):
+    """Add a book and return it. No isbn or tags given means none."""
+    check_title_author(title, author)
     if isbn is not None:
         isbn = normalize_isbn(isbn)
         if len(isbn) not in config.ISBN_LENGTHS:
@@ -60,9 +74,59 @@ def add_book(title, author, isbn=None, tags=None):
         if any(book.isbn == isbn for book in BOOKS):
             raise ValueError("the isbn is taken")
     cleaned = clean_tags(tags) if tags is not None else []
-    book = Book(len(BOOKS) + 1, title, author, isbn, tags=cleaned)
+    book = Book(len(ISSUED_BOOK_IDS) + 1, title, author, isbn, tags=cleaned)
+    ISSUED_BOOK_IDS.append(book.id)
     BOOKS.append(book)
     return book
+
+
+def update_book(book_id, changes):
+    """Change the book from the dict changes, which holds only the keys to change, and return it.
+
+    The keys are "title", "author" and "tags". Raise LookupError for no such book,
+    and ValueError (with nothing changed) when there is nothing to change or a value is bad.
+    """
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    if not changes:
+        raise ValueError("nothing to change")
+    title = changes.get("title", book.title)
+    author = changes.get("author", book.author)
+    check_title_author(title, author)
+    tags = clean_tags(changes["tags"]) if "tags" in changes else book.tags
+    book.title, book.author, book.tags = title, author, tags
+    return book
+
+
+class BookOut(Exception):
+    """The book is lent out, so it cannot be removed."""
+
+
+def remove_book(book_id):
+    """Take a book off the shelves, keep it among the removed books, and return it.
+
+    Return None when there is no such book. Raise BookOut when it is lent out.
+    The holds on the book go with it.
+    """
+    book = find_book(book_id)
+    if book is None:
+        return None
+    if is_out(book.id):
+        raise BookOut("the book is out")
+    BOOKS.remove(book)
+    HOLDS[:] = [h for h in HOLDS if h.book_id != book.id]
+    REMOVED_BOOKS.append(book)
+    excess = len(REMOVED_BOOKS) - config.KEEP_REMOVED
+    if excess > 0:
+        del REMOVED_BOOKS[:excess]
+    return book
+
+
+def removed_books():
+    """The removed books, the latest removed first, at most config.KEEP_REMOVED of them."""
+    kept = REMOVED_BOOKS[max(0, len(REMOVED_BOOKS) - config.KEEP_REMOVED):]
+    return list(reversed(kept))
 
 
 def normalize_isbn(isbn):
