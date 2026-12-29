@@ -14,14 +14,17 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
+- `POST /members/email`: set a member's email address.
 - `GET /members?suspended=yes`: only the suspended members.
 - `POST /members/suspend`: suspend a member with `{"id", "suspended"}`; `suspended` is true by default, `false` ends the suspension.
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book (`on` is the day lent, today by default).
 - `POST /loans/renew`: renew a loan, moving its due day later.
 - `GET /loans/overdue`: the loans past their due day (`?on=DATE`, today by default).
+- `POST /returns` also takes `on` (the day returned, today by default); a late return answers a `fine`, which the member owes.
+- `POST /payments`: take `amount` cents off what a member owes, with `{"member_id", "amount"}`.
+- `GET /fines`: the members who owe money, the most first.
 - `GET /authors`: the authors, with the number of books of each.
-- `POST /returns`: take a book back (`on` is the day returned, today by default).
 - `GET /history`: the loans made, latest first, at most `HISTORY_LIMIT`; `?member_id=N` and `?book_id=N` filter. `returned` is null while the book is out.
 - `GET /stats`: the numbers of books, members, books out and returns, and `popular`: the `POPULAR_COUNT` books lent most often.
 - `GET /log`: the log, newest first; `?kind=books|members|loans` for one kind.
@@ -47,10 +50,13 @@ Run `python3 -m shelf.cli <command>`.
 - `renew BOOK_ID`: renew a loan and print its new due day.
 - `history MEMBER_ID`: list the loans of a member, latest first.
 - `stats`: show the numbers of books, members, loans and returns.
+- `fines`: list the members who owe money, the most first.
+- `pay MEMBER_ID AMOUNT`: take money off what a member owes.
 - `tags`: list the tags with the number of books that have each.
 - `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]`: add a book.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
+- `email MEMBER_ID ADDRESS`: set a member's email address.
 - `log [books|members|loans]`: show the log, newest first.
 - `clear-log`: empty the log.
 - `reference ID`: make a book stay in the library.

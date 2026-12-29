@@ -281,20 +281,41 @@ def authors():
 class Member:
     id: int
     name: str
+    email: str | None = None
     suspended: bool = False
+    owes: int = 0  # cents
 
 
 MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def normalize_email(email):
+    if not isinstance(email, str):
+        return None
+    email = email.strip().lower()
+    if (len(email) > config.MAX_EMAIL_LENGTH or email.count("@") != 1 or
+            any(char.isspace() for char in email)):
+        return None
+    local, domain = email.split("@")
+    if not local or not domain:
+        return None
+    return email
+
+
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    if email is not None:
+        email = normalize_email(email)
+        if email is None:
+            raise ValueError("that is not an email address")
+        if any(member.email == email for member in MEMBERS):
+            raise ValueError("the email is taken")
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
     record("members", "added member %d" % member.id)
     return member
@@ -305,6 +326,14 @@ def find_member(member_id):
     return next((m for m in MEMBERS if m.id == member_id), None)
 
 
+def set_member_email(member, email):
+    email = normalize_email(email)
+    if email is None:
+        raise ValueError("that is not an email address")
+    if any(other is not member and other.email == email for other in MEMBERS):
+        raise ValueError("the email is taken")
+    member.email = email
+    return member
 DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
@@ -440,6 +469,52 @@ def renew(book_id):
     loan.due = loan.due + timedelta(days=config.LOAN_DAYS)
     loan.renewals += 1
     return loan
+
+
+def fine_for(loan, on):
+    """The fine in cents for returning the loan on the day on: FINE_PER_DAY for each
+    day after the due day, at most MAX_FINE; 0 when not late."""
+    days = (on - loan.due).days
+    if days <= 0:
+        return 0
+    return min(days * config.FINE_PER_DAY, config.MAX_FINE)
+
+
+def return_book(book_id, on=None):
+    """End the book's loan on the day on (today by default) and charge the member the fine.
+
+    Return (loan, fine). Raise LookupError when the book is not out.
+    """
+    on = on or date.today()
+    loan = find_loan(book_id)
+    if loan is None:
+        raise LookupError("the book is not out")
+    fine = fine_for(loan, on)
+    give_back(book_id, on)
+    find_member(loan.member_id).owes += fine  # members are never removed
+    return loan, fine
+
+
+def pay(member_id, amount):
+    """Take amount cents off what the member owes and return the member.
+
+    Raise LookupError for no such member, and ValueError for an amount that is not
+    a whole number above 0 or more than the member owes.
+    """
+    member = find_member(member_id)
+    if member is None:
+        raise LookupError("no such member")
+    if isinstance(amount, bool) or not isinstance(amount, int) or amount < 1:
+        raise ValueError("amount must be a whole number above 0")
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= amount
+    return member
+
+
+def fines():
+    """The members who owe more than 0, the most first, equal ones by id."""
+    return sorted((m for m in MEMBERS if m.owes > 0), key=lambda m: (-m.owes, m.id))
 
 
 def overdue_loans(on=None):

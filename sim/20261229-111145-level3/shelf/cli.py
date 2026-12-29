@@ -92,8 +92,12 @@ def authors_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.email:
+            line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
+        if member.owes > 0:
+            line += " owes %d" % member.owes
         print(line, file=out)
 
 
@@ -165,14 +169,32 @@ def isbn_command(args, out):
 
 
 def add_member_command(args, out):
+    args = list(args)
+    email = None
+    if "--email" in args:
+        option = args.index("--email")
+        email = args[option + 1] if option + 1 < len(args) else None
+        del args[option:option + 2]
     try:
-        member = models.add_member(" ".join(args))
+        member = models.add_member(" ".join(args), email)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
     print("added member %d" % member.id, file=out)
 
 
+def email_command(args, out):
+    member_id = int(args[0]) if args else None
+    member = models.find_member(member_id)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    try:
+        models.set_member_email(member, args[1] if len(args) > 1 else None)
+    except (ValueError, IndexError) as err:
+        print(str(err), file=out)
+        return 1
+    print("member %d has email %s" % (member.id, member.email), file=out)
 def overdue_command(args, out):
     on = None
     if args:
@@ -203,6 +225,34 @@ def renew_command(args, out):
         print(str(err), file=out)
         return 1
     print("due %s" % loan.due.isoformat(), file=out)
+    return 0
+
+
+def fines_command(args, out):
+    owing = models.fines()
+    if not owing:
+        print("no fines", file=out)
+        return 0
+    for member in owing:
+        print("%d  %s  %d" % (member.id, member.name, member.owes), file=out)
+    return 0
+
+
+def pay_command(args, out):
+    try:
+        member_id = int(args[0])
+    except (IndexError, ValueError):
+        member_id = None
+    try:
+        amount = int(args[1])
+    except (IndexError, ValueError):
+        amount = None
+    try:
+        member = models.pay(member_id, amount)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("member %d owes %d" % (member.id, member.owes), file=out)
     return 0
 
 
@@ -314,12 +364,15 @@ COMMANDS = {
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
     "renew": (renew_command, "renew a loan: renew BOOK_ID"),
     "tags": (tags_command, "list the tags with the number of books: tags"),
+    "fines": (fines_command, "list the members who owe money, the most first: fines"),
+    "pay": (pay_command, "take money off what a member owes: pay MEMBER_ID AMOUNT"),
     "add-book": (
         add_book_command,
         "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]",
     ),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "reference": (reference_command, "make a book reference: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "remove-book": (remove_book_command, "remove a book from the library: remove-book ID"),

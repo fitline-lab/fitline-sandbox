@@ -17,6 +17,7 @@ KEEP_REMOVED = 10
 
 # Members
 MAX_NAME_LENGTH = 100
+MAX_EMAIL_LENGTH = 100
 
 # Loans
 LOAN_DAYS = 14
@@ -24,3 +25,5 @@ MAX_RENEWALS = 2
 MAX_LOANS = 3
 HISTORY_LIMIT = 50
 POPULAR_COUNT = 3
+FINE_PER_DAY = 25  # cents for each day after the due day
+MAX_FINE = 1000  # cents, the most one late return costs

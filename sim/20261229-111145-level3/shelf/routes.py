@@ -36,8 +36,10 @@ def member_json(member):
     return {
         "id": member.id,
         "name": member.name,
+        "email": member.email,
         "suspended": member.suspended,
         "loans": models.count_loans(member.id),
+        "owes": member.owes,
     }
 
 
@@ -113,6 +115,9 @@ def find_isbn(body, query):
 
 def list_members(body, query):
     members = list(models.MEMBERS)
+    if "email" in query:
+        email = models.normalize_email(query["email"])
+        members = [m for m in members if m.email == email]
     if query.get("suspended") == "yes":
         members = [m for m in members if m.suspended]
     return 200, [member_json(m) for m in members]
@@ -121,11 +126,22 @@ def list_members(body, query):
 def create_member(body, query):
     body = body or {}
     try:
-        member = models.add_member(body.get("name"))
+        member = models.add_member(body.get("name"), body.get("email"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, member_json(member)
 
+
+def set_member_email(body, query):
+    body = body or {}
+    member = models.find_member(body.get("id"))
+    if member is None:
+        return 404, {"error": "no such member"}
+    try:
+        member = models.set_member_email(member, body.get("email"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
 
 def create_suspend(body, query):
     body = body or {}
@@ -206,14 +222,31 @@ def create_return(body, query):
         return 400, {"error": "book_id is needed"}
     on = body.get("on")
     try:
-        returned = models.parse_date(on) if on is not None else None
+        on = models.parse_date(on) if on is not None else None
     except ValueError as err:
         return 400, {"error": str(err)}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
-    loan = models.give_back(book_id, returned)
+    loan, fine = models.return_book(book_id, on)
     answer = loan_json(loan)
+    answer["fine"] = fine
     return 200, answer
+
+
+def create_payment(body, query):
+    body = body or {}
+    try:
+        member = models.pay(body.get("member_id"), body.get("amount"))
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
+
+
+def list_fines(body, query):
+    return 200, [{"member_id": m.id, "name": m.name, "owes": m.owes}
+                 for m in models.fines()]
 
 
 def set_reference(body, query):
@@ -308,6 +341,7 @@ ROUTES = [
     ("GET", "/isbn", find_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
+    ("POST", "/members/email", set_member_email),
     ("POST", "/members/suspend", create_suspend),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
@@ -317,6 +351,8 @@ ROUTES = [
     ("GET", "/log", list_log),
     ("POST", "/log/clear", clear_log),
     ("POST", "/returns", create_return),
+    ("POST", "/payments", create_payment),
+    ("GET", "/fines", list_fines),
     ("POST", "/books/reference", set_reference),
     ("POST", "/books/update", update_book),
     ("POST", "/books/remove", remove_book),
