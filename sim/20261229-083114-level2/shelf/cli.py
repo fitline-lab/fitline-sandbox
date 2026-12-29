@@ -124,6 +124,8 @@ def members_command(args, out):
             line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
+        if member.owes > 0:
+            line += " owes %d" % member.owes
         print(line, file=out)
 
 
@@ -158,6 +160,32 @@ def suspend_command(args, out):
 
 def unsuspend_command(args, out):
     return set_suspended(args, out, False)
+
+
+def fines_command(args, out):
+    owing = models.members_who_owe()
+    if not owing:
+        print("no fines", file=out)
+    for member in owing:
+        print("%d  %s  %d" % (member.id, member.name, member.owes), file=out)
+
+
+def pay_command(args, out):
+    """Take AMOUNT cents off the debt of MEMBER_ID, and print what is left."""
+    try:
+        member_id = int(args[0]) if len(args) > 0 else None
+    except ValueError:
+        member_id = None
+    try:
+        amount = int(args[1]) if len(args) > 1 else None
+    except ValueError:
+        amount = None
+    try:
+        member = models.pay(member_id, amount)
+    except (ValueError, LookupError) as err:
+        print(str(err), file=out)
+        return 1
+    print("member %d owes %d" % (member.id, member.owes), file=out)
 
 
 def loans_command(args, out):
@@ -304,6 +332,8 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member so they cannot borrow: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "fines": (fines_command, "list the members who owe money, the most first"),
+    "pay": (pay_command, "take money off a member's fine: pay MEMBER_ID AMOUNT, AMOUNT in cents"),
     "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
     "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
 }
