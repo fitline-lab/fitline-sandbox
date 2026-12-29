@@ -15,6 +15,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /books`: add a book.
 - `GET /members`: the members.
 - `POST /members`: add a member.
+- `POST /members/email`: set a member's email address.
 - `GET /members?suspended=yes`: the suspended members.
 - `POST /members/suspend`: suspend a member with `{"id"}`, or end the suspension with `{"id", "suspended": false}`.
 - `GET /loans`: the books that are out.
@@ -43,6 +44,7 @@ Run `python3 -m shelf.cli <command>`.
 - `pay MEMBER_ID AMOUNT`: pay part of what a member owes, AMOUNT in cents.
 - `add-book TITLE AUTHOR`: add a book.
 - `add-member NAME`: add a member.
+ - `email MEMBER_ID ADDRESS`: set a member's email address.
 - `rate BOOK_ID STARS`: rate a book from 1 to 5 stars.
 - `top`: list the top rated books.
 - `suspend ID`: suspend a member so they cannot borrow.
