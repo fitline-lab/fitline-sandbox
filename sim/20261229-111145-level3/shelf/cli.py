@@ -10,6 +10,8 @@ def print_books(books, out):
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
         if models.is_out(book.id):
             line += " (out)"
+        if book.reference:
+            line += " (reference)"
         rating, _ = models.rating_of(book.id)
         if rating is not None:
             line += " *%.1f" % rating
@@ -34,6 +36,14 @@ def books_command(args, out):
         print(err, file=out)
         return 1
     print_books(books, out)
+
+
+def references_command(args, out):
+    books = [book for book in models.BOOKS if book.reference]
+    if not books:
+        print("no reference books", file=out)
+    else:
+        print_books(books, out)
 
 
 def search_command(args, out):
@@ -155,6 +165,35 @@ def top_command(args, out):
     print_books(books, out)
 
 
+def reference_command(args, out):
+    return change_reference(args, out, True)
+
+
+def unreference_command(args, out):
+    return change_reference(args, out, False)
+
+
+def change_reference(args, out, reference):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("id is needed" if not args else "no such book", file=out)
+        return 1
+    book = models.find_book(book_id)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    try:
+        models.set_reference(book, reference)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    if reference:
+        print("book %d stays in the library" % book.id, file=out)
+    else:
+        print("book %d can be lent" % book.id, file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books: books [--sort title|author] [--available]"),
@@ -162,6 +201,7 @@ COMMANDS = {
     "authors": (authors_command, "list the authors and their number of books"),
     "rate": (rate_command, "rate a book from 1 to 5 stars: rate BOOK_ID STARS"),
     "top": (top_command, "list the best rated books"),
+    "references": (references_command, "list the reference books"),
     "members": (members_command, "list the members"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
@@ -170,6 +210,8 @@ COMMANDS = {
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "reference": (reference_command, "make a book reference: reference ID"),
+    "unreference": (unreference_command, "make a book lendable: unreference ID"),
 }
 
 
