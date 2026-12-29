@@ -14,6 +14,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
+- `POST /members/suspend`: suspend a member (`{"id", "suspended"}`; `suspended` defaults to true, false lifts the suspension).
 - `GET /loans`: the books that are out.
 - `GET /books?reference=yes|no`: filter reference-only or lendable books.
 - `POST /loans`: lend a book.
@@ -32,6 +33,9 @@ Run `python3 -m shelf.cli <command>`.
 - `unreference ID`: make a book lendable.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
+- `suspend ID`: suspend a member.
+- `unsuspend ID`: let a suspended member borrow again.
+- `suspended`: list the suspended members.
 
 ## Tests
 
