@@ -13,6 +13,7 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "available": not models.is_out(book.id),
         "tags": list(book.tags),
         "isbn": book.isbn,
         "rating": rating,
@@ -37,8 +38,26 @@ def loan_json(loan):
     }
 
 
+def page_size(query):
+    """The per_page value, or config.PAGE_SIZE. Raises ValueError when out of range."""
+    text = query.get("per_page")
+    if text is None:
+        return config.PAGE_SIZE
+    try:
+        size = int(text)
+    except ValueError:
+        size = 0
+    if not 1 <= size <= config.MAX_PAGE_SIZE:
+        raise ValueError("per_page must be a number from 1 to %d" % config.MAX_PAGE_SIZE)
+    return size
+
+
 def list_books(body, query):
-    books = list(models.BOOKS)
+    try:
+        books = models.search_books(query.get("q"), query.get("sort"), query.get("available"))
+        size = page_size(query)
+    except ValueError as err:
+        return 400, {"error": str(err)}
     if "min_rating" in query:
         try:
             minimum = int(query["min_rating"])
@@ -53,8 +72,12 @@ def list_books(body, query):
         tag = query["tag"].strip().lower()
         books = [b for b in books if tag in b.tags]
     page = max(int(query.get("page", "1")), 1)
-    start = (page - 1) * config.PAGE_SIZE
-    return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+    start = (page - 1) * size
+    return 200, [book_json(b) for b in books[start:start + size]]
+
+
+def list_authors(body, query):
+    return 200, [{"author": author, "books": count} for author, count in models.authors()]
 
 
 def create_book(body, query):
@@ -182,6 +205,7 @@ ROUTES = [
     ("POST", "/books", create_book),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", top_books),
+    ("GET", "/authors", list_authors),
     ("GET", "/tags", list_tags),
     ("GET", "/isbn", find_isbn),
     ("GET", "/members", list_members),
