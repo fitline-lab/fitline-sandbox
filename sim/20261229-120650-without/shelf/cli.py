@@ -308,6 +308,26 @@ def overdue_command(args, out):
               % (loan.book_id, loan.member_id, loan.due, days), file=out)
 
 
+def history_command(args, out):
+    member_id = int(args[0]) if args and args[0].isdigit() else None
+    member = models.find_member(member_id)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    for loan in models.history(member_id=member.id):
+        if loan.returned is None:
+            end = "still out"
+        else:
+            end = "returned %s" % loan.returned
+        print("%s  book %d  %s" % (loan.lent, loan.book_id, end), file=out)
+
+
+def stats_command(args, out):
+    print("books %d  members %d  loans %d  returns %d"
+          % (len(models.BOOKS), len(models.MEMBERS), len(models.LOANS),
+             models.returns_count()), file=out)
+
+
 def renew_command(args, out):
     try:
         book_id = int(args[0])
@@ -369,6 +389,8 @@ COMMANDS = {
     "clear-log": (clear_log_command, "empty the log"),
     "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
     "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
+    "history": (history_command, "list a member's loans, latest first: history MEMBER_ID"),
+    "stats": (stats_command, "count the books, members, loans and returns: stats"),
 }
 
 
