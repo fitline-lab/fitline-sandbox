@@ -8,7 +8,10 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, a page at a time.
+- `GET /books`: the books, a page at a time. Query values, which combine:
+  `q=TEXT` (title or author contains TEXT), `sort=title` or `sort=author`,
+  `available=yes` or `available=no`, `per_page=N` (1 to 50).
+- `GET /authors`: the authors, with the number of books of each.
 - `POST /books`: add a book.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members.
@@ -22,12 +25,17 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /loans/overdue`: the loans past their due day, with `days_late`. An optional `on` (YYYY-MM-DD) is the day to check, today by default.
 - `GET /fines`: the members who owe money, the most first.
 - `POST /payments`: pay part of what a member owes, `{"member_id", "amount"}` in cents.
+- `GET /holds?book_id=N`: the queue of holds on a book, the next first.
+- `POST /holds`: wait for a book with `{"book_id", "member_id"}`; answers the `position` in the queue (1 is next).
+- `POST /holds/cancel`: give up a hold with `{"book_id", "member_id"}`.
 
 ## Commands
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books.
+- `books`: list the books. Options: `--sort title|author`, `--available`.
+- `search WORDS...`: list the books whose title or author contains the words.
+- `authors`: list the authors and their number of books.
 - `members`: list the members.
 - `loans`: list the books that are out.
 - `fines`: list the members who owe money, the most first.
@@ -40,6 +48,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspended`: list the suspended members.
 - `overdue [DATE]`: list the loans past their due day, on DATE (YYYY-MM-DD, default today).
 - `renew BOOK_ID`: renew a loan, moving its due day `LOAN_DAYS` later.
+- `holds BOOK_ID`: list the holds on a book, the next first.
+- `hold BOOK_ID MEMBER_ID`: wait for a book that is out.
 
 ## Tests
 

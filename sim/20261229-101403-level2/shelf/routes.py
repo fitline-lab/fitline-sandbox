@@ -10,6 +10,7 @@ from shelf import config, models
 def book_json(book):
     return {
         "id": book.id,
+        "available": not models.book_is_out(book),
         "title": book.title,
         "author": book.author,
         "isbn": book.isbn,
@@ -37,10 +38,34 @@ def loan_json(loan):
 
 
 def list_books(body, query):
-    books = list(models.BOOKS)
+    sort = query.get("sort")
+    if sort not in (None, "title", "author"):
+        return 400, {"error": "sort must be title or author"}
+    available = query.get("available")
+    if available not in (None, "yes", "no"):
+        return 400, {"error": "available must be yes or no"}
+    per_page = config.PAGE_SIZE
+    if "per_page" in query:
+        try:
+            per_page = int(query["per_page"])
+        except ValueError:
+            per_page = 0
+        if not 1 <= per_page <= config.MAX_PAGE_SIZE:
+            return 400, {"error": "per_page must be a number from 1 to %d"
+                                  % config.MAX_PAGE_SIZE}
+    books = models.select_books(
+        text=query.get("q"),
+        sort=sort,
+        available=None if available is None else available == "yes",
+    )
     page = max(int(query.get("page", "1")), 1)
-    start = (page - 1) * config.PAGE_SIZE
-    return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+    start = (page - 1) * per_page
+    return 200, [book_json(b) for b in books[start:start + per_page]]
+
+
+def list_authors(body, query):
+    return 200, [{"author": author, "books": count}
+                 for author, count in models.authors()]
 
 
 def create_book(body, query):
@@ -97,6 +122,9 @@ def create_loan(body, query):
         return 404, {"error": "no such member"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
+    first = models.next_holder(book_id)
+    if first is not None and first != member_id:
+        return 409, {"error": "the book is on hold for another member"}
     if member.suspended:
         return 409, {"error": "the member is suspended"}
     if len(models.loans_of(member_id)) >= config.MAX_LOANS:
@@ -133,6 +161,7 @@ def create_return(body, query):
     loan, fine = models.give_back(book_id, on)
     answer = loan_json(loan)
     answer["fine"] = fine
+    answer["next_member"] = models.next_holder(book_id)
     return 200, answer
 
 
@@ -153,6 +182,48 @@ def create_payment(body, query):
     except ValueError as err:
         return 400, {"error": str(err)}
     return 200, member_json(member)
+
+
+def hold_json(hold):
+    return {
+        "book_id": hold.book_id,
+        "member_id": hold.member_id,
+        "position": models.hold_position(hold.book_id, hold.member_id),
+    }
+
+
+def list_holds(body, query):
+    book_id = query.get("book_id")
+    book = models.find_book(int(book_id)) if book_id and book_id.isdigit() else None
+    if book is None:
+        return 404, {"error": "no such book"}
+    return 200, [hold_json(h) for h in models.holds_of(book.id)]
+
+
+def create_hold(body, query):
+    body = body or {}
+    book_id, member_id = body.get("book_id"), body.get("member_id")
+    if book_id is None or member_id is None:
+        return 400, {"error": "book_id and member_id are needed"}
+    try:
+        hold = models.place_hold(book_id, member_id)
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 201, hold_json(hold)
+
+
+def cancel_hold_route(body, query):
+    body = body or {}
+    book_id, member_id = body.get("book_id"), body.get("member_id")
+    if book_id is None or member_id is None:
+        return 400, {"error": "book_id and member_id are needed"}
+    try:
+        models.cancel_hold(book_id, member_id)
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    return 200, {"book_id": book_id, "member_id": member_id}
 
 
 def renew_loan(body, query):
@@ -189,6 +260,7 @@ ROUTES = [
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
+    ("GET", "/authors", list_authors),
     ("POST", "/members/suspend", suspend_member),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
@@ -197,4 +269,7 @@ ROUTES = [
     ("GET", "/loans/overdue", list_overdue),
     ("GET", "/fines", list_fines),
     ("POST", "/payments", create_payment),
+    ("GET", "/holds", list_holds),
+    ("POST", "/holds", create_hold),
+    ("POST", "/holds/cancel", cancel_hold_route),
 ]
