@@ -10,9 +10,11 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 - `GET /books`: the books, a page at a time. Query values, which combine:
   `q=TEXT` (title or author contains TEXT), `sort=title` or `sort=author`,
-  `available=yes` or `available=no`, `per_page=N` (1 to 50), `min_rating=N` (rated N or more).
+  `available=yes` or `available=no`, `per_page=N` (1 to 50), `tag=WORD` (only the books with that tag),
+  `min_rating=N` (rated N or more).
 - `GET /authors`: the authors, with the number of books of each.
-- `POST /books`: add a book.
+- `POST /books`: add a book. `tags` is an optional list of words.
+- `GET /tags`: the tags in use, with how many books have each.
 - `POST /books/reference`: make a book reference-only or lendable again.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members.
@@ -34,6 +36,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /holds?book_id=N`: the queue of holds on a book, the next first.
 - `POST /holds`: wait for a book with `{"book_id", "member_id"}`; answers the `position` in the queue (1 is next).
 - `POST /holds/cancel`: give up a hold with `{"book_id", "member_id"}`.
+- `GET /log`: the log, the newest first. An optional `kind=books|members|loans` keeps only that kind.
+- `POST /log/clear`: empty the log; answers how many entries there were as `{"cleared"}`.
 
 ## Commands
 
@@ -42,14 +46,16 @@ Run `python3 -m shelf.cli <command>`.
 - `reference ID`: keep a book in the library.
 - `unreference ID`: make a book lendable again.
 - `references`: list the reference books.
-- `books`: list the books. Options: `--sort title|author`, `--available`.
+- `books`: list the books. Options: `--sort title|author`, `--available`, `--tag WORD`.
 - `search WORDS...`: list the books whose title or author contains the words.
 - `authors`: list the authors and their number of books.
 - `members`: list the members.
 - `loans`: list the books that are out.
+- `tags`: list the tags and how many books have each.
+- `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]...`: add a book, with an ISBN and tags.
+- `isbn NUMBER`: find a book by ISBN.
 - `fines`: list the members who owe money, the most first.
 - `pay MEMBER_ID AMOUNT`: pay part of what a member owes, AMOUNT in cents.
-- `add-book TITLE AUTHOR`: add a book.
 - `add-member NAME`: add a member.
  - `email MEMBER_ID ADDRESS`: set a member's email address.
 - `rate BOOK_ID STARS`: rate a book from 1 to 5 stars.
@@ -63,6 +69,8 @@ Run `python3 -m shelf.cli <command>`.
 - `stats`: count the books, members, loans (books out now) and returns.
 - `holds BOOK_ID`: list the holds on a book, the next first.
 - `hold BOOK_ID MEMBER_ID`: wait for a book that is out.
+- `log [books|members|loans]`: show the log, the newest first.
+- `clear-log`: empty the log.
 
 ## Tests
 

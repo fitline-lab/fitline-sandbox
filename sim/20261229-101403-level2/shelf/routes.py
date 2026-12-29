@@ -18,6 +18,7 @@ def book_json(book):
         "author": book.author,
         "reference": book.reference,
         "isbn": book.isbn,
+        "tags": list(book.tags),
     }
 
 
@@ -72,6 +73,9 @@ def list_books(body, query):
         sort=sort,
         available=None if available is None else available == "yes",
     )
+    if "tag" in query:
+        tag = query["tag"].strip().lower()
+        books = [b for b in books if tag in b.tags]
     reference = query.get("reference")
     if reference == "yes":
         books = [book for book in books if book.reference]
@@ -98,8 +102,10 @@ def list_authors(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"),
-                               body.get("isbn"))
+        book = models.add_book(
+            body.get("title"), body.get("author"), body.get("isbn"),
+            tags=body.get("tags", []),
+        )
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
@@ -118,6 +124,10 @@ def rate_book(body, query):
 
 def top_books(body, query):
     return 200, [book_json(b) for b in models.top_books()]
+
+
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": count} for tag, count in models.tag_counts()]
 
 
 def set_book_reference(body, query):
@@ -302,6 +312,18 @@ def cancel_hold_route(body, query):
     return 200, {"book_id": book_id, "member_id": member_id}
 
 
+def list_log(body, query):
+    kind = query.get("kind")
+    if kind is not None and kind not in models.LOG_KINDS:
+        return 400, {"error": "kind must be books, members or loans"}
+    return 200, [{"number": e.number, "what": e.what}
+                 for e in models.log_entries(kind)]
+
+
+def clear_log(body, query):
+    return 200, {"cleared": models.clear_log()}
+
+
 def renew_loan(body, query):
     body = body or {}
     book_id = body.get("book_id")
@@ -364,6 +386,7 @@ ROUTES = [
     ("POST", "/books", create_book),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", top_books),
+    ("GET", "/tags", list_tags),
     ("POST", "/books/reference", set_book_reference),
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
@@ -383,4 +406,6 @@ ROUTES = [
     ("GET", "/holds", list_holds),
     ("POST", "/holds", create_hold),
     ("POST", "/holds/cancel", cancel_hold_route),
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
 ]
