@@ -23,7 +23,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /members/email`: set a member email address.
 - `POST /members/suspend`: suspend a member, or end the suspension with `"suspended": false`.
 - `GET /loans`: the books that are out.
-- `POST /loans`: lend a book.
+- `POST /loans`: lend a book (optional `on`, the day lent, YYYY-MM-DD; today by default).
+- `GET /loans/overdue?on=DATE`: the loans due before DATE (default today), with `days_late`.
+- `POST /loans/renew`: renew a loan, moving its due day later.
 - `POST /returns`: take a book back, optionally recording damage.
 - `GET /books/damaged`: list damaged books.
 - `POST /books/repair`: repair a book.
@@ -46,6 +48,8 @@ Run `python3 -m shelf.cli <command>`.
 - `remove-book ID`: remove a book (not while it is out).
 - `rename-book ID TITLE...`: change a book's title.
 - `add-member NAME`: add a member.
+- `overdue [DATE]`: list the loans overdue on DATE (default today).
+- `renew BOOK_ID`: renew a loan, moving its due day later.
 - `damaged`: list damaged books.
 - `repair ID`: repair a book.
 - `email MEMBER_ID ADDRESS`: set a member email address.
