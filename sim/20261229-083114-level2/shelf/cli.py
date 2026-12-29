@@ -2,7 +2,7 @@
 
 import sys
 
-from shelf import models
+from shelf import config, models
 
 
 def book_line(book):
@@ -15,6 +15,45 @@ def book_line(book):
 def print_books(books, out):
     for book in books:
         print(book_line(book), file=out)
+
+
+def rate_command(args, out):
+    if len(args) != 2:
+        print("usage: rate BOOK_ID STARS", file=out)
+        return 2
+    try:
+        book_id = int(args[0])
+    except ValueError:
+        book_id = None
+    try:
+        stars = int(args[1])
+    except ValueError:
+        stars = None
+    try:
+        book = models.rate_book(book_id, stars)
+    except (ValueError, LookupError) as err:
+        print(str(err), file=out)
+        return 1
+    print("book %d rated %.1f" % (book.id, models.average_rating(book.id)), file=out)
+
+
+def print_rated_books(books, out):
+    """Like print_books, with " *<rating>" after the line of a rated book."""
+    for book in books:
+        line = book_line(book)
+        rating = models.average_rating(book.id)
+        if rating is not None:
+            line += " *%.1f" % rating
+        print(line, file=out)
+
+
+def top_command(args, out):
+    rated = [b for b in models.BOOKS if models.average_rating(b.id) is not None]
+    if not rated:
+        print("no rated books", file=out)
+        return
+    rated.sort(key=lambda b: (-models.average_rating(b.id), b.id))
+    print_rated_books(rated[:config.TOP_COUNT], out)
 
 
 def books_command(args, out):
@@ -34,7 +73,7 @@ def books_command(args, out):
     except ValueError as err:
         print(str(err), file=out)
         return 1
-    print_books(books, out)
+    print_rated_books(books, out)
 
 
 def search_command(args, out):
@@ -133,6 +172,8 @@ COMMANDS = {
     "books": (books_command, "list the books: books [--sort title|author] [--available]"),
     "search": (search_command, "find the books whose title or author has WORDS: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
+    "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
