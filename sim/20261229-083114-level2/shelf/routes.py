@@ -4,6 +4,8 @@ A handler takes the request body (a dict, or None) and the query (a dict),
 and returns (status, data).
 """
 
+from datetime import date
+
 from shelf import config, models
 
 
@@ -70,6 +72,9 @@ def loan_json(loan):
     return {
         "book_id": loan.book_id,
         "member_id": loan.member_id,
+        "lent": loan.lent.isoformat(),
+        "due": loan.due.isoformat(),
+        "renewals": loan.renewals,
     }
 
 
@@ -173,6 +178,10 @@ def create_loan(body, query):
         return 404, {"error": "no such book"}
     if models.find_member(member_id) is None:
         return 404, {"error": "no such member"}
+    try:
+        on = models.parse_date(body["on"]) if body.get("on") is not None else None
+    except ValueError as err:
+        return 400, {"error": str(err)}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
     member = models.find_member(member_id)
@@ -180,7 +189,7 @@ def create_loan(body, query):
         return 409, {"error": "the member is suspended"}
     if models.count_loans(member_id) >= config.MAX_LOANS:
         return 409, {"error": "the member has too many loans"}
-    loan = models.lend(book_id, member_id)
+    loan = models.lend(book_id, member_id, on)
     return 201, loan_json(loan)
 
 
@@ -209,6 +218,31 @@ def create_return(body, query):
     return 200, answer
 
 
+def create_renewal(body, query):
+    body = body or {}
+    book_id = body.get("book_id")
+    if book_id is None:
+        return 400, {"error": "book_id is needed"}
+    try:
+        loan = models.renew(book_id)
+    except models.NotOut as err:
+        return 404, {"error": str(err)}
+    except models.NoRenewalsLeft as err:
+        return 409, {"error": str(err)}
+    return 200, loan_json(loan)
+
+
+def list_overdue(body, query):
+    try:
+        on = models.parse_date(query["on"]) if "on" in query else date.today()
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    answer = []
+    for loan, days_late in models.overdue(on):
+        answer.append(dict(loan_json(loan), days_late=days_late))
+    return 200, answer
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/log", list_log),
@@ -223,6 +257,8 @@ ROUTES = [
     ("POST", "/members/email", update_member_email),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
+    ("POST", "/loans/renew", create_renewal),
+    ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
     ("GET", "/authors", list_authors),
     ("POST", "/members/suspend", suspend_member),

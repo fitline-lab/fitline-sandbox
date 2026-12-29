@@ -1,6 +1,7 @@
 """The command line: python3 -m shelf.cli <command>."""
 
 import sys
+from datetime import date
 
 from shelf import config, models
 
@@ -155,6 +156,34 @@ def clear_log_command(args, out):
     print("cleared %d entries" % models.clear_log(), file=out)
 
 
+def overdue_command(args, out):
+    try:
+        on = models.parse_date(args[0]) if args else date.today()
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    late = models.overdue(on)
+    if not late:
+        print("nothing is overdue", file=out)
+    for loan, days_late in late:
+        print("book %d  member %d  due %s  %d days late"
+              % (loan.book_id, loan.member_id, loan.due.isoformat(), days_late), file=out)
+
+
+def renew_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("usage: renew BOOK_ID", file=out)
+        return 1
+    try:
+        loan = models.renew(book_id)
+    except (models.NotOut, models.NoRenewalsLeft) as err:
+        print(str(err), file=out)
+        return 1
+    print("due %s" % loan.due.isoformat(), file=out)
+
+
 def add_book_command(args, out):
     words = list(args)
     isbn = None
@@ -220,6 +249,8 @@ COMMANDS = {
     "top": (top_command, "list the best rated books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD and today by default"),
+    "renew": (renew_command, "renew a loan for LOAN_DAYS more days: renew BOOK_ID"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by isbn: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME [--email ADDRESS]"),
