@@ -14,6 +14,7 @@ def book_json(book):
         "author": book.author,
         "rating": models.book_rating(book.id),
         "ratings": len(models.stars_of(book.id)),
+        "available": not models.is_out(book.id),
         "isbn": book.isbn,
     }
 
@@ -34,8 +35,26 @@ def loan_json(loan):
     }
 
 
+def page_size(query):
+    """The per_page value, or config.PAGE_SIZE. Raise ValueError when it is bad."""
+    raw = query.get("per_page")
+    if raw is None:
+        return config.PAGE_SIZE
+    try:
+        size = int(raw)
+    except ValueError:
+        size = 0
+    if not 1 <= size <= config.MAX_PAGE_SIZE:
+        raise ValueError("per_page must be a number from 1 to %d" % config.MAX_PAGE_SIZE)
+    return size
+
+
 def list_books(body, query):
-    books = list(models.BOOKS)
+    try:
+        books = models.search_books(query.get("q"), query.get("sort"), query.get("available"))
+        size = page_size(query)
+    except ValueError as err:
+        return 400, {"error": str(err)}
     if "min_rating" in query:
         try:
             least = models.whole_number(int(query["min_rating"]), 1, config.MAX_STARS)
@@ -46,8 +65,12 @@ def list_books(body, query):
         books = [b for b in books if models.book_rating(b.id) is not None
                  and models.book_rating(b.id) >= least]
     page = max(int(query.get("page", "1")), 1)
-    start = (page - 1) * config.PAGE_SIZE
-    return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+    start = (page - 1) * size
+    return 200, [book_json(b) for b in books[start:start + size]]
+
+
+def list_authors(body, query):
+    return 200, [{"author": name, "books": count} for name, count in models.author_counts()]
 
 
 def rate_book(body, query):
@@ -154,6 +177,7 @@ ROUTES = [
     ("POST", "/books", create_book),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", top_books),
+    ("GET", "/authors", list_authors),
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
