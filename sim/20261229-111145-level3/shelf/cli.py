@@ -93,6 +93,8 @@ def authors_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.email:
+            line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
         print(line, file=out)
@@ -166,8 +168,14 @@ def isbn_command(args, out):
 
 
 def add_member_command(args, out):
+    args = list(args)
+    email = None
+    if "--email" in args:
+        option = args.index("--email")
+        email = args[option + 1] if option + 1 < len(args) else None
+        del args[option:option + 2]
     try:
-        member = models.add_member(" ".join(args))
+        member = models.add_member(" ".join(args), email)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -202,6 +210,20 @@ def _number(text):
         return int(text)
     except ValueError:
         return text
+
+
+def email_command(args, out):
+    member_id = int(args[0]) if args else None
+    member = models.find_member(member_id)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    try:
+        models.set_member_email(member, args[1] if len(args) > 1 else None)
+    except (ValueError, IndexError) as err:
+        print(str(err), file=out)
+        return 1
+    print("member %d has email %s" % (member.id, member.email), file=out)
 
 
 def overdue_command(args, out):
@@ -327,6 +349,7 @@ COMMANDS = {
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
     "hold": (hold_command, "hold a book that is out for a member: hold BOOK_ID MEMBER_ID"),
+    "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "reference": (reference_command, "make a book reference: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "remove-book": (remove_book_command, "remove a book from the library: remove-book ID"),

@@ -14,6 +14,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
+- `POST /members/email`: set a member's email address.
 - `GET /members?suspended=yes`: only the suspended members.
 - `POST /members/suspend`: suspend a member with `{"id", "suspended"}`; `suspended` is true by default, `false` ends the suspension.
 - `GET /loans`: the books that are out.
@@ -52,6 +53,7 @@ Run `python3 -m shelf.cli <command>`.
 - `add-member NAME`: add a member.
 - `holds BOOK_ID`: list the holds on a book.
 - `hold BOOK_ID MEMBER_ID`: wait for a book that is out.
+- `email MEMBER_ID ADDRESS`: set a member's email address.
 - `log [books|members|loans]`: show the log, newest first.
 - `clear-log`: empty the log.
 - `reference ID`: make a book stay in the library.
