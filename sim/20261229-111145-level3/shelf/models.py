@@ -281,6 +281,7 @@ def authors():
 class Member:
     id: int
     name: str
+    email: str | None = None
     suspended: bool = False
 
 
@@ -288,13 +289,32 @@ MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def normalize_email(email):
+    if not isinstance(email, str):
+        return None
+    email = email.strip().lower()
+    if (len(email) > config.MAX_EMAIL_LENGTH or email.count("@") != 1 or
+            any(char.isspace() for char in email)):
+        return None
+    local, domain = email.split("@")
+    if not local or not domain:
+        return None
+    return email
+
+
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    if email is not None:
+        email = normalize_email(email)
+        if email is None:
+            raise ValueError("that is not an email address")
+        if any(member.email == email for member in MEMBERS):
+            raise ValueError("the email is taken")
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
     record("members", "added member %d" % member.id)
     return member
@@ -305,6 +325,14 @@ def find_member(member_id):
     return next((m for m in MEMBERS if m.id == member_id), None)
 
 
+def set_member_email(member, email):
+    email = normalize_email(email)
+    if email is None:
+        raise ValueError("that is not an email address")
+    if any(other is not member and other.email == email for other in MEMBERS):
+        raise ValueError("the email is taken")
+    member.email = email
+    return member
 DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
