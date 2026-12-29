@@ -5,18 +5,24 @@ import sys
 from shelf import models
 
 
+def book_line(book):
+    line = "%d  %s, by %s" % (book.id, book.title, book.author)
+    if models.is_out(book.id):
+        line += " (out)"
+    if book.reference:
+        line += " (reference)"
+    if book.tags:
+        line += " [%s]" % ", ".join(book.tags)
+    return line
+
+
 def print_books(books, out):
     for book in books:
-        line = "%d  %s, by %s" % (book.id, book.title, book.author)
-        if models.is_out(book.id):
-            line += " (out)"
-        if book.reference:
-            line += " (reference)"
-        print(line, file=out)
+        print(book_line(book), file=out)
 
 
 def books_command(args, out):
-    sort, available = None, None
+    sort, available, tag = None, None, None
     args = list(args)
     while args:
         word = args.pop(0)
@@ -24,6 +30,8 @@ def books_command(args, out):
             available = "yes"
         elif word == "--sort":
             sort = args.pop(0) if args else ""
+        elif word == "--tag":
+            tag = args.pop(0) if args else ""
         else:
             print("unknown option: %s" % word, file=out)
             return 2
@@ -32,7 +40,14 @@ def books_command(args, out):
     except ValueError as err:
         print(err, file=out)
         return 1
+    if tag is not None:
+        books = models.filter_tag(books, tag)
     print_books(books, out)
+
+
+def tags_command(args, out):
+    for tag, count in models.tag_counts():
+        print("%s  %d" % (tag, count), file=out)
 
 
 def references_command(args, out):
@@ -102,15 +117,21 @@ def loans_command(args, out):
 
 
 def add_book_command(args, out):
-    words = list(args)
-    isbn = None
-    if "--isbn" in words:
-        i = words.index("--isbn")
-        isbn = words[i + 1] if i + 1 < len(words) else ""
-        del words[i:i + 2]
+    words, tags, isbn = [], [], None
+    i = 0
+    while i < len(args):
+        if args[i] == "--tag":
+            tags.append(args[i + 1] if i + 1 < len(args) else "")
+            i += 2
+        elif args[i] == "--isbn":
+            isbn = args[i + 1] if i + 1 < len(args) else ""
+            i += 2
+        else:
+            words.append(args[i])
+            i += 1
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, isbn)
+        book = models.add_book(title, author, isbn, tags=tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -165,7 +186,10 @@ def change_reference(args, out, reference):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books: books [--sort title|author] [--available]"),
+    "books": (
+        books_command,
+        "list the books: books [--sort title|author] [--available] [--tag WORD]",
+    ),
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
     "references": (references_command, "list the reference books"),
@@ -174,7 +198,11 @@ COMMANDS = {
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
+    "tags": (tags_command, "list the tags with the number of books: tags"),
+    "add-book": (
+        add_book_command,
+        "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]",
+    ),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "reference": (reference_command, "make a book reference: reference ID"),
