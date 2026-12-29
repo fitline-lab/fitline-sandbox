@@ -14,9 +14,9 @@ def book_json(book):
         "author": book.author,
         "available": not models.is_out(book.id),
         "isbn": book.isbn,
-        "reference": book.reference,
         "damage": book.damage,
         "tags": list(book.tags),
+        "reference": book.reference,
     }
 
 
@@ -59,14 +59,14 @@ def list_books(body, query):
         books = models.search_books(
             query.get("q"), query.get("sort"), query.get("available"), query.get("tag")
         )
+        reference = query.get("reference")
+        if reference not in (None, "yes", "no"):
+            return 400, {"error": "reference must be yes or no"}
+        if reference is not None:
+            books = [b for b in books if b.reference == (reference == "yes")]
         size = page_size(query)
     except ValueError as err:
         return 400, {"error": str(err)}
-    reference = query.get("reference")
-    if reference not in (None, "yes", "no"):
-        return 400, {"error": "reference must be yes or no"}
-    if reference is not None:
-        books = [b for b in books if b.reference == (reference == "yes")]
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * size
     return 200, [book_json(b) for b in books[start:start + size]]
@@ -261,8 +261,8 @@ ROUTES = [
     ("GET", "/books/damaged", list_damaged),
     ("POST", "/books/repair", repair_book),
     ("POST", "/books", create_book),
-    ("POST", "/books/reference", set_book_reference),
     ("GET", "/tags", list_tags),
+    ("POST", "/books/reference", set_book_reference),
     ("GET", "/authors", list_authors),
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
