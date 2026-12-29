@@ -25,6 +25,10 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /payments`: take `amount` cents off what a member owes, with `{"member_id", "amount"}`.
 - `GET /fines`: the members who owe money, the most first.
 - `GET /authors`: the authors, with the number of books of each.
+- `POST /returns`: take a book back.
+- `POST /books/rate`: rate a book from 1 to 5 stars, with `{"id", "stars"}`.
+- `GET /books/top`: the best rated books.
+- `GET /books?min_rating=N`: only the books rated N stars or more.
 - `GET /history`: the loans made, latest first, at most `HISTORY_LIMIT`; `?member_id=N` and `?book_id=N` filter. `returned` is null while the book is out.
 - `GET /stats`: the numbers of books, members, books out and returns, and `popular`: the `POPULAR_COUNT` books lent most often.
 - `GET /log`: the log, newest first; `?kind=books|members|loans` for one kind.
@@ -41,6 +45,8 @@ Run `python3 -m shelf.cli <command>`.
 - `books`: list the books, with `--sort title|author`, `--available` and `--tag WORD`.
 - `search WORDS...`: find the books whose title or author contains the words.
 - `authors`: list the authors and their number of books.
+- `rate BOOK_ID STARS`: rate a book from 1 to 5 stars.
+- `top`: list the best rated books.
 - `members`: list the members.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
