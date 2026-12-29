@@ -21,6 +21,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /authors`: the authors, with the number of books of each.
 - `POST /returns`: take a book back.
 - `POST /books/reference`: make a book a reference book or make it lendable.
+- `POST /books/update`: change a book's `title`, `author` or `tags` with `{"id"}` and any of them.
+- `POST /books/remove`: remove a book with `{"id"}`; a lent book cannot be removed.
+- `GET /books/removed`: the removed books, the latest removed first (the last `KEEP_REMOVED` are kept).
 
 ## Commands
 
@@ -41,6 +44,8 @@ Run `python3 -m shelf.cli <command>`.
 - `reference ID`: make a book stay in the library.
 - `unreference ID`: make a book lendable again.
 - `references`: list the reference books.
+- `remove-book ID`: remove a book from the library; a lent book stays.
+- `rename-book ID TITLE...`: change the title of a book.
 
 ## Tests
 

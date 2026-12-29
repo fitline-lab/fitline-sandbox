@@ -184,6 +184,40 @@ def change_reference(args, out, reference):
         print("book %d can be lent" % book.id, file=out)
 
 
+def find_by_id(args):
+    """The book whose id is the first argument, or None."""
+    try:
+        return models.find_book(int(args[0]))
+    except (IndexError, ValueError):
+        return None
+
+
+def remove_book_command(args, out):
+    book = find_by_id(args)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    try:
+        models.remove_book(book)
+    except ValueError as err:
+        print(err, file=out)
+        return 1
+    print("removed book %d" % book.id, file=out)
+
+
+def rename_book_command(args, out):
+    book = find_by_id(args)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    try:
+        models.update_book(book, title=" ".join(args[1:]))
+    except ValueError as err:
+        print(err, file=out)
+        return 1
+    print("renamed book %d" % book.id, file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (
@@ -207,6 +241,11 @@ COMMANDS = {
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "reference": (reference_command, "make a book reference: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
+    "remove-book": (remove_book_command, "remove a book from the library: remove-book ID"),
+    "rename-book": (
+        rename_book_command,
+        "change the title of a book: rename-book ID TITLE...",
+    ),
 }
 
 
