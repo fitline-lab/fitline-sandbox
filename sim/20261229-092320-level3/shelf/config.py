@@ -3,6 +3,7 @@
 # Server
 HOST = "127.0.0.1"
 PORT = 8080
+LOG_LIMIT = 100  # newest log entries kept
 
 # Books
 PAGE_SIZE = 20
@@ -13,6 +14,7 @@ MAX_TAG_LENGTH = 20
 MAX_TAGS = 5
 MAX_DAMAGE_LENGTH = 100
 ISBN_LENGTHS = (10, 13)
+KEEP_REMOVED = 10  # removed books kept for GET /books/removed
 
 # Members
 MAX_NAME_LENGTH = 100

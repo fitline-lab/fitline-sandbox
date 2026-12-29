@@ -76,6 +76,22 @@ def list_authors(body, query):
     return 200, [{"author": name, "books": count} for name, count in models.author_counts()]
 
 
+def log_json(entry):
+    return {"number": entry.number, "what": entry.what}
+
+
+def list_log(body, query):
+    try:
+        entries = models.log_entries(query.get("kind"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, [log_json(e) for e in entries]
+
+
+def clear_log(body, query):
+    return 200, {"cleared": models.clear_log()}
+
+
 def create_book(body, query):
     body = body or {}
     try:
@@ -99,6 +115,33 @@ def set_book_reference(body, query):
     except RuntimeError as err:
         return 409, {"error": str(err)}
     return 200, book_json(book)
+
+def change_book(body, query):
+    body = body or {}
+    book = models.find_book(body.get("id"))
+    if book is None:
+        return 404, {"error": "no such book"}
+    changes = {key: body[key] for key in ("title", "author", "tags") if key in body}
+    if not changes:
+        return 400, {"error": "nothing to change"}
+    try:
+        models.update_book(book, changes)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def remove_book(body, query):
+    book = models.find_book((body or {}).get("id"))
+    if book is None:
+        return 404, {"error": "no such book"}
+    if models.is_out(book.id):
+        return 409, {"error": "the book is out"}
+    return 200, book_json(models.remove_book(book.id))
+
+
+def list_removed(body, query):
+    return 200, [book_json(b) for b in models.REMOVED_BOOKS[:config.KEEP_REMOVED]]
 
 def list_tags(body, query):
     return 200, [{"tag": tag, "books": n} for tag, n in models.tag_counts()]
@@ -260,10 +303,15 @@ ROUTES = [
     ("GET", "/books", list_books),
     ("GET", "/books/damaged", list_damaged),
     ("POST", "/books/repair", repair_book),
+    ("POST", "/books/update", change_book),
+    ("POST", "/books/remove", remove_book),
+    ("GET", "/books/removed", list_removed),
     ("POST", "/books", create_book),
     ("GET", "/tags", list_tags),
     ("POST", "/books/reference", set_book_reference),
     ("GET", "/authors", list_authors),
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),

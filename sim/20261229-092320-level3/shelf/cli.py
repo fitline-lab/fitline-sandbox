@@ -81,6 +81,41 @@ def repair_command(args, out):
     print("repaired book %d" % book.id, file=out)
 
 
+def remove_book_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("no such book", file=out)
+        return 1
+    book = models.find_book(book_id)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    if models.is_out(book.id):
+        print("the book is out", file=out)
+        return 1
+    models.remove_book(book.id)
+    print("removed book %d" % book.id, file=out)
+
+
+def rename_book_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("no such book", file=out)
+        return 1
+    book = models.find_book(book_id)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    try:
+        models.update_book(book, {"title": " ".join(args[1:])})
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("renamed book %d" % book.id, file=out)
+
+
 def search_command(args, out):
     books = models.search_books(text=" ".join(args))
     if not books:
@@ -136,6 +171,23 @@ def suspended_command(args, out):
 def loans_command(args, out):
     for loan in models.LOANS:
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
+
+
+def log_command(args, out):
+    kind = args[0] if args else None
+    try:
+        entries = models.log_entries(kind)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    if not entries:
+        print("the log is empty", file=out)
+    for entry in entries:
+        print("%d  %s" % (entry.number, entry.what), file=out)
+
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % models.clear_log(), file=out)
 
 
 def add_book_command(args, out):
@@ -259,11 +311,15 @@ COMMANDS = {
     "books": (books_command, "list the books: books [--sort title|author] [--available] [--tag WORD]"),
     "damaged": (damaged_command, "list damaged books"),
     "repair": (repair_command, "repair a book: repair ID"),
+    "remove-book": (remove_book_command, "remove a book from the shelf: remove-book ID"),
+    "rename-book": (rename_book_command, "change a book's title: rename-book ID TITLE..."),
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
     "tags": (tags_command, "list the tags and how many books have each"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
+    "log": (log_command, "show the log, newest first: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "empty the log"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
