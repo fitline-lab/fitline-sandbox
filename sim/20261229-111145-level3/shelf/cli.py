@@ -94,6 +94,8 @@ def members_command(args, out):
         line = "%d  %s" % (member.id, member.name)
         if member.suspended:
             line += " (suspended)"
+        if member.owes > 0:
+            line += " owes %d" % member.owes
         print(line, file=out)
 
 
@@ -206,6 +208,34 @@ def renew_command(args, out):
     return 0
 
 
+def fines_command(args, out):
+    owing = models.fines()
+    if not owing:
+        print("no fines", file=out)
+        return 0
+    for member in owing:
+        print("%d  %s  %d" % (member.id, member.name, member.owes), file=out)
+    return 0
+
+
+def pay_command(args, out):
+    try:
+        member_id = int(args[0])
+    except (IndexError, ValueError):
+        member_id = None
+    try:
+        amount = int(args[1])
+    except (IndexError, ValueError):
+        amount = None
+    try:
+        member = models.pay(member_id, amount)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("member %d owes %d" % (member.id, member.owes), file=out)
+    return 0
+
+
 def reference_command(args, out):
     return change_reference(args, out, True)
 
@@ -288,6 +318,8 @@ COMMANDS = {
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
     "renew": (renew_command, "renew a loan: renew BOOK_ID"),
     "tags": (tags_command, "list the tags with the number of books: tags"),
+    "fines": (fines_command, "list the members who owe money, the most first: fines"),
+    "pay": (pay_command, "take money off what a member owes: pay MEMBER_ID AMOUNT"),
     "add-book": (
         add_book_command,
         "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]",
