@@ -8,12 +8,6 @@ from shelf import models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
-        if book.damage is not None:
-            line += " (damaged)"
-        if book.reference:
-            line += " (reference)"
-        if models.is_out(book.id):
-            line += " (out)"
         print(line, file=out)
 
 
@@ -22,17 +16,11 @@ def books_command(args, out):
     print_books(books, out)
 
 
-def references_command(args, out):
-    books = [book for book in models.BOOKS if book.reference]
-    if not books:
-        print("no reference books", file=out)
-    else:
-        print_books(books, out)
-
-
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.email:
+            line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
         print(line, file=out)
@@ -100,47 +88,37 @@ def isbn_command(args, out):
 
 
 def add_member_command(args, out):
+    args = list(args)
+    email = None
+    if "--email" in args:
+        option = args.index("--email")
+        email = args[option + 1] if option + 1 < len(args) else None
+        del args[option:option + 2]
     try:
-        member = models.add_member(" ".join(args))
+        member = models.add_member(" ".join(args), email)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
     print("added member %d" % member.id, file=out)
 
 
-def reference_command(args, out):
-    return change_reference(args, out, True)
-
-
-def unreference_command(args, out):
-    return change_reference(args, out, False)
-
-
-def change_reference(args, out, reference):
-    try:
-        book_id = int(args[0])
-    except (IndexError, ValueError):
-        print("id is needed" if not args else "no such book", file=out)
-        return 1
-    book = models.find_book(book_id)
-    if book is None:
-        print("no such book", file=out)
+def email_command(args, out):
+    member_id = int(args[0]) if args else None
+    member = models.find_member(member_id)
+    if member is None:
+        print("no such member", file=out)
         return 1
     try:
-        models.set_reference(book, reference)
-    except ValueError as err:
+        models.set_member_email(member, args[1] if len(args) > 1 else None)
+    except (ValueError, IndexError) as err:
         print(str(err), file=out)
         return 1
-    if reference:
-        print("book %d stays in the library" % book.id, file=out)
-    else:
-        print("book %d can be lent" % book.id, file=out)
+    print("member %d has email %s" % (member.id, member.email), file=out)
 
 
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
-    "references": (references_command, "list the reference books"),
     "members": (members_command, "list the members"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
@@ -149,8 +127,7 @@ COMMANDS = {
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
-    "reference": (reference_command, "make a book reference: reference ID"),
-    "unreference": (unreference_command, "make a book lendable: unreference ID"),
+    "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
 }
 
 

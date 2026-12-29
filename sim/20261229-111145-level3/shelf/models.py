@@ -1,8 +1,6 @@
 """Data classes and the in-memory stores."""
 
-import re
 from dataclasses import dataclass
-from datetime import date, timedelta
 
 from shelf import config
 
@@ -21,9 +19,7 @@ class Book:
     id: int
     title: str
     author: str
-    reference: bool = False
     isbn: str = None
-    damage: str = None
 
 
 BOOKS = []
@@ -42,17 +38,13 @@ def add_book(title, author, isbn=None):
             raise ValueError("that is not an isbn")
         if any(b.isbn == isbn for b in BOOKS):
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, damage=None)
+    book = Book(len(BOOKS) + 1, title, author, isbn)
     BOOKS.append(book)
     return book
 
 
 def normalize_isbn(isbn):
     return str(isbn).replace("-", "").replace(" ", "")
-
-
-def is_out(book_id):
-    return find_loan(book_id) is not None
 
 
 def find_book_by_isbn(isbn):
@@ -65,36 +57,29 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
-REFERENCE_BOOKS = []
-STORES.append(REFERENCE_BOOKS)
-
-
-def set_reference(book, reference=True):
-    """Make a book a reference book, or make it lendable again."""
-    if reference:
-        if find_loan(book.id) is not None:
-            raise ValueError("the book is out")
-        if not book.reference and len(REFERENCE_BOOKS) >= config.MAX_REFERENCE_BOOKS:
-            raise ValueError("too many reference books")
-        if not book.reference:
-            book.reference = True
-            REFERENCE_BOOKS.append(book)
-    elif book.reference:
-        book.reference = False
-        REFERENCE_BOOKS.remove(book)
-    return book
-
-
 @dataclass
 class Member:
     id: int
     name: str
-    email: str = None
+    email: str | None = None
     suspended: bool = False
 
 
 MEMBERS = []
 STORES.append(MEMBERS)
+
+
+def normalize_email(email):
+    if not isinstance(email, str):
+        return None
+    email = email.strip().lower()
+    if (len(email) > config.MAX_EMAIL_LENGTH or email.count("@") != 1 or
+            any(char.isspace() for char in email)):
+        return None
+    local, domain = email.split("@")
+    if not local or not domain:
+        return None
+    return email
 
 
 def add_member(name, email=None):
@@ -104,40 +89,13 @@ def add_member(name, email=None):
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
     if email is not None:
-        set_member_email_values(email)
-        email = email.strip().lower()
-        if any(m.email == email for m in MEMBERS):
+        email = normalize_email(email)
+        if email is None:
+            raise ValueError("that is not an email address")
+        if any(member.email == email for member in MEMBERS):
             raise ValueError("the email is taken")
     member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
-    return member
-
-
-def set_member_email_values(email):
-    if not isinstance(email, str) or "@" not in email or len(email) > config.MAX_EMAIL_LENGTH:
-        raise ValueError("that is not an email address")
-
-
-def normalize_email(email):
-    return email.strip().lower()
-
-
-def set_suspended(member_id, suspended=True):
-    member = find_member(member_id)
-    if member is None:
-        raise LookupError("no such member")
-    member.suspended = suspended
-    return member
-
-
-def set_member_email(member, email):
-    if email is None:
-        raise ValueError("email is needed")
-    set_member_email_values(email)
-    email = email.strip().lower()
-    if any(m is not member and m.email == email for m in MEMBERS):
-        raise ValueError("the email is taken")
-    member.email = email
     return member
 
 
@@ -146,26 +104,27 @@ def find_member(member_id):
     return next((m for m in MEMBERS if m.id == member_id), None)
 
 
-DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+def set_member_email(member, email):
+    email = normalize_email(email)
+    if email is None:
+        raise ValueError("that is not an email address")
+    if any(other is not member and other.email == email for other in MEMBERS):
+        raise ValueError("the email is taken")
+    member.email = email
+    return member
 
-
-def parse_date(text):
-    """The date for YYYY-MM-DD text. Raise ValueError when it is not one."""
-    if not isinstance(text, str) or not DATE_RE.fullmatch(text):
-        raise ValueError("on must be a date, YYYY-MM-DD")
-    try:
-        return date.fromisoformat(text)
-    except ValueError:
-        raise ValueError("on must be a date, YYYY-MM-DD") from None
+def set_suspended(member_id, suspended):
+    """Suspend or unsuspend a member and return the member, or None when there is none."""
+    member = find_member(member_id)
+    if member is not None:
+        member.suspended = suspended
+    return member
 
 
 @dataclass
 class Loan:
     book_id: int
     member_id: int
-    lent: date
-    due: date
-    renewals: int = 0
 
 
 LOANS = []
@@ -177,11 +136,14 @@ def find_loan(book_id):
     return next((l for l in LOANS if l.book_id == book_id), None)
 
 
-def lend(book_id, member_id, lent=None):
-    """Lend a book and return the loan. lent is the day lent; today by default."""
-    lent = lent or date.today()
-    due = lent + timedelta(days=config.LOAN_DAYS)
-    loan = Loan(book_id, member_id, lent, due)
+def count_loans(member_id):
+    """How many books the member has out now."""
+    return sum(1 for l in LOANS if l.member_id == member_id)
+
+
+def lend(book_id, member_id):
+    """Lend a book and return the loan."""
+    loan = Loan(book_id, member_id)
     LOANS.append(loan)
     return loan
 
@@ -191,29 +153,3 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
-
-
-def renew(book_id):
-    """Move the due day of the book's loan LOAN_DAYS later and return the loan.
-
-    Raise LookupError when the book is not out, and ValueError when the loan
-    has no renewals left.
-    """
-    loan = find_loan(book_id)
-    if loan is None:
-        raise LookupError("the book is not out")
-    if loan.renewals >= config.MAX_RENEWALS:
-        raise ValueError("no renewals left")
-    loan.due = loan.due + timedelta(days=config.LOAN_DAYS)
-    loan.renewals += 1
-    return loan
-
-
-def overdue_loans(on=None):
-    """The loans whose due day is earlier than on (today by default), earliest due first.
-
-    Return a list of (loan, days_late) pairs.
-    """
-    on = on or date.today()
-    late = sorted((l for l in LOANS if l.due < on), key=lambda l: l.due)
-    return [(l, (on - l.due).days) for l in late]
