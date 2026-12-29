@@ -39,13 +39,27 @@ def loans_command(args, out):
 
 def add_book_command(args, out):
     words = list(args)
+    isbn = None
+    if "--isbn" in words:
+        pos = words.index("--isbn")
+        isbn = words[pos + 1] if pos + 1 < len(words) else ""
+        del words[pos:pos + 2]
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author)
+        book = models.add_book(title, author, isbn)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
     print("added book %d" % book.id, file=out)
+
+
+def isbn_command(args, out):
+    isbn = models.normalize_isbn(args[0]) if args else None
+    book = next((b for b in models.BOOKS if b.isbn == isbn), None)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print_books([book], out)
 
 
 def add_member_command(args, out):
@@ -87,7 +101,8 @@ COMMANDS = {
     "references": (references_command, "list the reference books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
+    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
+    "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "reference": (reference_command, "make a book reference: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
