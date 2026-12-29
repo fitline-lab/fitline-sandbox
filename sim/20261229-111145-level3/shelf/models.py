@@ -148,20 +148,48 @@ class Member:
     id: int
     name: str
     suspended: bool = False
+    email: str = None
 
 
 MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def normalize_email(email):
+    if not isinstance(email, str):
+        return None
+    email = email.strip().lower()
+    if (len(email) > config.MAX_EMAIL_LENGTH or email.count("@") != 1 or
+            any(char.isspace() for char in email)):
+        return None
+    local, domain = email.split("@")
+    return email if local and domain else None
+
+
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    if email is not None:
+        email = normalize_email(email)
+        if email is None:
+            raise ValueError("that is not an email address")
+        if any(member.email == email for member in MEMBERS):
+            raise ValueError("the email is taken")
+    member = Member(len(MEMBERS) + 1, name, False, email)
     MEMBERS.append(member)
+    return member
+
+
+def set_member_email(member, email):
+    email = normalize_email(email)
+    if email is None:
+        raise ValueError("that is not an email address")
+    if any(other is not member and other.email == email for other in MEMBERS):
+        raise ValueError("the email is taken")
+    member.email = email
     return member
 
 
@@ -232,6 +260,36 @@ def remove_hold(book_id, member_id):
     if hold is not None:
         HOLDS.remove(hold)
     return hold
+
+
+@dataclass
+class Rating:
+    book_id: int
+    stars: int
+
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def is_stars(value):
+    return type(value) is int and 1 <= value <= config.MAX_STARS
+
+
+def add_rating(book_id, stars):
+    rating = Rating(book_id, stars)
+    RATINGS.append(rating)
+    return rating
+
+
+def rating_of(book_id):
+    stars = [r.stars for r in RATINGS if r.book_id == book_id]
+    return (None, 0) if not stars else (round(sum(stars) / len(stars), 1), len(stars))
+
+
+def top_books():
+    rated = [(rating_of(b.id)[0], b) for b in BOOKS if rating_of(b.id)[0] is not None]
+    return [b for _, b in sorted(rated, key=lambda pair: (-pair[0], pair[1].id))[:config.TOP_COUNT]]
 
 
 def count_loans(member_id):

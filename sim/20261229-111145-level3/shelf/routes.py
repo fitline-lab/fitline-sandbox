@@ -17,6 +17,7 @@ def book_json(book):
         "title": book.title,
         "author": book.author,
         "isbn": book.isbn,
+        "tags": list(book.tags),
     }
 
 
@@ -39,6 +40,7 @@ def member_json(member):
         "name": member.name,
         "suspended": member.suspended,
         "loans": models.count_loans(member.id),
+        "email": member.email,
     }
 
 
@@ -53,6 +55,8 @@ def list_books(body, query):
     try:
         size = page_size(query)
         books = models.search_books(query.get("q"), query.get("sort"), query.get("available"))
+    if query.get("tag") is not None:
+        books = models.filter_tag(books, query["tag"])
     except ValueError as err:
         return 400, {"error": str(err)}
     page = max(int(query.get("page", "1")), 1)
@@ -93,7 +97,7 @@ def top_books(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
+        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"), body.get("tags", []))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
@@ -106,6 +110,10 @@ def find_isbn(body, query):
     return 200, book_json(book)
 
 
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": n} for tag, n in models.tag_counts()]
+
+
 def list_members(body, query):
     members = list(models.MEMBERS)
     if query.get("suspended") == "yes":
@@ -116,7 +124,7 @@ def list_members(body, query):
 def create_member(body, query):
     body = body or {}
     try:
-        member = models.add_member(body.get("name"))
+        member = models.add_member(body.get("name"), body.get("email"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, member_json(member)
@@ -133,6 +141,16 @@ def create_suspend(body, query):
     if member is None:
         return 404, {"error": "no such member"}
     return 200, member_json(member)
+
+
+def set_member_email(body, query):
+    member = models.find_member((body or {}).get("id"))
+    if member is None:
+        return 404, {"error": "no such member"}
+    try:
+        return 200, member_json(models.set_member_email(member, (body or {}).get("email")))
+    except ValueError as err:
+        return 400, {"error": str(err)}
 
 
 def list_loans(body, query):
@@ -175,9 +193,11 @@ def create_return(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("GET", "/tags", list_tags),
     ("GET", "/isbn", find_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
+    ("POST", "/members/email", set_member_email),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", top_books),
     ("POST", "/members/suspend", create_suspend),

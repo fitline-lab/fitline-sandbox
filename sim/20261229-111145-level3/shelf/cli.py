@@ -10,6 +10,8 @@ def print_books(books, out):
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
         if models.is_out(book.id):
             line += " (out)"
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
         rating, _ = models.rating_of(book.id)
         if rating is not None:
             line += " *%.1f" % rating
@@ -97,13 +99,21 @@ def loans_command(args, out):
 def add_book_command(args, out):
     words = list(args)
     isbn = None
+    tags = []
+    while "--tag" in words:
+        i = words.index("--tag")
+        if i + 1 >= len(words):
+            print("not added: tags must be a list of words", file=out)
+            return 1
+        tags.append(words[i + 1])
+        del words[i:i + 2]
     if "--isbn" in words:
         i = words.index("--isbn")
         isbn = words[i + 1] if i + 1 < len(words) else ""
         del words[i:i + 2]
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, isbn)
+        book = models.add_book(title, author, isbn, tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -116,6 +126,11 @@ def isbn_command(args, out):
         print("no such book", file=out)
         return 1
     print_books([book], out)
+
+
+def tags_command(args, out):
+    for tag, count in models.tag_counts():
+        print("%s  %d" % (tag, count), file=out)
 
 
 def add_member_command(args, out):
@@ -168,6 +183,7 @@ COMMANDS = {
     "suspended": (suspended_command, "list the suspended members"),
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
+    "tags": (tags_command, "list tags and their counts"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
 }
