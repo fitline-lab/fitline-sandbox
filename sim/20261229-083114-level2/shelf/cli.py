@@ -65,6 +65,8 @@ def books_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.email:
+            line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
         print(line, file=out)
@@ -141,8 +143,14 @@ def isbn_command(args, out):
 
 
 def add_member_command(args, out):
+    args = list(args)
+    email = None
+    if "--email" in args:
+        option = args.index("--email")
+        email = args[option + 1] if option + 1 < len(args) else None
+        del args[option:option + 2]
     try:
-        member = models.add_member(" ".join(args))
+        member = models.add_member(" ".join(args), email)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -170,6 +178,19 @@ def _change_reference(args, out, reference):
         print("book %d stays in the library" % book_id, file=out)
     else:
         print("book %d can be lent" % book_id, file=out)
+def email_command(args, out):
+    member_id = int(args[0]) if args and args[0].isdigit() else None
+    email = args[1] if len(args) > 1 else None
+    member = models.find_member(member_id)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    try:
+        models.set_member_email(member, email)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("member %d has email %s" % (member.id, member.email), file=out)
 
 
 # The command table: name -> (function, help).
@@ -185,6 +206,7 @@ COMMANDS = {
     "reference": (reference_command, "make a book reference-only: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "references": (references_command, "list the reference books"),
+    "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "suspend": (suspend_command, "suspend a member so they cannot borrow: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
