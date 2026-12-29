@@ -58,6 +58,51 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+def is_out(book_id):
+    """True when the book is lent out now."""
+    return find_loan(book_id) is not None
+
+
+def find_books(q=None, sort=None, available=None):
+    """The books that match the filters, in the order asked for.
+
+    q: text that the title or author must contain, ignoring case.
+    sort: "title" or "author" (ignoring case, equal ones by id), or None for id order.
+    available: "yes" for books not lent, "no" for books lent, or None for all.
+    Raise ValueError when sort or available is another value.
+    """
+    if sort not in (None, "title", "author"):
+        raise ValueError("sort must be title or author")
+    if available not in (None, "yes", "no"):
+        raise ValueError("available must be yes or no")
+    books = list(BOOKS)
+    if q:
+        text = q.lower()
+        books = [b for b in books if text in b.title.lower() or text in b.author.lower()]
+    if available == "yes":
+        books = [b for b in books if not is_out(b.id)]
+    elif available == "no":
+        books = [b for b in books if is_out(b.id)]
+    if sort == "title":
+        books.sort(key=lambda b: (b.title.lower(), b.id))
+    elif sort == "author":
+        books.sort(key=lambda b: (b.author.lower(), b.id))
+    else:
+        books.sort(key=lambda b: b.id)
+    return books
+
+
+def authors():
+    """(author, number of books) for each author, by name ignoring case."""
+    found = {}
+    for book in BOOKS:
+        key = book.author.lower()
+        if key not in found:
+            found[key] = [book.author, 0]
+        found[key][1] += 1
+    return [(name, count) for _, (name, count) in sorted(found.items())]
+
+
 @dataclass
 class Member:
     id: int
