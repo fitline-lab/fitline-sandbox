@@ -8,6 +8,8 @@ from shelf import models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if models.rating(book.id) is not None:
+            line += " *%.1f" % models.rating(book.id)
         if book.reference:
             line += " (reference)"
         if models.find_loan(book.id) is not None:
@@ -98,6 +100,20 @@ def repair_command(args, out):
         print(err.args[0], file=out)
         return 1
     print("repaired book %d" % book.id, file=out)
+def rate_command(args, out):
+    book_id, stars = [int(a) if a.isdigit() else None for a in (list(args) + ["", ""])[:2]]
+    try:
+        models.rate(book_id, stars)
+    except (LookupError, ValueError) as err:
+        print(err.args[0], file=out)
+        return 1
+    print("book %d rated %.1f" % (book_id, models.rating(book_id)), file=out)
+
+
+def top_command(args, out):
+    print_books(models.top_books(), out)
+    if not models.top_books():
+        print("no rated books", file=out)
 def change_reference(args, out, reference, said):
     try:
         book = models.set_reference(int(args[0]) if args and args[0].isdigit() else None, reference)
@@ -126,6 +142,21 @@ def isbn_command(args, out):
         print("no such book", file=out)
         return 1
     print_books([book], out)
+def log_command(args, out):
+    try:
+        entries = models.log_entries(args[0] if args else None)
+    except ValueError as err:
+        print(err, file=out)
+        return 1
+    for number, what in entries:
+        print("%d  %s" % (number, what), file=out)
+    if not entries:
+        print("the log is empty", file=out)
+
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % len(models.LOG), file=out)
+    models.LOG.clear()
 
 
 # The command table: name -> (function, help).
@@ -135,6 +166,8 @@ COMMANDS = {
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
     "reference": (reference_command, "keep a book in the library: reference ID"),
     "unreference": (unreference_command, "allow a book to be lent: unreference ID"),
     "references": (references_command, "list the books that stay in the library"),
@@ -143,6 +176,8 @@ COMMANDS = {
     "authors": (authors_command, "list the authors"),
     "damaged": (damaged_command, "list the damaged books"),
     "repair": (repair_command, "mark a book as repaired: repair ID"),
+    "log": (log_command, "what happened: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "empty the log"),
 }
 
 
