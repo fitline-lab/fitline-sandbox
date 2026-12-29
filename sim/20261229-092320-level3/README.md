@@ -29,6 +29,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /members`: add a member.
 - `POST /members/email`: set a member email address.
 - `POST /members/suspend`: suspend a member (`{"id", "suspended"}`; `suspended` defaults to true, false lifts the suspension).
+- `GET /fines`: the members who owe money, the most first, as `member_id`, `name`, `owes` (cents). `POST /returns` takes `on` (the day of the return, YYYY-MM-DD, default today) and answers `fine`, the cents owed for a late return.
+- `POST /payments`: take money off a member's debt (`{"member_id", "amount"}`, amount in cents).
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book (`on`: the day lent, YYYY-MM-DD, default today).
 - `POST /loans/renew`: renew a loan for `LOAN_DAYS` more days (`MAX_RENEWALS` times at most).
@@ -62,6 +64,8 @@ Run `python3 -m shelf.cli <command>`.
 - `overdue [DATE]`: list the loans past their due day (DATE is YYYY-MM-DD, default today).
 - `renew BOOK_ID`: renew a loan; prints the new due day.
 - `email MEMBER_ID ADDRESS`: set a member email address.
+- `fines`: list the members who owe money, the most first.
+- `pay MEMBER_ID AMOUNT`: pay part of a member's fine (amount in cents).
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.

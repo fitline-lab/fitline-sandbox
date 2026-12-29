@@ -203,6 +203,7 @@ class Member:
     name: str
     email: str = None
     suspended: bool = False
+    owes: int = 0  # cents
 
 
 MEMBERS = []
@@ -270,6 +271,36 @@ def format_date(day):
 def today():
     """Today's date as a datetime.date."""
     return datetime.date.today()
+
+
+def fine_for(due, on):
+    """The fine in cents for a book due on the day due (text) and back on the day on (a date).
+
+    One FINE_PER_DAY for each day after the due day, at most MAX_FINE; 0 when not late.
+    """
+    late = (on - parse_date(due)).days
+    if late <= 0:
+        return 0
+    return min(late * config.FINE_PER_DAY, config.MAX_FINE)
+
+
+def pay(member, amount):
+    """Take amount cents (a whole number above 0) off what the member owes. Return the member.
+
+    ValueError when the amount is bad or more than the member owes.
+    """
+    if type(amount) is not int or amount < 1:
+        raise ValueError("amount must be a whole number above 0")
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= amount
+    return member
+
+
+def fines():
+    """The members who owe something, the most first, equal ones by id."""
+    owing = [m for m in MEMBERS if m.owes > 0]
+    return sorted(owing, key=lambda m: (-m.owes, m.id))
 
 
 def set_suspended(member_id, suspended=True):
