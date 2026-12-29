@@ -7,6 +7,8 @@ from shelf import models
 
 def book_line(book):
     line = "%d  %s, by %s" % (book.id, book.title, book.author)
+    if models.is_out(book.id):
+        line += " (out)"
     if book.tags:
         line += " [%s]" % ", ".join(book.tags)
     return line
@@ -18,11 +20,26 @@ def print_books(books, out):
 
 
 def books_command(args, out):
-    books = list(models.BOOKS)
-    if "--tag" in args:
-        i = args.index("--tag")
-        tag = args[i + 1] if i + 1 < len(args) else ""
-        books = models.books_with_tag(tag)
+    sort, available, tag = None, None, None
+    args = list(args)
+    while args:
+        word = args.pop(0)
+        if word == "--available":
+            available = "yes"
+        elif word == "--sort":
+            sort = args.pop(0) if args else ""
+        elif word == "--tag":
+            tag = args.pop(0) if args else ""
+        else:
+            print("unknown option: %s" % word, file=out)
+            return 2
+    try:
+        books = models.search_books(None, sort, available)
+    except ValueError as err:
+        print(err, file=out)
+        return 1
+    if tag is not None:
+        books = models.filter_tag(books, tag)
     print_books(books, out)
 
 
@@ -31,10 +48,57 @@ def tags_command(args, out):
         print("%s  %d" % (tag, count), file=out)
 
 
+def search_command(args, out):
+    books = models.search_books(" ".join(args))
+    if not books:
+        print("no books found", file=out)
+        return
+    print_books(books, out)
+
+
+def authors_command(args, out):
+    for author, count in models.authors():
+        print("%s  %d" % (author, count), file=out)
+
+
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.suspended:
+            line += " (suspended)"
         print(line, file=out)
+
+
+def set_suspended_command(args, out, suspended):
+    if not args:
+        print("not changed: id is needed", file=out)
+        return 1
+    try:
+        member = models.set_suspended(int(args[0]), suspended)
+    except ValueError:
+        member = None
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    if suspended:
+        print("member %d suspended" % member.id, file=out)
+    else:
+        print("member %d can borrow again" % member.id, file=out)
+    return 0
+
+
+def suspend_command(args, out):
+    return set_suspended_command(args, out, True)
+
+
+def unsuspend_command(args, out):
+    return set_suspended_command(args, out, False)
+
+
+def suspended_command(args, out):
+    for member in models.MEMBERS:
+        if member.suspended:
+            print("%d  %s" % (member.id, member.name), file=out)
 
 
 def loans_command(args, out):
@@ -83,8 +147,16 @@ def add_member_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books: books [--tag WORD]"),
+    "books": (
+        books_command,
+        "list the books: books [--sort title|author] [--available] [--tag WORD]",
+    ),
+    "search": (search_command, "find books by title or author: search WORDS..."),
+    "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
+    "suspend": (suspend_command, "suspend a member: suspend ID"),
+    "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
+    "suspended": (suspended_command, "list the suspended members"),
     "loans": (loans_command, "list the books that are out"),
     "tags": (tags_command, "list the tags with the number of books: tags"),
     "add-book": (
