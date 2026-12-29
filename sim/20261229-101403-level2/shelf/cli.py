@@ -13,11 +13,29 @@ def print_books(books, out):
             line += " (out)"
         if book.reference:
             line += " (reference)"
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
         print(line, file=out)
 
 
+def take_tags(args):
+    """Split args into the words and the tags given with --tag WORD.
+
+    A --tag with no word after it gives None in the tags, which is not a word.
+    """
+    words, tags = [], []
+    args = list(args)
+    while args:
+        arg = args.pop(0)
+        if arg == "--tag":
+            tags.append(args.pop(0) if args else None)
+        else:
+            words.append(arg)
+    return words, tags
+
+
 def books_command(args, out):
-    sort, available = None, None
+    sort, available, tags = None, None, []
     args = list(args)
     while args:
         word = args.pop(0)
@@ -31,10 +49,18 @@ def books_command(args, out):
                 return 1
         elif word == "--available":
             available = True
+        elif word == "--tag":
+            if not args:
+                print("usage: books [--tag WORD]", file=out)
+                return 2
+            tags.append(args.pop(0).strip().lower())
         else:
             print("unknown option: %s" % word, file=out)
             return 1
-    print_books(models.select_books(sort=sort, available=available), out)
+    books = models.select_books(sort=sort, available=available)
+    for tag in tags:
+        books = [b for b in books if tag in b.tags]
+    print_books(books, out)
 
 
 def history_command(args, out):
@@ -72,6 +98,11 @@ def search_command(args, out):
 def authors_command(args, out):
     for author, count in models.authors():
         print("%s  %d" % (author, count), file=out)
+
+
+def tags_command(args, out):
+    for tag, count in models.tag_counts():
+        print("%s  %d" % (tag, count), file=out)
 
 
 def members_command(args, out):
@@ -127,7 +158,7 @@ def unreference_command(args, out):
 
 
 def add_book_command(args, out):
-    words = list(args)
+    words, tags = take_tags(args)
     isbn = None
     if "--isbn" in words:
         index = words.index("--isbn")
@@ -135,7 +166,7 @@ def add_book_command(args, out):
         del words[index:index + 2]
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, isbn)
+        book = models.add_book(title, author, isbn, tags=tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -338,14 +369,18 @@ def hold_command(args, out):
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command,
-              "list the books: books [--sort title|author] [--available]"),
+              "list the books: books [--sort title|author] [--available] [--tag WORD]"),
     "history": (history_command, "list a member's loans, latest first: history MEMBER_ID"),
     "stats": (stats_command, "count the books, members, loans and returns: stats"),
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
+    "tags": (tags_command, "list the tags and how many books have each"),
+    "add-book": (
+        add_book_command,
+        "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]...",
+    ),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME [--email ADDRESS]"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),

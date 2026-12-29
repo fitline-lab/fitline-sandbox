@@ -2,7 +2,7 @@
 
 import datetime
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from shelf import config
 
@@ -28,6 +28,7 @@ class Book:
     author: str
     reference: bool = False
     isbn: str = None
+    tags: list = field(default_factory=list)
 
 
 BOOKS = []
@@ -35,6 +36,26 @@ STORES.append(BOOKS)
 
 REFERENCE_BOOKS = []
 STORES.append(REFERENCE_BOOKS)
+
+def normalize_tags(tags):
+    """Check a list of tags and return it stripped, lower case, without repeats."""
+    bad = ValueError("tags must be a list of words")
+    if not isinstance(tags, list):
+        raise bad
+    result = []
+    for tag in tags:
+        if not isinstance(tag, str):
+            raise bad
+        tag = tag.strip().lower()
+        if not tag or any(c.isspace() for c in tag):
+            raise bad
+        if len(tag) > config.MAX_TAG_LENGTH:
+            raise bad
+        if tag not in result:
+            result.append(tag)
+    if len(result) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return result
 
 
 def normalize_isbn(isbn):
@@ -54,16 +75,17 @@ def find_isbn(isbn):
     return next((b for b in BOOKS if b.isbn == isbn), None)
 
 
-def add_book(title, author, isbn=None):
-    """Add a book and return it."""
+def add_book(title, author, isbn=None, tags=[]):
+    """Add a book and return it. tags is checked by normalize_tags; it is not changed."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
+    tags = normalize_tags(tags)
     isbn = normalize_isbn(isbn)
     if isbn is not None and find_isbn(isbn) is not None:
         raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn=isbn)
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=tags)
     BOOKS.append(book)
     write_log("books", "added book %d" % book.id)
     return book
@@ -89,6 +111,20 @@ def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
 
+
+def books_with_tag(tag):
+    """The books that have this tag, ignoring case."""
+    tag = tag.strip().lower()
+    return [b for b in BOOKS if tag in b.tags]
+
+
+def tag_counts():
+    """(tag, number of books) for every tag in use, most used first, then by name."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 def book_is_out(book):
     """True when the book is lent now."""
