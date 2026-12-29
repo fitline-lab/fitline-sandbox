@@ -3,6 +3,7 @@
 A handler takes the request body (a dict, or None) and the query (a dict),
 and returns (status, data).
 """
+import datetime
 
 from shelf import config, models
 
@@ -32,9 +33,25 @@ def loan_json(loan):
     return {
         "book_id": loan.book_id,
         "member_id": loan.member_id,
+        "lent": loan.lent.isoformat(),
+        "due": loan.due.isoformat(),
+        "renewals": loan.renewals,
     }
 
 
+BAD_DAY = "on must be a date, YYYY-MM-DD"
+
+
+def parse_day(text):
+    """The day text names, today when there is none, None when it is no date."""
+    if text is None:
+        return datetime.date.today()
+    try:
+        if len(text) != 10:
+            return None
+        return datetime.date.fromisoformat(text)
+    except (TypeError, ValueError):
+        return None
 def list_log(body, query):
     try:
         entries = models.log_entries(query.get("kind"))
@@ -170,6 +187,23 @@ def create_member(body, query):
     return 201, member_json(member)
 
 
+def renew_loan(body, query):
+    body = body or {}
+    loan = models.find_loan(body.get("book_id"))
+    if loan is None:
+        return 404, {"error": "the book is not out"}
+    if loan.renewals >= config.MAX_RENEWALS:
+        return 409, {"error": "no renewals left"}
+    loan.renewals += 1
+    loan.due += datetime.timedelta(days=config.LOAN_DAYS)
+    return 200, loan_json(loan)
+
+
+def list_overdue(body, query):
+    day = parse_day(query.get("on"))
+    if day is None:
+        return 400, {"error": BAD_DAY}
+    return 200, [dict(loan_json(l), days_late=(day - l.due).days) for l in models.overdue(day)]
 def set_email(body, query):
     body = body or {}
     member = models.find_member(body.get("id"))
@@ -187,6 +221,9 @@ def list_loans(body, query):
 
 
 def create_loan(body, query):
+    day = parse_day((body or {}).get("on"))
+    if day is None:
+        return 400, {"error": BAD_DAY}
     body = body or {}
     book_id, member_id = body.get("book_id"), body.get("member_id")
     if book_id is None or member_id is None:
@@ -198,6 +235,7 @@ def create_loan(body, query):
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
     loan = models.lend(book_id, member_id)
+    models.date_loan(loan, day)
     return 201, loan_json(loan)
 
 
@@ -222,6 +260,8 @@ ROUTES = [
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("POST", "/loans/renew", renew_loan),
+    ("GET", "/loans/overdue", list_overdue),
     ("POST", "/members/email", set_email),
     ("GET", "/tags", list_tags),
     ("GET", "/isbn", show_isbn),
