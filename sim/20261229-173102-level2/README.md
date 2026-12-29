@@ -17,6 +17,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /returns`: take a book back.
 - `POST /books/rate`, `GET /books/top`: rate books; `GET /books?min_rating=` filters.
 - `GET /authors`: the authors; `GET /books` takes `q`, `sort`, `available` and `per_page`.
+- `GET /log`, `POST /log/clear`: the library's log.
 
 ## Commands
 
@@ -31,6 +32,8 @@ Run `python3 -m shelf.cli <command>`.
 - `top`: list the best rated books.
 - `search WORDS`: find books.
 - `authors`: list the authors.
+- `log [KIND]`: what happened.
+- `clear-log`: empty the log.
 
 ## Tests
 
