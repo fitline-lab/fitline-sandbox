@@ -12,6 +12,8 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "rating": models.book_rating(book.id),
+        "ratings": len(models.stars_of(book.id)),
         "available": not models.is_out(book.id),
         "isbn": book.isbn,
         "damage": book.damage,
@@ -67,6 +69,15 @@ def list_books(body, query):
         size = page_size(query)
     except ValueError as err:
         return 400, {"error": str(err)}
+    if "min_rating" in query:
+        try:
+            least = models.whole_number(int(query["min_rating"]), 1, config.MAX_STARS)
+        except ValueError:
+            least = None
+        if least is None:
+            return 400, {"error": "min_rating must be a number from 1 to %d" % config.MAX_STARS}
+        books = [b for b in books if models.book_rating(b.id) is not None
+                 and models.book_rating(b.id) >= least]
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * size
     return 200, [book_json(b) for b in books[start:start + size]]
@@ -74,6 +85,21 @@ def list_books(body, query):
 
 def list_authors(body, query):
     return 200, [{"author": name, "books": count} for name, count in models.author_counts()]
+
+
+def rate_book(body, query):
+    body = body or {}
+    try:
+        book = models.rate_book(body.get("id"), body.get("stars"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def top_books(body, query):
+    return 200, [book_json(b) for b in models.top_books()]
 
 
 def log_json(entry):
@@ -373,6 +399,8 @@ ROUTES = [
     ("POST", "/books/remove", remove_book),
     ("GET", "/books/removed", list_removed),
     ("POST", "/books", create_book),
+    ("POST", "/books/rate", rate_book),
+    ("GET", "/books/top", top_books),
     ("GET", "/tags", list_tags),
     ("POST", "/books/reference", set_book_reference),
     ("GET", "/authors", list_authors),

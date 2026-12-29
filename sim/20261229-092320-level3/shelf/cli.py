@@ -8,6 +8,9 @@ from shelf import models, routes
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        rating = models.book_rating(book.id)
+        if rating is not None:
+            line += " *%.1f" % rating
         if book.damage is not None:
             line += " (damaged)"
         if models.is_out(book.id):
@@ -234,6 +237,34 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def as_number(text):
+    """The text as an int, or the text itself when it is not one."""
+    try:
+        return int(text)
+    except ValueError:
+        return text
+
+
+def rate_command(args, out):
+    if len(args) != 2:
+        print("usage: rate BOOK_ID STARS", file=out)
+        return 1
+    try:
+        book = models.rate_book(as_number(args[0]), as_number(args[1]))
+    except (ValueError, LookupError) as err:
+        print(str(err), file=out)
+        return 1
+    print("book %d rated %.1f" % (book.id, models.book_rating(book.id)), file=out)
+
+
+def top_command(args, out):
+    books = models.top_books()
+    if not books:
+        print("no rated books", file=out)
+        return
+    print_books(books, out)
+
+
 def change_reference_command(args, out, reference):
     try:
         book_id = int(args[0]) if args else None
@@ -349,16 +380,18 @@ COMMANDS = {
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
+    "top": (top_command, "list the top rated books"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD, default today"),
     "renew": (renew_command, "renew a loan for more days: renew BOOK_ID"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
-    "reference": (reference_command, "make a book reference: reference ID"),
-    "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
     "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
+    "reference": (reference_command, "make a book reference: reference ID"),
+    "unreference": (unreference_command, "make a book lendable: unreference ID"),
 }
 
 
