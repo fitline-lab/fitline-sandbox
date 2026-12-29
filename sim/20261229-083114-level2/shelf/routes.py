@@ -29,6 +29,7 @@ def book_json(book):
         "rating": models.average_rating(book.id),
         "ratings": models.rating_count(book.id),
         "id": book.id,
+        "available": not models.is_out(book.id),
         "title": book.title,
         "author": book.author,
         "isbn": book.isbn,
@@ -40,6 +41,7 @@ def member_json(member):
     return {
         "id": member.id,
         "name": member.name,
+        "email": member.email,
         "suspended": member.suspended,
         "loans": models.count_loans(member.id),
     }
@@ -62,9 +64,23 @@ def parse_stars(text):
 
 
 def list_books(body, query):
-    books = list(models.BOOKS)
+    if "per_page" in query:
+        try:
+            per_page = int(query["per_page"])
+        except ValueError:
+            per_page = 0
+        if not 1 <= per_page <= config.MAX_PAGE_SIZE:
+            message = "per_page must be a number from 1 to %d" % config.MAX_PAGE_SIZE
+            return 400, {"error": message}
+    else:
+        per_page = config.PAGE_SIZE
+    try:
+        books = models.find_books(query.get("q"), query.get("sort"), query.get("available"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
     if "tag" in query:
-        books = models.books_with_tag(query["tag"])
+        wanted = {b.id for b in models.books_with_tag(query["tag"])}
+        books = [b for b in books if b.id in wanted]
     if "min_rating" in query:
         min_rating = parse_stars(query["min_rating"])
         if min_rating is None:
@@ -73,8 +89,12 @@ def list_books(body, query):
                  if models.average_rating(b.id) is not None
                  and models.average_rating(b.id) >= min_rating]
     page = max(int(query.get("page", "1")), 1)
-    start = (page - 1) * config.PAGE_SIZE
-    return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+    start = (page - 1) * per_page
+    return 200, [book_json(b) for b in books[start:start + per_page]]
+
+
+def list_authors(body, query):
+    return 200, [{"author": name, "books": count} for name, count in models.authors()]
 
 
 def create_book(body, query):
@@ -100,6 +120,9 @@ def find_book_by_isbn(body, query):
 
 def list_members(body, query):
     members = list(models.MEMBERS)
+    if "email" in query:
+        email = query["email"].strip().lower()
+        members = [m for m in members if m.email == email]
     if query.get("suspended") == "yes":
         members = [m for m in members if m.suspended]
     return 200, [member_json(m) for m in members]
@@ -108,10 +131,22 @@ def list_members(body, query):
 def create_member(body, query):
     body = body or {}
     try:
-        member = models.add_member(body.get("name"))
+        member = models.add_member(body.get("name"), body.get("email"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, member_json(member)
+
+
+def update_member_email(body, query):
+    body = body or {}
+    member = models.find_member(body.get("id"))
+    if member is None:
+        return 404, {"error": "no such member"}
+    try:
+        models.set_member_email(member, body.get("email"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
 
 
 def list_loans(body, query):
@@ -173,8 +208,10 @@ ROUTES = [
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
+    ("POST", "/members/email", update_member_email),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("GET", "/authors", list_authors),
     ("POST", "/members/suspend", suspend_member),
 ]
