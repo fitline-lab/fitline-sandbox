@@ -8,6 +8,8 @@ from shelf import models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if models.book_is_out(book):
+            line += " (out)"
         if book.tags:
             line += " [%s]" % ", ".join(book.tags)
         print(line, file=out)
@@ -30,14 +32,45 @@ def take_tags(args):
 
 
 def books_command(args, out):
-    words, tags = take_tags(args)
-    if tags and None in tags:
-        print("usage: books [--tag WORD]", file=out)
-        return 2
-    books = list(models.BOOKS)
+    sort, available, tags = None, None, []
+    args = list(args)
+    while args:
+        word = args.pop(0)
+        if word == "--sort" or word.startswith("--sort="):
+            if word == "--sort":
+                sort = args.pop(0) if args else None
+            else:
+                sort = word[len("--sort="):]
+            if sort not in ("title", "author"):
+                print("sort must be title or author", file=out)
+                return 1
+        elif word == "--available":
+            available = True
+        elif word == "--tag":
+            if not args:
+                print("usage: books [--tag WORD]", file=out)
+                return 2
+            tags.append(args.pop(0).strip().lower())
+        else:
+            print("unknown option: %s" % word, file=out)
+            return 1
+    books = models.select_books(sort=sort, available=available)
     for tag in tags:
-        books = [b for b in books if tag.strip().lower() in b.tags]
+        books = [b for b in books if tag in b.tags]
     print_books(books, out)
+
+
+def search_command(args, out):
+    books = models.select_books(text=" ".join(args))
+    if not books:
+        print("no books found", file=out)
+        return 0
+    print_books(books, out)
+
+
+def authors_command(args, out):
+    for author, count in models.authors():
+        print("%s  %d" % (author, count), file=out)
 
 
 def tags_command(args, out):
@@ -48,6 +81,8 @@ def tags_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.suspended:
+            line += " (suspended)"
         print(line, file=out)
 
 
@@ -89,6 +124,46 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def find_member_arg(args):
+    """The member whose id is the first argument, or None."""
+    try:
+        return models.find_member(int(args[0]))
+    except (IndexError, ValueError):
+        return None
+
+
+def set_suspended_command(args, out, suspended):
+    member = find_member_arg(args)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    member.suspended = suspended
+    if suspended:
+        print("member %d suspended" % member.id, file=out)
+    else:
+        print("member %d can borrow again" % member.id, file=out)
+
+
+def suspend_command(args, out):
+    if not args:
+        print("usage: suspend ID", file=out)
+        return 2
+    return set_suspended_command(args, out, True)
+
+
+def unsuspend_command(args, out):
+    if not args:
+        print("usage: unsuspend ID", file=out)
+        return 2
+    return set_suspended_command(args, out, False)
+
+
+def suspended_command(args, out):
+    for member in sorted(models.MEMBERS, key=lambda m: m.id):
+        if member.suspended:
+            print("%d  %s" % (member.id, member.name), file=out)
+
+
 def overdue_command(args, out):
     try:
         on = models.parse_date(args[0]) if args else models.today()
@@ -124,7 +199,10 @@ def renew_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books, or only those with a tag: books [--tag WORD]"),
+    "books": (books_command,
+              "list the books: books [--sort title|author] [--available] [--tag WORD]"),
+    "search": (search_command, "find books by title or author: search WORDS..."),
+    "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "tags": (tags_command, "list the tags and how many books have each"),
@@ -134,6 +212,9 @@ COMMANDS = {
     ),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "suspend": (suspend_command, "suspend a member so they cannot borrow: suspend ID"),
+    "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
+    "suspended": (suspended_command, "list the suspended members"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD, default today"),
     "renew": (renew_command, "renew a loan for another loan period: renew BOOK_ID"),
 }

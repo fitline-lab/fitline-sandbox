@@ -8,12 +8,17 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, a page at a time. `?tag=WORD` gives only the books with that tag.
+- `GET /books`: the books, a page at a time. Query values, which combine:
+  `q=TEXT` (title or author contains TEXT), `sort=title` or `sort=author`,
+  `available=yes` or `available=no`, `per_page=N` (1 to 50), `tag=WORD` (only the books with that tag).
+- `GET /authors`: the authors, with the number of books of each.
 - `POST /books`: add a book. `tags` is an optional list of words.
 - `GET /tags`: the tags in use, with how many books have each.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
+- `GET /members?suspended=yes`: the suspended members.
+- `POST /members/suspend`: suspend a member with `{"id"}`, or end the suspension with `{"id", "suspended": false}`.
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book. An optional `on` (YYYY-MM-DD) is the day it is lent, today by default.
 - `POST /returns`: take a book back.
@@ -24,14 +29,18 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books.
+- `books`: list the books. Options: `--sort title|author`, `--available`, `--tag WORD`.
+- `search WORDS...`: list the books whose title or author contains the words.
+- `authors`: list the authors and their number of books.
 - `members`: list the members.
 - `loans`: list the books that are out.
 - `tags`: list the tags and how many books have each.
-- `books [--tag WORD]`: list the books, or only those with a tag.
 - `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]...`: add a book, with an ISBN and tags.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
+- `suspend ID`: suspend a member so they cannot borrow.
+- `unsuspend ID`: let a suspended member borrow again.
+- `suspended`: list the suspended members.
 - `overdue [DATE]`: list the loans past their due day, on DATE (YYYY-MM-DD, default today).
 - `renew BOOK_ID`: renew a loan, moving its due day `LOAN_DAYS` later.
 

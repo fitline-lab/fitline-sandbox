@@ -101,11 +101,52 @@ def tag_counts():
             counts[tag] = counts.get(tag, 0) + 1
     return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
+def book_is_out(book):
+    """True when the book is lent now."""
+    return find_loan(book.id) is not None
+
+
+def select_books(text=None, sort=None, available=None):
+    """The books that match, in order.
+
+    text: only books whose title or author contains it, ignoring case.
+    sort: "title" or "author", ignoring case, equal ones by id. None keeps id order.
+    available: True for books that are not lent, False for lent ones, None for both.
+    """
+    books = list(BOOKS)
+    if text is not None:
+        needle = text.casefold()
+        books = [b for b in books
+                 if needle in b.title.casefold() or needle in b.author.casefold()]
+    if available is not None:
+        books = [b for b in books if book_is_out(b) != available]
+    if sort == "title":
+        books.sort(key=lambda b: (b.title.casefold(), b.id))
+    elif sort == "author":
+        books.sort(key=lambda b: (b.author.casefold(), b.id))
+    return books
+
+
+def authors():
+    """(author, number of books) for each author, by name ignoring case.
+
+    Names that differ only in case count as one author, shown as spelled
+    in the author's first book.
+    """
+    names = {}
+    counts = {}
+    for book in BOOKS:
+        key = book.author.casefold()
+        names.setdefault(key, book.author)
+        counts[key] = counts.get(key, 0) + 1
+    return [(names[key], counts[key]) for key in sorted(counts)]
+
 
 @dataclass
 class Member:
     id: int
     name: str
+    suspended: bool = False
 
 
 MEMBERS = []
@@ -163,6 +204,11 @@ STORES.append(LOANS)
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
+
+
+def loans_of(member_id):
+    """The loans of this member, in the order they were made."""
+    return [l for l in LOANS if l.member_id == member_id]
 
 
 def lend(book_id, member_id, lent=None):
