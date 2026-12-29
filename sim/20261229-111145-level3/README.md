@@ -26,6 +26,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /fines`: the members who owe money, the most first.
 - `GET /authors`: the authors, with the number of books of each.
 - `POST /returns`: take a book back.
+- `GET /holds?book_id=N`: the queue of holds on a book, `{"book_id", "member_id", "position"}`, 1 is next.
+- `POST /holds`: wait for a book that is out, `{"book_id", "member_id"}`; the answer is the hold with its `position`.
+- `POST /holds/cancel`: give up a hold, `{"book_id", "member_id"}`.
 - `POST /books/rate`: rate a book from 1 to 5 stars, with `{"id", "stars"}`.
 - `GET /books/top`: the best rated books.
 - `GET /books?min_rating=N`: only the books rated N stars or more.
@@ -62,6 +65,8 @@ Run `python3 -m shelf.cli <command>`.
 - `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]`: add a book.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
+- `holds BOOK_ID`: list the holds on a book.
+- `hold BOOK_ID MEMBER_ID`: wait for a book that is out.
 - `email MEMBER_ID ADDRESS`: set a member's email address.
 - `log [books|members|loans]`: show the log, newest first.
 - `clear-log`: empty the log.

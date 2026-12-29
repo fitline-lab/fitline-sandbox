@@ -1,8 +1,9 @@
 """The command line: python3 -m shelf.cli <command>."""
 
 import sys
+from urllib.parse import urlencode
 
-from shelf import models, routes
+from shelf import models, routes, server
 
 
 def book_line(book):
@@ -184,6 +185,28 @@ def add_member_command(args, out):
         print("not added: %s" % err, file=out)
         return 1
     print("added member %d" % member.id, file=out)
+
+
+def holds_command(args, out):
+    status, data = server.dispatch("GET", "/holds?" + urlencode({"book_id": args[0] if args else ""}))
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    if not data:
+        print("no holds", file=out)
+    for hold in data:
+        print("%d  member %d" % (hold["position"], hold["member_id"]), file=out)
+    return 0
+
+
+def hold_command(args, out):
+    ids = [whole_or_text(text) for text in args[:2]] + [None, None]
+    status, data = server.dispatch("POST", "/holds", {"book_id": ids[0], "member_id": ids[1]})
+    if status != 201:
+        print(data["error"], file=out)
+        return 1
+    print("hold %d" % data["position"], file=out)
+    return 0
 
 
 def whole_or_text(text):
@@ -407,6 +430,8 @@ COMMANDS = {
     ),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
+    "hold": (hold_command, "hold a book that is out for a member: hold BOOK_ID MEMBER_ID"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "reference": (reference_command, "make a book reference: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
