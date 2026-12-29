@@ -20,12 +20,15 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /loans/overdue`: the loans past their due day (`?on=DATE`, today by default).
 - `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to `MAX_STARS`.
 - `GET /books/top`: the `TOP_COUNT` best rated books.
-- `POST /returns`: take a book back.
+- `POST /returns`: take a book back; the answer has `next_member`, the first in the queue on hold, or null.
 - `GET /authors`: the authors and their number of books.
 - `POST /members/suspend`: suspend a member (`{"id", "suspended"}`; `suspended` defaults to true, false lifts it).
 - `GET /members?suspended=yes`: only the suspended members.
 - `GET /log`: the log, newest first. `?kind=books`, `?kind=members` or `?kind=loans` gives only that kind.
 - `POST /log/clear`: empty the log; answers `{"cleared": N}`.
+- `GET /holds?book_id=NUMBER`: the queue of holds on a book, the oldest first.
+- `POST /holds`: put a member on hold for a book that is out (`{"book_id", "member_id"}`); answers the position (1 is next).
+- `POST /holds/cancel`: cancel a hold (`{"book_id", "member_id"}`).
 
 ## Commands
 
@@ -49,6 +52,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspended`: list the suspended members.
 - `log [KIND]`: show the log, newest first; `KIND` is `books`, `members` or `loans`.
 - `clear-log`: empty the log.
+- `holds BOOK_ID`: list the holds on a book, in queue order.
+- `hold BOOK_ID MEMBER_ID`: put a member on hold for a book.
 
 ## Tests
 
