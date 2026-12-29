@@ -20,6 +20,7 @@ class Book:
     title: str
     author: str
     isbn: str | None = None
+    damage: str | None = None
 
 
 BOOKS = []
@@ -110,3 +111,8 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+def repair(book):
+    book.damage = None
+    return book
