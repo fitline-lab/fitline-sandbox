@@ -1,7 +1,7 @@
 """Data classes and the in-memory stores."""
 
-import re
 from dataclasses import dataclass
+import re
 from datetime import date, timedelta
 
 from shelf import config
@@ -63,6 +63,7 @@ def find_book(book_id):
 class Member:
     id: int
     name: str
+    email: str | None = None
     suspended: bool = False
 
 
@@ -70,13 +71,32 @@ MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def normalize_email(email):
+    if not isinstance(email, str):
+        return None
+    email = email.strip().lower()
+    if (len(email) > config.MAX_EMAIL_LENGTH or email.count("@") != 1 or
+            any(char.isspace() for char in email)):
+        return None
+    local, domain = email.split("@")
+    if not local or not domain:
+        return None
+    return email
+
+
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    if email is not None:
+        email = normalize_email(email)
+        if email is None:
+            raise ValueError("that is not an email address")
+        if any(member.email == email for member in MEMBERS):
+            raise ValueError("the email is taken")
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
     return member
 
@@ -90,7 +110,6 @@ DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
 def parse_date(text):
-    """The date for YYYY-MM-DD text. Raise ValueError when it is not one."""
     if not isinstance(text, str) or not DATE_RE.fullmatch(text):
         raise ValueError("on must be a date, YYYY-MM-DD")
     try:
@@ -98,6 +117,15 @@ def parse_date(text):
     except ValueError:
         raise ValueError("on must be a date, YYYY-MM-DD") from None
 
+
+def set_member_email(member, email):
+    email = normalize_email(email)
+    if email is None:
+        raise ValueError("that is not an email address")
+    if any(other is not member and other.email == email for other in MEMBERS):
+        raise ValueError("the email is taken")
+    member.email = email
+    return member
 
 def set_suspended(member_id, suspended):
     """Suspend or unsuspend a member and return the member, or None when there is none."""
