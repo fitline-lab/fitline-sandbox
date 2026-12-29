@@ -15,6 +15,46 @@ def reset():
     """Empty every store. Tests call this first."""
     for store in STORES:
         store.clear()
+    LOG_NUMBER[0] = 0
+
+
+@dataclass
+class LogEntry:
+    number: int
+    kind: str
+    what: str
+
+
+# The log: what the library did. Newest entries are last in LOG.
+LOG = []
+STORES.append(LOG)
+LOG_KINDS = ("books", "members", "loans")
+# The last number given to an entry. clear_log() does not reset it, so a number is never used twice.
+LOG_NUMBER = [0]
+
+
+def write_log(kind, what):
+    """Add an entry to the log and return it. Only the newest config.LOG_LIMIT entries are kept."""
+    LOG_NUMBER[0] += 1
+    entry = LogEntry(LOG_NUMBER[0], kind, what)
+    LOG.append(entry)
+    excess = len(LOG) - config.LOG_LIMIT
+    if excess > 0:
+        del LOG[:excess]
+    return entry
+
+
+def log_entries(kind=None):
+    """The log entries, newest first, of one kind or of all kinds."""
+    entries = [e for e in LOG if kind is None or e.kind == kind]
+    return list(reversed(entries))
+
+
+def clear_log():
+    """Empty the log and return how many entries there were."""
+    count = len(LOG)
+    LOG.clear()
+    return count
 
 
 @dataclass
@@ -78,6 +118,7 @@ def add_book(title, author, isbn=None, tags=None):
     book = Book(len(ISSUED_BOOK_IDS) + 1, title, author, isbn, tags=cleaned)
     ISSUED_BOOK_IDS.append(book.id)
     BOOKS.append(book)
+    write_log("books", "added book %d" % book.id)
     return book
 
 
@@ -254,6 +295,7 @@ def add_member(name, email=None):
             raise ValueError("the email is taken")
     member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
+    write_log("members", "added member %d" % member.id)
     return member
 
 
@@ -395,6 +437,7 @@ def lend(book_id, member_id, on=None):
     loan = Loan(book_id, member_id, lent, lent + timedelta(days=config.LOAN_DAYS))
     LOANS.append(loan)
     HISTORY.append(Entry(book_id, member_id, lent))
+    write_log("loans", "lent book %d to member %d" % (book_id, member_id))
     return loan
 
 
@@ -424,6 +467,7 @@ def give_back(book_id, on=None):
     open_entry = next(e for e in reversed(HISTORY)
                       if e.book_id == book_id and e.returned is None)
     open_entry.returned = on or date.today()
+    write_log("loans", "book %d came back" % book_id)
     return loan
 
 
