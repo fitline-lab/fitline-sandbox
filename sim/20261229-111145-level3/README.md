@@ -20,6 +20,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans`: lend a book.
 - `GET /authors`: the authors, with the number of books of each.
 - `POST /returns`: take a book back.
+- `GET /log`: the log, newest first; `?kind=books|members|loans` for one kind.
+- `POST /log/clear`: empty the log; answers `{"cleared": n}`.
 - `POST /books/reference`: make a book a reference book or make it lendable.
 
 ## Commands
@@ -38,6 +40,8 @@ Run `python3 -m shelf.cli <command>`.
 - `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]`: add a book.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
+- `log [books|members|loans]`: show the log, newest first.
+- `clear-log`: empty the log.
 - `reference ID`: make a book stay in the library.
 - `unreference ID`: make a book lendable again.
 - `references`: list the reference books.

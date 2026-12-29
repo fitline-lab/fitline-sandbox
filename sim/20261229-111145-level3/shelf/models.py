@@ -15,6 +15,62 @@ def reset():
 
 
 @dataclass
+class LogEntry:
+    number: int
+    kind: str
+    what: str
+
+
+# The log: one entry for each thing done, oldest first in LOG.
+LOG_KINDS = ("books", "members", "loans")
+LOG = []
+STORES.append(LOG)
+
+
+class Numbers:
+    """The last log number handed out. Clearing the log does not reset it."""
+
+    def __init__(self):
+        self.last = 0
+
+    def clear(self):
+        self.last = 0
+
+    def next(self):
+        self.last += 1
+        return self.last
+
+
+LOG_NUMBERS = Numbers()
+STORES.append(LOG_NUMBERS)
+
+
+def record(kind, what):
+    """Add an entry to the log and keep only the newest config.LOG_LIMIT entries."""
+    LOG.append(LogEntry(LOG_NUMBERS.next(), kind, what))
+    excess = len(LOG) - config.LOG_LIMIT
+    if excess > 0:
+        del LOG[:excess]
+
+
+def log_entries(kind=None):
+    """The log entries, newest first; only those of kind when it is given.
+
+    Raise ValueError for a kind that is not books, members or loans.
+    """
+    if kind is not None and kind not in LOG_KINDS:
+        raise ValueError("kind must be books, members or loans")
+    return [e for e in reversed(LOG) if kind is None or e.kind == kind]
+
+
+def clear_log():
+    """Empty the log and return how many entries it had."""
+    count = len(LOG)
+    LOG.clear()
+    return count
+
+
+@dataclass
 class Book:
     id: int
     title: str
@@ -60,6 +116,7 @@ def add_book(title, author, isbn=None, tags=None):
     tags = clean_tags([] if tags is None else tags)
     book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=tags)
     BOOKS.append(book)
+    record("books", "added book %d" % book.id)
     return book
 
 
@@ -183,6 +240,7 @@ def add_member(name):
         raise ValueError("the name is too long")
     member = Member(len(MEMBERS) + 1, name)
     MEMBERS.append(member)
+    record("members", "added member %d" % member.id)
     return member
 
 
@@ -223,6 +281,7 @@ def lend(book_id, member_id):
     """Lend a book and return the loan."""
     loan = Loan(book_id, member_id)
     LOANS.append(loan)
+    record("loans", "lent book %d to member %d" % (book_id, member_id))
     return loan
 
 
@@ -230,4 +289,5 @@ def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    record("loans", "book %d came back" % book_id)
     return loan
