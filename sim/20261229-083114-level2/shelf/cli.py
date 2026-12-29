@@ -104,6 +104,25 @@ def loans_command(args, out):
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
 
 
+def log_command(args, out):
+    kind = None
+    if args:
+        kind = args[0]
+        if kind not in models.LOG_KINDS:
+            print("kind must be books, members or loans", file=out)
+            return 1
+    entries = models.log_entries(kind)
+    if not entries:
+        print("the log is empty", file=out)
+        return
+    for entry in entries:
+        print("%d  %s" % (entry.number, entry.what), file=out)
+
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % models.clear_log(), file=out)
+
+
 def add_book_command(args, out):
     words = list(args)
     isbn = None
@@ -139,6 +158,8 @@ def add_member_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
+    "log": (log_command, "show the log, newest first: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "empty the log"),
     "books": (books_command, "list the books"),
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
     "top": (top_command, "list the best rated books"),
