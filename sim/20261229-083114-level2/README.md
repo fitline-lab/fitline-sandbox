@@ -13,6 +13,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
+- `POST /members/email`: set a member email address.
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
 - `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to `MAX_STARS`.
@@ -34,7 +35,8 @@ Run `python3 -m shelf.cli <command>`.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
 - `isbn NUMBER`: find a book by ISBN.
-- `add-member NAME`: add a member.
+- `add-member NAME [--email ADDRESS]`: add a member.
+- `email MEMBER_ID ADDRESS`: set a member email address.
 - `damaged`: list damaged books.
 - `repair ID`: repair a book.
 - `suspend ID`: suspend a member so they cannot borrow.
