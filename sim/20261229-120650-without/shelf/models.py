@@ -17,10 +17,11 @@ _last_book_id = 0
 
 
 def reset():
-    """Empty every store and start book ids again. Tests call this first."""
+    """Empty every store, and start the log numbers and book ids again. Tests call this first."""
     global _last_book_id
     for store in STORES:
         store.clear()
+    _newest_number[0] = 0
     _last_book_id = 0
 
 
@@ -103,6 +104,7 @@ def add_book(title, author, isbn=None, tags=None):
     _last_book_id += 1
     book = Book(_last_book_id, title, author, tags=tags, isbn=isbn)
     BOOKS.append(book)
+    record("books", "added book %d" % book.id)
     return book
 
 
@@ -194,6 +196,7 @@ def add_member(name, email=None):
         _unique_email(email)
     member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
+    record("members", "added member %d" % member.id)
     return member
 
 
@@ -288,6 +291,7 @@ def lend(book_id, member_id, on=None):
     lent = today_text() if on is None else on
     loan = Loan(book_id, member_id, lent, add_days(lent, config.LOAN_DAYS), 0)
     LOANS.append(loan)
+    record("loans", "lent book %d to member %d" % (book_id, member_id))
     remove_hold(book_id, member_id)
     return loan
 
@@ -362,12 +366,53 @@ def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    record("loans", "book %d came back" % book_id)
     return loan
 
 
 def repair(book):
     book.damage = None
     return book
+
+
+@dataclass
+class LogEntry:
+    number: int
+    kind: str  # "books", "members" or "loans"
+    what: str
+
+
+LOG = []
+STORES.append(LOG)
+LOG_KINDS = ("books", "members", "loans")
+_newest_number = [0]  # the last number handed out; clearing the log does not reset it
+
+
+def record(kind, what):
+    """Write an entry at the end of the log and keep only the newest config.LOG_LIMIT."""
+    _newest_number[0] += 1
+    LOG.append(LogEntry(_newest_number[0], kind, what))
+    excess = len(LOG) - config.LOG_LIMIT
+    if excess > 0:
+        del LOG[:excess]
+
+
+def log_entries(kind=None):
+    """The log entries, newest first, or only those of one kind. A wrong kind raises ValueError."""
+    if kind is None:
+        entries = list(LOG)
+    elif kind in LOG_KINDS:
+        entries = [e for e in LOG if e.kind == kind]
+    else:
+        raise ValueError("kind must be books, members or loans")
+    return list(reversed(entries))
+
+
+def clear_log():
+    """Empty the log and return how many entries there were."""
+    count = len(LOG)
+    LOG.clear()
+    return count
 
 
 @dataclass

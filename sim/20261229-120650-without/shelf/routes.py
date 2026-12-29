@@ -328,6 +328,18 @@ def create_payment(body, query):
     return 200, member_json(member)
 
 
+def list_log(body, query):
+    try:
+        entries = models.log_entries(query.get("kind"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, [{"number": e.number, "what": e.what} for e in entries]
+
+
+def clear_log(body, query):
+    return 200, {"cleared": models.clear_log()}
+
+
 def hold_json(hold, position):
     return {
         "book_id": hold.book_id,
@@ -404,6 +416,8 @@ ROUTES = [
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/loans/renew", renew_loan),
     ("POST", "/returns", create_return),
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
     ("GET", "/books/damaged", list_damaged),
     ("POST", "/books/repair", repair_book),
     ("GET", "/holds", list_holds),
