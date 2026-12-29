@@ -353,6 +353,32 @@ def rename_book_command(args, out):
 
 
 # The command table: name -> (function, help).
+def history_command(args, out):
+    if not args:
+        print("not shown: member id is needed", file=out)
+        return 1
+    try:
+        member_id = int(args[0])
+    except ValueError:
+        member_id = None
+    if models.find_member(member_id) is None:
+        print("no such member", file=out)
+        return 1
+    for entry in models.history(member_id=member_id):
+        if entry.returned is None:
+            end = "still out"
+        else:
+            end = "returned %s" % entry.returned.isoformat()
+        print("%s  book %d  %s" % (entry.lent.isoformat(), entry.book_id, end), file=out)
+    return 0
+
+
+def stats_command(args, out):
+    counts = models.library_counts()
+    print("books %d  members %d  loans %d  returns %d"
+          % (counts["books"], counts["members"], counts["loans"], counts["returns"]), file=out)
+
+
 COMMANDS = {
     "books": (
         books_command,
@@ -388,6 +414,14 @@ COMMANDS = {
     "rename-book": (
         rename_book_command,
         "change the title of a book: rename-book ID TITLE...",
+    ),
+    "history": (
+        history_command,
+        "list the loans of a member, latest first: history MEMBER_ID",
+    ),
+    "stats": (
+        stats_command,
+        "show the numbers of books, members, loans and returns: stats",
     ),
 }
 

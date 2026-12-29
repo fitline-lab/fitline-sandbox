@@ -370,6 +370,35 @@ def list_removed(body, query):
     return 200, [book_json(b) for b in models.removed_books()]
 
 
+def history_json(entry):
+    return {
+        "book_id": entry.book_id,
+        "member_id": entry.member_id,
+        "lent": entry.lent.isoformat(),
+        "returned": entry.returned.isoformat() if entry.returned is not None else None,
+    }
+
+
+def list_history(body, query):
+    filters = {}
+    for name in ("member_id", "book_id"):
+        if name in query:
+            try:
+                filters[name] = int(query[name])
+            except ValueError:
+                return 400, {"error": "%s must be a number" % name}
+    return 200, [history_json(e) for e in models.history(**filters)]
+
+
+def show_stats(body, query):
+    answer = models.library_counts()
+    answer["popular"] = [
+        {"book_id": book_id, "title": models.book_title(book_id), "loans": loans}
+        for book_id, loans in models.popular_books()
+    ]
+    return 200, answer
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
@@ -397,4 +426,6 @@ ROUTES = [
     ("POST", "/books/update", update_book),
     ("POST", "/books/remove", remove_book),
     ("GET", "/books/removed", list_removed),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", show_stats),
 ]
