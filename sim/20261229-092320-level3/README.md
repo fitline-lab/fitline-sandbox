@@ -19,6 +19,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /books/damaged`: list damaged books.
 - `POST /books/repair`: repair a book.
 - `GET /authors`: the authors, with the number of books of each.
+- `GET /log`: the log, newest first. `kind=books|members|loans` keeps only that kind.
+- `POST /log/clear`: empty the log; answers the number of entries cleared.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
@@ -44,6 +46,8 @@ Run `python3 -m shelf.cli <command>`.
 - `top`: list the top rated books.
 - `members`: list the members.
 - `loans`: list the books that are out.
+- `log [books|members|loans]`: show the log, newest first.
+- `clear-log`: empty the log.
 - `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]`: add a book. `--isbn` sets its ISBN; each `--tag WORD` adds a tag.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
