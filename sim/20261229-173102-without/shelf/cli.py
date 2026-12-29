@@ -9,6 +9,8 @@ from shelf import config, models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
         if models.rating(book.id) is not None:
             line += " *%.1f" % models.rating(book.id)
         if book.reference:
@@ -22,6 +24,9 @@ def print_books(books, out):
 
 def books_command(args, out):
     books = list(models.BOOKS)
+    if "--tag" in args:
+        wanted = args[args.index("--tag") + 1].lower()
+        books = [b for b in books if wanted in b.tags]
     if "--available" in args:
         books = [b for b in books if models.find_loan(b.id) is None]
     if "--sort" in args:
@@ -31,6 +36,11 @@ def books_command(args, out):
             return 1
         books = models.sort_books(books, key)
     print_books(books, out)
+
+
+def tags_command(args, out):
+    for tag, number in models.tag_counts():
+        print("%s  %d" % (tag, number), file=out)
 
 
 def members_command(args, out):
@@ -66,6 +76,27 @@ def suspended_command(args, out):
             print("%d  %s" % (member.id, member.name), file=out)
 
 
+def holds_command(args, out):
+    book_id = int(args[0]) if args and args[0].isdigit() else None
+    if models.find_book(book_id) is None:
+        print("no such book", file=out)
+        return 1
+    for position, member_id in enumerate(models.holders(book_id), 1):
+        print("%d  member %d" % (position, member_id), file=out)
+    if not models.holders(book_id):
+        print("no holds", file=out)
+
+
+def hold_command(args, out):
+    ids = [int(a) if a.isdigit() else None for a in (list(args) + ["", ""])[:2]]
+    try:
+        position = models.place_hold(*ids)
+    except (LookupError, ValueError) as err:
+        print(err.args[0], file=out)
+        return 1
+    print("hold %d" % position, file=out)
+
+
 def loans_command(args, out):
     for loan in models.LOANS:
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
@@ -99,6 +130,11 @@ def renew_command(args, out):
 
 
 def add_book_command(args, out):
+    words, tags = list(args), []
+    while "--tag" in words:
+        at = words.index("--tag")
+        tags.append(words[at + 1])
+        del words[at:at + 2]
     args, isbn = list(args), None
     if "--isbn" in args:
         at = args.index("--isbn")
@@ -113,7 +149,7 @@ def add_book_command(args, out):
     words = list(args)
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author)
+        book = models.add_book(title, author, tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -239,6 +275,7 @@ COMMANDS = {
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "tags": (tags_command, "list the tags"),
     "overdue": (overdue_command, "list the late loans: overdue [DATE]"),
     "renew": (renew_command, "give a loan more time: renew BOOK_ID"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
@@ -258,6 +295,8 @@ COMMANDS = {
     "clear-log": (clear_log_command, "empty the log"),
     "fines": (fines_command, "list who owes fines"),
     "pay": (pay_command, "pay a fine: pay MEMBER_ID AMOUNT"),
+    "holds": (holds_command, "list who waits: holds BOOK_ID"),
+    "hold": (hold_command, "wait for a book: hold BOOK_ID MEMBER_ID"),
 }
 
 

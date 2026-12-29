@@ -20,6 +20,7 @@ class Book:
     id: int
     title: str
     author: str
+    tags: tuple = ()
     damage: str = None
     reference: bool = False
     isbn: str = None
@@ -29,16 +30,44 @@ BOOKS = []
 STORES.append(BOOKS)
 
 
-def add_book(title, author):
+def add_book(title, author, tags=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
+    tags = clean_tags(tags)
     book = Book(len(BOOKS) + 1, title, author)
+    book.tags = tags
     BOOKS.append(book)
     note("books", "added book %d" % book.id)
     return book
+
+
+def clean_tags(tags):
+    """The tags as they are kept: lower case, each one once."""
+    if tags is None:
+        return []
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    kept = []
+    for tag in (t.strip().lower() for t in tags):
+        if len(tag.split()) != 1 or len(tag) > config.MAX_TAG_LENGTH:
+            raise ValueError("tags must be a list of words")
+        if tag not in kept:
+            kept.append(tag)
+    if len(kept) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return kept
+
+
+def tag_counts():
+    """(tag, number of books), the most used first, then by name."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
 def find_book(book_id):
@@ -156,6 +185,49 @@ def find_member(member_id):
 def loans_of(member_id):
     """How many books the member has now."""
     return sum(1 for loan in LOANS if loan.member_id == member_id)
+
+
+HOLDS = []  # (book_id, member_id), the oldest first
+STORES.append(HOLDS)
+
+
+def holders(book_id):
+    """The members who wait for the book, the first first."""
+    return [member for book, member in HOLDS if book == book_id]
+
+
+def next_holder(book_id):
+    return next(iter(holders(book_id)), None)
+
+
+def place_hold(book_id, member_id):
+    """Put the member in the book's queue; return the position, from 1."""
+    if find_book(book_id) is None:
+        raise LookupError("no such book")
+    member = find_member(member_id)
+    if member is None:
+        raise LookupError("no such member")
+    loan = find_loan(book_id)
+    if loan is None and not holders(book_id):
+        raise ValueError("the book is available")
+    if loan is not None and loan.member_id == member_id:
+        raise ValueError("the member has the book")
+    if member_id in holders(book_id):
+        raise ValueError("already on hold")
+    if member.suspended:
+        raise ValueError("the member is suspended")
+    if sum(1 for _, m in HOLDS if m == member_id) >= config.MAX_HOLDS:
+        raise ValueError("the member has too many holds")
+    HOLDS.append((book_id, member_id))
+    return len(holders(book_id))
+
+
+def drop_hold(book_id, member_id):
+    """Remove a hold; say whether there was one."""
+    if (book_id, member_id) not in HOLDS:
+        return False
+    HOLDS.remove((book_id, member_id))
+    return True
 
 
 @dataclass
