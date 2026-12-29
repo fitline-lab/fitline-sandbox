@@ -50,6 +50,8 @@ def authors_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.suspended:
+            line += " (suspended)"
         print(line, file=out)
 
 
@@ -60,13 +62,26 @@ def loans_command(args, out):
 
 def add_book_command(args, out):
     words = list(args)
+    isbn = None
+    if "--isbn" in words:
+        index = words.index("--isbn")
+        isbn = words[index + 1] if index + 1 < len(words) else ""
+        del words[index:index + 2]
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author)
+        book = models.add_book(title, author, isbn)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
     print("added book %d" % book.id, file=out)
+
+
+def isbn_command(args, out):
+    book = models.find_isbn(" ".join(args))
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print_books([book], out)
 
 
 def add_member_command(args, out):
@@ -78,6 +93,79 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def find_member_arg(args):
+    """The member whose id is the first argument, or None."""
+    try:
+        return models.find_member(int(args[0]))
+    except (IndexError, ValueError):
+        return None
+
+
+def set_suspended_command(args, out, suspended):
+    member = find_member_arg(args)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    member.suspended = suspended
+    if suspended:
+        print("member %d suspended" % member.id, file=out)
+    else:
+        print("member %d can borrow again" % member.id, file=out)
+
+
+def suspend_command(args, out):
+    if not args:
+        print("usage: suspend ID", file=out)
+        return 2
+    return set_suspended_command(args, out, True)
+
+
+def unsuspend_command(args, out):
+    if not args:
+        print("usage: unsuspend ID", file=out)
+        return 2
+    return set_suspended_command(args, out, False)
+
+
+def suspended_command(args, out):
+    for member in sorted(models.MEMBERS, key=lambda m: m.id):
+        if member.suspended:
+            print("%d  %s" % (member.id, member.name), file=out)
+
+
+def overdue_command(args, out):
+    try:
+        on = models.parse_date(args[0]) if args else models.today()
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    late = models.overdue(on)
+    if not late:
+        print("nothing is overdue", file=out)
+        return 0
+    for loan in late:
+        print("book %d  member %d  due %s  %d days late" % (
+            loan.book_id, loan.member_id, loan.due.isoformat(), (on - loan.due).days,
+        ), file=out)
+
+
+def renew_command(args, out):
+    if not args:
+        print("book id is needed", file=out)
+        return 1
+    try:
+        book_id = int(args[0])
+    except ValueError:
+        print("book id must be a number", file=out)
+        return 1
+    try:
+        loan = models.renew(book_id)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("due %s" % loan.due.isoformat(), file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command,
@@ -86,8 +174,14 @@ COMMANDS = {
     "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
+    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
+    "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "suspend": (suspend_command, "suspend a member so they cannot borrow: suspend ID"),
+    "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
+    "suspended": (suspended_command, "list the suspended members"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD, default today"),
+    "renew": (renew_command, "renew a loan for another loan period: renew BOOK_ID"),
 }
 
 
