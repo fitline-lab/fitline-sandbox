@@ -8,7 +8,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, a page at a time.
+- `GET /books`: the books, a page at a time. Query values: `q` (text in the title or author), `sort` (`title` or `author`), `available` (`yes` or `no`), `per_page` (1 to 50).
 - `POST /books`: add a book, optionally with an ISBN.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members.
@@ -19,6 +19,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to `MAX_STARS`.
 - `GET /books/top`: the `TOP_COUNT` best rated books.
 - `POST /returns`: take a book back.
+- `GET /authors`: the authors and their number of books.
 - `POST /members/suspend`: suspend a member (`{"id", "suspended"}`; `suspended` defaults to true, false lifts it).
 - `GET /members?suspended=yes`: only the suspended members.
 
@@ -26,7 +27,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books.
+- `books [--sort title|author] [--available]`: list the books.
+- `search WORDS...`: list the books whose title or author has the words.
+- `authors`: list the authors and their number of books.
 - `members`: list the members.
 - `rate BOOK_ID STARS`: rate a book, from 1 to `MAX_STARS` stars.
 - `top`: list the best rated books.
