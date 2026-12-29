@@ -43,6 +43,28 @@ def tags_command(args, out):
         print("%s  %d" % (tag, number), file=out)
 
 
+def remove_book_command(args, out):
+    try:
+        book = models.remove_book(int(args[0]) if args and args[0].isdigit() else None)
+    except (LookupError, ValueError) as err:
+        print(err.args[0], file=out)
+        return 1
+    print("removed book %d" % book.id, file=out)
+
+
+def rename_book_command(args, out):
+    book = models.find_book(int(args[0]) if args and args[0].isdigit() else None)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    try:
+        models.edit_book(book, {"title": " ".join(args[1:])})
+    except ValueError as err:
+        print(err, file=out)
+        return 1
+    print("renamed book %d" % book.id, file=out)
+
+
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
@@ -252,6 +274,8 @@ COMMANDS = {
     "repair": (repair_command, "mark a book as repaired: repair ID"),
     "log": (log_command, "what happened: log [books|members|loans]"),
     "clear-log": (clear_log_command, "empty the log"),
+    "remove-book": (remove_book_command, "remove a book: remove-book ID"),
+    "rename-book": (rename_book_command, "rename a book: rename-book ID TITLE"),
 }
 
 
