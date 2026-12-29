@@ -6,6 +6,15 @@ on:
   pull_request:
   merge_group:
 
+# The simulation writes these when it starts an arm (internal/sim/workflow.go):
+# how many seconds the tests take before the queue and in it, and how many
+# queue runs in a hundred fail for no reason. 0: as fast as they are.
+env:
+  PR_WAIT: "0"
+  QUEUE_WAIT: "0"
+  UNLUCKY_SEED: "0"
+  UNLUCKY_PERCENT: "0"
+
 jobs:
   tests:
     runs-on: ubuntu-latest
@@ -13,6 +22,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Take the time that real tests take
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = merge_group ]; then sleep "$QUEUE_WAIT"; else sleep "$PR_WAIT"; fi
+      - name: Fail some queue runs for no reason
+        if: github.event_name == 'merge_group'
+        run: |
+          draw=$((16#$(printf '%s' "$UNLUCKY_SEED:$GITHUB_SHA" | sha256sum | cut -c1-4) % 100))
+          if [ "$draw" -lt "$UNLUCKY_PERCENT" ]; then
+            echo "This run fails for no reason: the simulation wants some that do."
+            exit 1
+          fi
       - name: Run the tests of each changed sim folder
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
