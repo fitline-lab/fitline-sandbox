@@ -67,6 +67,8 @@ def authors_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.email:
+            line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
         print(line, file=out)
@@ -133,8 +135,14 @@ def isbn_command(args, out):
 
 
 def add_member_command(args, out):
+    args = list(args)
+    email = None
+    if "--email" in args:
+        option = args.index("--email")
+        email = args[option + 1] if option + 1 < len(args) else None
+        args = args[:option] + args[option + 2:]
     try:
-        member = models.add_member(" ".join(args))
+        member = models.add_member(" ".join(args), email)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -165,6 +173,22 @@ def unreference_command(args, out):
     return change_reference_command(args, out, False)
 
 
+def email_command(args, out):
+    try:
+        member = models.find_member(int(args[0]))
+    except (IndexError, ValueError):
+        member = None
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    try:
+        models.set_member_email(member, args[1])
+    except (IndexError, ValueError) as err:
+        print(str(err) if isinstance(err, ValueError) else "that is not an email address", file=out)
+        return 1
+    print("member %d has email %s" % (member.id, member.email), file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "references": (references_command, "list the reference books"),
@@ -176,6 +200,7 @@ COMMANDS = {
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
