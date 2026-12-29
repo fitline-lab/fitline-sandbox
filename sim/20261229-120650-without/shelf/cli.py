@@ -10,6 +10,8 @@ def print_books(books, out):
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
         if book.reference:
             line += " (reference)"
+        if book.damage is not None:
+            line += " (damaged)"
         if book.tags:
             line += " [%s]" % ", ".join(book.tags)
         if models.is_out(book.id):
@@ -47,6 +49,31 @@ def books_command(args, out):
     if tag is not None:
         books = [b for b in books if tag in b.tags]
     print_books(books, out)
+
+
+def damaged_command(args, out):
+    damaged = [book for book in models.BOOKS if book.damage is not None]
+    if not damaged:
+        print("no damaged books", file=out)
+    else:
+        print_books(damaged, out)
+
+
+def repair_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("no such book", file=out)
+        return 1
+    book = models.find_book(book_id)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    if book.damage is None:
+        print("the book is not damaged", file=out)
+        return 1
+    models.repair(book)
+    print("repaired book %d" % book.id, file=out)
 
 
 def search_command(args, out):
@@ -289,6 +316,8 @@ COMMANDS = {
     "reference": (reference_command, "keep a book in the library: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "references": (references_command, "list the reference books"),
+    "damaged": (damaged_command, "list damaged books"),
+    "repair": (repair_command, "repair a book: repair ID"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),

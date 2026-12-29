@@ -16,6 +16,7 @@ def book_json(book):
         "available": not models.is_out(book.id),
         "tags": list(book.tags),
         "isbn": book.isbn,
+        "damage": book.damage,
     }
 
 
@@ -194,6 +195,9 @@ def create_loan(body, query):
         return 409, {"error": "the book stays in the library"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
+    book = models.find_book(book_id)
+    if book.damage is not None:
+        return 409, {"error": "the book is damaged"}
     queue = models.holds_of_book(book_id)
     if queue and queue[0].member_id != member_id:
         return 409, {"error": "the book is on hold for another member"}
@@ -205,6 +209,20 @@ def create_loan(body, query):
     return 201, loan_json(loan)
 
 
+def list_damaged(body, query):
+    return 200, [book_json(b) for b in models.BOOKS if b.damage is not None]
+
+
+def repair_book(body, query):
+    book = models.find_book((body or {}).get("id"))
+    if book is None:
+        return 404, {"error": "no such book"}
+    if book.damage is None:
+        return 409, {"error": "the book is not damaged"}
+    models.repair(book)
+    return 200, book_json(book)
+
+
 def create_return(body, query):
     body = body or {}
     book_id = body.get("book_id")
@@ -212,7 +230,13 @@ def create_return(body, query):
         return 400, {"error": "book_id is needed"}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
+    damage = body.get("damage")
+    if damage is not None:
+        damage = str(damage).strip()
+        if not 1 <= len(damage) <= config.MAX_DAMAGE_LENGTH:
+            return 400, {"error": "damage must be a short text"}
     loan = models.give_back(book_id)
+    models.find_book(book_id).damage = damage
     answer = loan_json(loan)
     queue = models.holds_of_book(book_id)
     answer["next_member"] = queue[0].member_id if queue else None
@@ -307,7 +331,9 @@ ROUTES = [
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("GET", "/books/damaged", list_damaged),
+    ("POST", "/books/repair", repair_book),
     ("GET", "/holds", list_holds),
     ("POST", "/holds", create_hold),
-    ("POST", "/holds/cancel", cancel_hold),
+    ("POST", "/holds/cancel", cancel_hold)
 ]
