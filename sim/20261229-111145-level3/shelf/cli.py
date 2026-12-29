@@ -173,6 +173,32 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def history_command(args, out):
+    if not args:
+        print("not shown: member id is needed", file=out)
+        return 1
+    try:
+        member_id = int(args[0])
+    except ValueError:
+        member_id = None
+    if models.find_member(member_id) is None:
+        print("no such member", file=out)
+        return 1
+    for entry in models.history(member_id=member_id):
+        if entry.returned is None:
+            end = "still out"
+        else:
+            end = "returned %s" % entry.returned.isoformat()
+        print("%s  book %d  %s" % (entry.lent.isoformat(), entry.book_id, end), file=out)
+    return 0
+
+
+def stats_command(args, out):
+    counts = models.library_counts()
+    print("books %d  members %d  loans %d  returns %d"
+          % (counts["books"], counts["members"], counts["loans"], counts["returns"]), file=out)
+
+
 def overdue_command(args, out):
     on = None
     if args:
@@ -286,6 +312,14 @@ COMMANDS = {
     "suspended": (suspended_command, "list the suspended members"),
     "loans": (loans_command, "list the books that are out"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
+    "history": (
+        history_command,
+        "list the loans of a member, latest first: history MEMBER_ID",
+    ),
+    "stats": (
+        stats_command,
+        "show the numbers of books, members, loans and returns: stats",
+    ),
     "renew": (renew_command, "renew a loan: renew BOOK_ID"),
     "tags": (tags_command, "list the tags with the number of books: tags"),
     "add-book": (
