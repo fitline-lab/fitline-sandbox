@@ -8,12 +8,25 @@ from shelf import models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
         print(line, file=out)
 
 
 def books_command(args, out):
-    books = list(models.BOOKS)
+    if args and args[0] == "--tag" and len(args) == 2:
+        books = models.books_with_tag(args[1])
+    elif args:
+        print("usage: books [--tag WORD]", file=out)
+        return 2
+    else:
+        books = list(models.BOOKS)
     print_books(books, out)
+
+
+def tags_command(args, out):
+    for tag, n in models.tag_counts():
+        print("%s  %d" % (tag, n), file=out)
 
 
 def members_command(args, out):
@@ -28,10 +41,16 @@ def loans_command(args, out):
 
 
 def add_book_command(args, out):
-    words = list(args)
+    words, tags = [], []
+    rest = iter(args)
+    for word in rest:
+        if word == "--tag":
+            tags.append(next(rest, ""))  # a missing value is an empty tag, which is refused
+        else:
+            words.append(word)
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author)
+        book = models.add_book(title, author, tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -49,10 +68,11 @@ def add_member_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books"),
+    "books": (books_command, "list the books: books [--tag WORD]"),
+    "tags": (tags_command, "list the tags and how many books have each"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
+    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--tag WORD ...]"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
 }
 
