@@ -2,7 +2,7 @@
 
 import sys
 
-from shelf import models
+from shelf import models, routes
 
 
 def print_books(books, out):
@@ -225,6 +225,33 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def holds_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        book_id = None
+    if book_id is None or models.find_book(book_id) is None:
+        print("no such book", file=out)
+        return 1
+    queue = models.holds_on(book_id)
+    if not queue:
+        print("no holds", file=out)
+    for position, hold in enumerate(queue, 1):
+        print("%d  member %d" % (position, hold.member_id), file=out)
+
+
+def hold_command(args, out):
+    try:
+        body = {"book_id": int(args[0]), "member_id": int(args[1])}
+    except (IndexError, ValueError):
+        body = {}
+    status, data = routes.create_hold(body, {})
+    if status != 201:
+        print(data["error"], file=out)
+        return 1
+    print("hold %d" % data["position"], file=out)
+
+
 def overdue_command(args, out):
     try:
         found = models.overdue(args[0] if args else None)
@@ -295,6 +322,8 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
+    "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
 }
 
 
