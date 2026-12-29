@@ -93,6 +93,7 @@ def find_book_by_isbn(isbn):
 class Member:
     id: int
     name: str
+    email: str = None
     suspended: bool = False
 
 
@@ -100,15 +101,40 @@ MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def normalize_email(email):
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    if (len(email) > config.MAX_EMAIL_LENGTH or any(c.isspace() for c in email)
+            or email.count("@") != 1 or not all(email.split("@"))):
+        raise ValueError("that is not an email address")
+    return email
+
+
+def _unique_email(email, member=None):
+    if any(m is not member and m.email == email for m in MEMBERS):
+        raise ValueError("the email is taken")
+
+
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    if email is not None:
+        email = normalize_email(email)
+        _unique_email(email)
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
     record("members", "added member %d" % member.id)
+    return member
+
+
+def set_member_email(member, email):
+    email = normalize_email(email)
+    _unique_email(email, member)
+    member.email = email
     return member
 
 
