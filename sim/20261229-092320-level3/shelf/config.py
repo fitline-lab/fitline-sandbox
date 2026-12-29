@@ -8,6 +8,10 @@ PORT = 8080
 PAGE_SIZE = 20
 MAX_TITLE_LENGTH = 200
 
+# Ratings of books
+MAX_STARS = 5
+TOP_COUNT = 3
+
 # Members
 MAX_NAME_LENGTH = 100
 
