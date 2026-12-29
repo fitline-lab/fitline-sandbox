@@ -20,6 +20,8 @@ MAX_HOLDS = 3  # books one member may wait for at a time
 MAX_LOANS = 3  # books one member may have out at a time
 LOAN_DAYS = 14
 MAX_RENEWALS = 2
+HISTORY_LIMIT = 50  # loans GET /history answers with, the latest
+POPULAR_COUNT = 3  # books GET /stats and the popular list name
 # Money is a whole number of cents.
 FINE_PER_DAY = 25
 MAX_FINE = 1000

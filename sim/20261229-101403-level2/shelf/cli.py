@@ -34,6 +34,30 @@ def books_command(args, out):
     print_books(models.select_books(sort=sort, available=available), out)
 
 
+def history_command(args, out):
+    if not args:
+        print("usage: history MEMBER_ID", file=out)
+        return 2
+    member = find_member_arg(args)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    for entry in models.history(member_id=member.id):
+        line = "%s  book %d  " % (entry.lent.isoformat(), entry.book_id)
+        if entry.returned is None:
+            line += "still out"
+        else:
+            line += "returned %s" % entry.returned.isoformat()
+        print(line, file=out)
+
+
+def stats_command(args, out):
+    numbers = models.counts()
+    print("books %d  members %d  loans %d  returns %d" % (
+        numbers["books"], numbers["members"], numbers["loans"], numbers["returns"],
+    ), file=out)
+
+
 def search_command(args, out):
     books = models.select_books(text=" ".join(args))
     if not books:
@@ -260,6 +284,8 @@ def hold_command(args, out):
 COMMANDS = {
     "books": (books_command,
               "list the books: books [--sort title|author] [--available]"),
+    "history": (history_command, "list a member's loans, latest first: history MEMBER_ID"),
+    "stats": (stats_command, "count the books, members, loans and returns: stats"),
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
