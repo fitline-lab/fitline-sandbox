@@ -19,6 +19,8 @@ def member_json(member):
     return {
         "id": member.id,
         "name": member.name,
+        "suspended": member.suspended,
+        "loans": models.count_loans(member.id),
     }
 
 
@@ -47,6 +49,8 @@ def create_book(body, query):
 
 def list_members(body, query):
     members = list(models.MEMBERS)
+    if query.get("suspended") == "yes":
+        members = [m for m in members if m.suspended]
     return 200, [member_json(m) for m in members]
 
 
@@ -57,6 +61,19 @@ def create_member(body, query):
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, member_json(member)
+
+
+def create_suspend(body, query):
+    body = body or {}
+    member_id = body.get("id")
+    if member_id is None:
+        return 400, {"error": "id is needed"}
+    suspended = body.get("suspended")
+    suspended = True if suspended is None else bool(suspended)
+    member = models.set_suspended(member_id, suspended)
+    if member is None:
+        return 404, {"error": "no such member"}
+    return 200, member_json(member)
 
 
 def list_loans(body, query):
@@ -70,10 +87,15 @@ def create_loan(body, query):
         return 400, {"error": "book_id and member_id are needed"}
     if models.find_book(book_id) is None:
         return 404, {"error": "no such book"}
-    if models.find_member(member_id) is None:
+    member = models.find_member(member_id)
+    if member is None:
         return 404, {"error": "no such member"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
+    if member.suspended:
+        return 409, {"error": "the member is suspended"}
+    if models.count_loans(member_id) >= config.MAX_LOANS:
+        return 409, {"error": "the member has too many loans"}
     loan = models.lend(book_id, member_id)
     return 201, loan_json(loan)
 
@@ -96,6 +118,7 @@ ROUTES = [
     ("POST", "/books", create_book),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
+    ("POST", "/members/suspend", create_suspend),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
