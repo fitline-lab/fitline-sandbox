@@ -19,6 +19,7 @@ def book_json(book):
         "rating": models.rating(book.id),
         "ratings": len(models.stars_of(book.id)),
         "available": models.find_loan(book.id) is None,
+        "damage": book.damage,
     }
 
 
@@ -236,6 +237,20 @@ def list_loans(body, query):
     return 200, [loan_json(l) for l in models.LOANS]
 
 
+def repair_book(body, query):
+    try:
+        mended = models.repair((body or {}).get("id"))
+    except LookupError as missing:
+        return 404, {"error": missing.args[0]}
+    except ValueError as whole:
+        return 409, {"error": str(whole)}
+    return 200, book_json(mended)
+
+
+def list_damaged(body, query):
+    return 200, [book_json(b) for b in models.damaged_books()]
+
+
 def create_loan(body, query):
     day = parse_day((body or {}).get("on"))
     if day is None:
@@ -250,6 +265,8 @@ def create_loan(body, query):
         return 404, {"error": "no such member"}
     if models.find_book(book_id).reference:
         return 409, {"error": "the book stays in the library"}
+    if models.find_book(book_id).damage:
+        return 409, {"error": "the book is damaged"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
     loan = models.lend(book_id, member_id)
@@ -260,12 +277,20 @@ def create_loan(body, query):
 def create_return(body, query):
     body = body or {}
     book_id = body.get("book_id")
+    damage = body.get("damage")
+    if damage is not None:
+        try:
+            damage = models.clean_damage(damage)
+        except ValueError as err:
+            return 400, {"error": str(err)}
     if book_id is None:
         return 400, {"error": "book_id is needed"}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
     loan = models.give_back(book_id)
     answer = loan_json(loan)
+    if damage is not None:
+        models.find_book(book_id).damage = damage
     return 200, answer
 
 
@@ -287,6 +312,8 @@ ROUTES = [
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", list_top),
     ("GET", "/authors", list_authors),
+    ("POST", "/books/repair", repair_book),
+    ("GET", "/books/damaged", list_damaged),
     ("GET", "/log", list_log),
     ("POST", "/log/clear", clear_log),
     ("POST", "/books/update", update_book),

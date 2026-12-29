@@ -23,6 +23,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /isbn`: the book with an ISBN.
 - `POST /books/rate`, `GET /books/top`: rate books; `GET /books?min_rating=` filters.
 - `GET /authors`: the authors; `GET /books` takes `q`, `sort`, `available` and `per_page`.
+- `GET /books/damaged`, `POST /books/repair`: the damaged books, and their repair.
 - `GET /log`, `POST /log/clear`: the library's log.
 - `POST /books/update`, `POST /books/remove`, `GET /books/removed`: change and remove books.
 
@@ -46,6 +47,8 @@ Run `python3 -m shelf.cli <command>`.
 - `top`: list the best rated books.
 - `search WORDS`: find books.
 - `authors`: list the authors.
+- `damaged`: list the damaged books.
+- `repair ID`: mark a book as repaired.
 - `log [KIND]`: what happened.
 - `clear-log`: empty the log.
 - `remove-book ID`: remove a book.
