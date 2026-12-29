@@ -17,3 +17,5 @@ MAX_NAME_LENGTH = 100
 MAX_LOANS = 3  # books one member may have out at a time
 LOAN_DAYS = 14
 MAX_RENEWALS = 2
+HISTORY_LIMIT = 50  # loans GET /history answers with, the latest
+POPULAR_COUNT = 3  # books GET /stats and the popular list name
