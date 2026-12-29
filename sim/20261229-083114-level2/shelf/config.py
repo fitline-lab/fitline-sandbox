@@ -6,6 +6,8 @@ PORT = 8080
 
 # Books
 PAGE_SIZE = 20
+MAX_TAG_LENGTH = 20
+MAX_TAGS = 5
 MAX_TITLE_LENGTH = 200
 
 # Members
