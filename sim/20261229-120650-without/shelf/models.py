@@ -27,6 +27,7 @@ class Book:
     author: str
     tags: list = field(default_factory=list)
     isbn: str | None = None
+    damage: str | None = None
 
 
 BOOKS = []
@@ -264,6 +265,11 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+def repair(book):
+    book.damage = None
+    return book
 
 
 @dataclass
