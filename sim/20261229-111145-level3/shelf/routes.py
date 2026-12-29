@@ -15,6 +15,7 @@ def book_json(book):
         "author": book.author,
         "reference": book.reference,
         "isbn": book.isbn,
+        "tags": list(book.tags),
     }
 
 
@@ -54,6 +55,8 @@ def list_books(body, query):
         books = models.search_books(query.get("q"), query.get("sort"), query.get("available"))
     except ValueError as err:
         return 400, {"error": str(err)}
+    if "tag" in query:
+        books = models.filter_tag(books, query["tag"])
     reference = query.get("reference")
     if reference is not None:
         if reference not in ("yes", "no"):
@@ -68,13 +71,35 @@ def list_authors(body, query):
     return 200, [{"author": a, "books": n} for a, n in models.authors()]
 
 
+def log_json(entry):
+    return {"number": entry.number, "what": entry.what}
+
+
+def list_log(body, query):
+    try:
+        entries = models.log_entries(query.get("kind"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, [log_json(e) for e in entries]
+
+
+def clear_log(body, query):
+    return 200, {"cleared": models.clear_log()}
+
+
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
+        book = models.add_book(
+            body.get("title"), body.get("author"), body.get("isbn"), tags=body.get("tags", [])
+        )
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
+
+
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": n} for tag, n in models.tag_counts()]
 
 
 def find_isbn(body, query):
@@ -184,6 +209,7 @@ def set_reference(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("GET", "/tags", list_tags),
     ("GET", "/isbn", find_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
@@ -192,6 +218,8 @@ ROUTES = [
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("GET", "/authors", list_authors),
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
     ("POST", "/returns", create_return),
     ("POST", "/books/reference", set_reference),
 ]

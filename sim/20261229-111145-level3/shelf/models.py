@@ -1,6 +1,6 @@
 """Data classes and the in-memory stores."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from shelf import config
 
@@ -15,19 +15,93 @@ def reset():
 
 
 @dataclass
+class LogEntry:
+    number: int
+    kind: str
+    what: str
+
+
+# The log: one entry for each thing done, oldest first in LOG.
+LOG_KINDS = ("books", "members", "loans")
+LOG = []
+STORES.append(LOG)
+
+
+class Numbers:
+    """The last log number handed out. Clearing the log does not reset it."""
+
+    def __init__(self):
+        self.last = 0
+
+    def clear(self):
+        self.last = 0
+
+    def next(self):
+        self.last += 1
+        return self.last
+
+
+LOG_NUMBERS = Numbers()
+STORES.append(LOG_NUMBERS)
+
+
+def record(kind, what):
+    """Add an entry to the log and keep only the newest config.LOG_LIMIT entries."""
+    LOG.append(LogEntry(LOG_NUMBERS.next(), kind, what))
+    excess = len(LOG) - config.LOG_LIMIT
+    if excess > 0:
+        del LOG[:excess]
+
+
+def log_entries(kind=None):
+    """The log entries, newest first; only those of kind when it is given.
+
+    Raise ValueError for a kind that is not books, members or loans.
+    """
+    if kind is not None and kind not in LOG_KINDS:
+        raise ValueError("kind must be books, members or loans")
+    return [e for e in reversed(LOG) if kind is None or e.kind == kind]
+
+
+def clear_log():
+    """Empty the log and return how many entries it had."""
+    count = len(LOG)
+    LOG.clear()
+    return count
+
+
+@dataclass
 class Book:
     id: int
     title: str
     author: str
     reference: bool = False
     isbn: str = None
+    tags: list = field(default_factory=list)
 
 
 BOOKS = []
 STORES.append(BOOKS)
 
 
-def add_book(title, author, isbn=None):
+def clean_tags(tags):
+    """Check a list of tags and return it cleaned: stripped, lower case, each tag once,
+    in the order first given."""
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    cleaned = []
+    for tag in tags:
+        tag = tag.strip().lower()
+        if not tag or any(ch.isspace() for ch in tag) or len(tag) > config.MAX_TAG_LENGTH:
+            raise ValueError("tags must be a list of words")
+        if tag not in cleaned:
+            cleaned.append(tag)
+    if len(cleaned) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return cleaned
+
+
+def add_book(title, author, isbn=None, tags=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
@@ -39,8 +113,10 @@ def add_book(title, author, isbn=None):
             raise ValueError("that is not an isbn")
         if any(b.isbn == isbn for b in BOOKS):
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn=isbn)
+    tags = clean_tags([] if tags is None else tags)
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=tags)
     BOOKS.append(book)
+    record("books", "added book %d" % book.id)
     return book
 
 
@@ -56,6 +132,26 @@ def find_book_by_isbn(isbn):
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
+
+
+def filter_tag(books, tag):
+    """The books, of those given, that have this tag, ignoring case."""
+    tag = tag.strip().lower()
+    return [b for b in books if tag in b.tags]
+
+
+def books_with_tag(tag):
+    """The books that have this tag, ignoring case."""
+    return filter_tag(BOOKS, tag)
+
+
+def tag_counts():
+    """[(tag, number of books)], the most used first, equal numbers by tag name."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
 REFERENCE_BOOKS = []
@@ -164,6 +260,7 @@ def add_member(name, email=None):
             raise ValueError("the email is taken")
     member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
+    record("members", "added member %d" % member.id)
     return member
 
 
@@ -213,6 +310,7 @@ def lend(book_id, member_id):
     """Lend a book and return the loan."""
     loan = Loan(book_id, member_id)
     LOANS.append(loan)
+    record("loans", "lent book %d to member %d" % (book_id, member_id))
     return loan
 
 
@@ -220,4 +318,5 @@ def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    record("loans", "book %d came back" % book_id)
     return loan
