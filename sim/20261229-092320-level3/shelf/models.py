@@ -57,6 +57,7 @@ def find_book(book_id):
 class Member:
     id: int
     name: str
+    email: str = None
     suspended: bool = False
 
 
@@ -64,14 +65,36 @@ MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def normalize_email(email):
+    email = email.strip().lower()
+    if (not email or email.count("@") != 1 or any(c.isspace() for c in email)
+            or not all(email.split("@")) or len(email) > config.MAX_EMAIL_LENGTH):
+        raise ValueError("that is not an email address")
+    return email
+
+
+def check_email(email, member=None):
+    email = normalize_email(email)
+    if any(m is not member and m.email == email for m in MEMBERS):
+        raise ValueError("the email is taken")
+    return email
+
+
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    if email is not None:
+        email = check_email(email)
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
+    return member
+
+
+def set_member_email(member, email):
+    member.email = check_email(email, member)
     return member
 
 
