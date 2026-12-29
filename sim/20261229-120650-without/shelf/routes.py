@@ -8,6 +8,7 @@ from shelf import config, models
 
 
 def book_json(book):
+    rating, count = models.rating_of(book.id)
     return {
         "id": book.id,
         "title": book.title,
@@ -15,6 +16,8 @@ def book_json(book):
         "available": not models.is_out(book.id),
         "tags": list(book.tags),
         "isbn": book.isbn,
+        "rating": rating,
+        "ratings": count,
         "damage": book.damage,
     }
 
@@ -59,6 +62,16 @@ def list_books(body, query):
         size = page_size(query)
     except ValueError as err:
         return 400, {"error": str(err)}
+    if "min_rating" in query:
+        try:
+            minimum = int(query["min_rating"])
+        except ValueError:
+            minimum = None
+        if not models.valid_stars(minimum):
+            message = "min_rating must be a number from 1 to %d" % config.MAX_STARS
+            return 400, {"error": message}
+        rated = [(b, models.rating_of(b.id)[0]) for b in books]
+        books = [b for b, rating in rated if rating is not None and rating >= minimum]
     if "tag" in query:
         tag = query["tag"].strip().lower()
         books = [b for b in books if tag in b.tags]
@@ -83,6 +96,17 @@ def create_book(body, query):
     return 201, book_json(book)
 
 
+def rate_book(body, query):
+    body = body or {}
+    try:
+        book = models.rate_book(body.get("id"), body.get("stars"))
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
 def update_book(body, query):
     body = body or {}
     book_id = body.get("id")
@@ -99,6 +123,10 @@ def update_book(body, query):
     except ValueError as err:
         return 400, {"error": str(err)}
     return 200, book_json(book)
+
+
+def top_books(body, query):
+    return 200, [book_json(b) for b in models.top_books()]
 
 
 def remove_book(body, query):
@@ -329,6 +357,8 @@ def cancel_hold(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("POST", "/books/rate", rate_book),
+    ("GET", "/books/top", top_books),
     ("POST", "/books/update", update_book),
     ("POST", "/books/remove", remove_book),
     ("GET", "/books/removed", list_removed),

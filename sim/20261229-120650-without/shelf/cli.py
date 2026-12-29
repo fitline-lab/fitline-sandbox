@@ -14,6 +14,9 @@ def print_books(books, out):
             line += " [%s]" % ", ".join(book.tags)
         if models.is_out(book.id):
             line += " (out)"
+        rating, _ = models.rating_of(book.id)
+        if rating is not None:
+            line += " *%.1f" % rating
         print(line, file=out)
 
 
@@ -46,6 +49,33 @@ def books_command(args, out):
         return 1
     if tag is not None:
         books = [b for b in books if tag in b.tags]
+    print_books(books, out)
+
+
+def rate_command(args, out):
+    words = list(args) + ["", ""]
+    try:
+        book_id = int(words[0])
+    except ValueError:
+        book_id = None
+    try:
+        stars = int(words[1])
+    except ValueError:
+        stars = None
+    try:
+        book = models.rate_book(book_id, stars)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    rating, _ = models.rating_of(book.id)
+    print("book %d rated %.1f" % (book.id, rating), file=out)
+
+
+def top_command(args, out):
+    books = models.top_books()
+    if not books:
+        print("no rated books", file=out)
+        return
     print_books(books, out)
 
 
@@ -308,6 +338,8 @@ COMMANDS = {
     "remove-book": (remove_book_command, "remove a book: remove-book ID"),
     "rename-book": (rename_book_command, "change a book's title: rename-book ID TITLE..."),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "rate": (rate_command, "rate a book from 1 to 5 stars: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
     "overdue": (overdue_command, "list the loans overdue on DATE (default today): overdue [DATE]"),
     "renew": (renew_command, "renew a loan, moving its due day later: renew BOOK_ID"),
     "damaged": (damaged_command, "list damaged books"),
