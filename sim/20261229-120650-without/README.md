@@ -8,10 +8,13 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, a page at a time.
-- `POST /books`: add a book.
-- `POST /books/reference`: make a book a reference book or make it lendable.
+- `GET /books`: the books, a page at a time. Query values: `q=TEXT` (title or
+  author contains TEXT), `sort=title|author`, `available=yes|no`,
+  `reference=yes|no`, `per_page=N` (1 to 50), `page=N`. Each book has
+  `available` and `reference`.
+- `GET /authors`: the authors, each with its number of books.
 - `POST /books`: add a book, optionally with an ISBN.
+- `POST /books/reference`: make a book a reference book or make it lendable.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members.
 - `GET /tags`: the tags in use, each with the number of books that have it.
@@ -26,7 +29,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books [--tag WORD]`: list the books, or only those with the tag.
+- `books [--sort title|author] [--available] [--tag WORD]`: list the books.
+- `search WORDS...`: find the books whose title or author contains the words.
+- `authors`: list the authors and how many books each has.
 - `tags`: list the tags, each with the number of books that have it.
 - `members`: list the members.
 - `loans`: list the books that are out.
