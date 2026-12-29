@@ -25,7 +25,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /payments`: take `amount` cents off what a member owes, with `{"member_id", "amount"}`.
 - `GET /fines`: the members who owe money, the most first.
 - `GET /authors`: the authors, with the number of books of each.
-- `POST /returns`: take a book back.
+- `GET /history`: the loans made, latest first, at most `HISTORY_LIMIT`; `?member_id=N` and `?book_id=N` filter. `returned` is null while the book is out.
+- `GET /stats`: the numbers of books, members, books out and returns, and `popular`: the `POPULAR_COUNT` books lent most often.
 - `GET /log`: the log, newest first; `?kind=books|members|loans` for one kind.
 - `POST /log/clear`: empty the log; answers `{"cleared": n}`.
 - `POST /books/reference`: make a book a reference book or make it lendable.
@@ -47,6 +48,8 @@ Run `python3 -m shelf.cli <command>`.
 - `loans`: list the books that are out.
 - `overdue [DATE]`: list the overdue loans (DATE is today by default).
 - `renew BOOK_ID`: renew a loan and print its new due day.
+- `history MEMBER_ID`: list the loans of a member, latest first.
+- `stats`: show the numbers of books, members, loans and returns.
 - `fines`: list the members who owe money, the most first.
 - `pay MEMBER_ID AMOUNT`: take money off what a member owes.
 - `tags`: list the tags with the number of books that have each.
