@@ -21,4 +21,6 @@ MAX_HOLDS = 3  # books one member may wait for at once
 MAX_EMAIL_LENGTH = 100
 
 # Loans
+LOAN_DAYS = 14
+MAX_RENEWALS = 2
 MAX_LOANS = 3  # books one member may have out at once
