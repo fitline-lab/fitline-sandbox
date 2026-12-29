@@ -3,11 +3,14 @@
 import sys
 
 from shelf import models
+from shelf import routes
 
 
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.reference:
+            line += " (reference)"
         print(line, file=out)
 
 
@@ -25,6 +28,41 @@ def members_command(args, out):
 def loans_command(args, out):
     for loan in models.LOANS:
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
+
+
+def references_command(args, out):
+    if not models.REFERENCE_BOOKS:
+        print("no reference books", file=out)
+    else:
+        print_books(models.REFERENCE_BOOKS, out)
+
+
+def reference_command(args, out):
+    value = args[0] if args else None
+    try:
+        value = int(value) if value is not None else None
+    except ValueError:
+        pass
+    status, data = routes.set_book_reference({"id": value}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("book %d stays in the library" % value, file=out)
+
+
+def unreference_command(args, out):
+    value = args[0] if args else None
+    try:
+        value = int(value) if value is not None else None
+    except ValueError:
+        pass
+    status, data = routes.set_book_reference(
+        {"id": value, "reference": False}, {}
+    )
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("book %d can be lent" % value, file=out)
 
 
 def add_book_command(args, out):
@@ -54,6 +92,9 @@ COMMANDS = {
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "reference": (reference_command, "keep a book in the library: reference ID"),
+    "unreference": (unreference_command, "make a book lendable: unreference ID"),
+    "references": (references_command, "list the reference books"),
 }
 
 
