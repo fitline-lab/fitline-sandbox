@@ -1,6 +1,6 @@
 """Data classes and the in-memory stores."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from shelf import config
 
@@ -19,15 +19,32 @@ class Book:
     id: int
     title: str
     author: str
-    reference: bool = False
     isbn: str = None
+    tags: list = field(default_factory=list)
 
 
 BOOKS = []
 STORES.append(BOOKS)
 
 
-def add_book(title, author, isbn=None):
+def clean_tags(tags):
+    """Check a list of tags and return it cleaned: stripped, lower case, each tag once,
+    in the order first given."""
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    cleaned = []
+    for tag in tags:
+        tag = tag.strip().lower()
+        if not tag or any(ch.isspace() for ch in tag) or len(tag) > config.MAX_TAG_LENGTH:
+            raise ValueError("tags must be a list of words")
+        if tag not in cleaned:
+            cleaned.append(tag)
+    if len(cleaned) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return cleaned
+
+
+def add_book(title, author, isbn=None, tags=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
@@ -39,7 +56,8 @@ def add_book(title, author, isbn=None):
             raise ValueError("that is not an isbn")
         if any(b.isbn == isbn for b in BOOKS):
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn=isbn)
+    tags = clean_tags([] if tags is None else tags)
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=tags)
     BOOKS.append(book)
     return book
 
@@ -58,24 +76,24 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
-REFERENCE_BOOKS = []
-STORES.append(REFERENCE_BOOKS)
+def filter_tag(books, tag):
+    """The books, of those given, that have this tag, ignoring case."""
+    tag = tag.strip().lower()
+    return [b for b in books if tag in b.tags]
 
 
-def set_reference(book, reference=True):
-    """Make a book a reference book, or make it lendable again."""
-    if reference:
-        if find_loan(book.id) is not None:
-            raise ValueError("the book is out")
-        if not book.reference and len(REFERENCE_BOOKS) >= config.MAX_REFERENCE_BOOKS:
-            raise ValueError("too many reference books")
-        if not book.reference:
-            book.reference = True
-            REFERENCE_BOOKS.append(book)
-    elif book.reference:
-        book.reference = False
-        REFERENCE_BOOKS.remove(book)
-    return book
+def books_with_tag(tag):
+    """The books that have this tag, ignoring case."""
+    return filter_tag(BOOKS, tag)
+
+
+def tag_counts():
+    """[(tag, number of books)], the most used first, equal numbers by tag name."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
 def is_out(book_id):
