@@ -7,12 +7,15 @@ from shelf import routes
 
 
 def book_line(book):
-    return "%d  %s, by %s" % (book.id, book.title, book.author)
+    line = "%d  %s, by %s" % (book.id, book.title, book.author)
+    if models.is_out(book.id):
+        line += " (out)"
+    return line
 
 
 def print_books(books, out):
     for book in books:
-        line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        line = book_line(book)
         if book.reference:
             line += " (reference)"
         print(line, file=out)
@@ -41,7 +44,7 @@ def rate_command(args, out):
 def print_rated_books(books, out):
     """Like print_books, with " *<rating>" after the line of a rated book."""
     for book in books:
-        line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        line = book_line(book)
         rating = models.average_rating(book.id)
         if rating is not None:
             line += " *%.1f" % rating
@@ -58,8 +61,35 @@ def top_command(args, out):
 
 
 def books_command(args, out):
-    books = list(models.BOOKS)
+    sort, available = None, None
+    args = list(args)
+    while args:
+        word = args.pop(0)
+        if word == "--sort":
+            sort = args.pop(0) if args else ""
+        elif word == "--available":
+            available = "yes"
+        else:
+            print("unknown option: %s" % word, file=out)
+            return 1
+    try:
+        books = models.find_books(sort=sort, available=available)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
     print_rated_books(books, out)
+
+
+def search_command(args, out):
+    books = models.find_books(q=" ".join(args))
+    if not books:
+        print("no books found", file=out)
+    print_books(books, out)
+
+
+def authors_command(args, out):
+    for name, count in models.authors():
+        print("%s  %d" % (name, count), file=out)
 
 
 def members_command(args, out):
@@ -195,7 +225,9 @@ def email_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books"),
+    "books": (books_command, "list the books: books [--sort title|author] [--available]"),
+    "search": (search_command, "find the books whose title or author has WORDS: search WORDS..."),
+    "authors": (authors_command, "list the authors and their number of books"),
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
     "top": (top_command, "list the best rated books"),
     "members": (members_command, "list the members"),

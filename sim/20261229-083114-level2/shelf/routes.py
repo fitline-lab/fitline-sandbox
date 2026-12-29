@@ -29,6 +29,7 @@ def book_json(book):
         "rating": models.average_rating(book.id),
         "ratings": models.rating_count(book.id),
         "id": book.id,
+        "available": not models.is_out(book.id),
         "title": book.title,
         "author": book.author,
         "isbn": book.isbn,
@@ -63,7 +64,20 @@ def parse_stars(text):
 
 
 def list_books(body, query):
-    books = list(models.BOOKS)
+    if "per_page" in query:
+        try:
+            per_page = int(query["per_page"])
+        except ValueError:
+            per_page = 0
+        if not 1 <= per_page <= config.MAX_PAGE_SIZE:
+            message = "per_page must be a number from 1 to %d" % config.MAX_PAGE_SIZE
+            return 400, {"error": message}
+    else:
+        per_page = config.PAGE_SIZE
+    try:
+        books = models.find_books(query.get("q"), query.get("sort"), query.get("available"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
     reference = query.get("reference")
     if reference is not None:
         if reference not in ("yes", "no"):
@@ -78,8 +92,12 @@ def list_books(body, query):
                  if models.average_rating(b.id) is not None
                  and models.average_rating(b.id) >= min_rating]
     page = max(int(query.get("page", "1")), 1)
-    start = (page - 1) * config.PAGE_SIZE
-    return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+    start = (page - 1) * per_page
+    return 200, [book_json(b) for b in books[start:start + per_page]]
+
+
+def list_authors(body, query):
+    return 200, [{"author": name, "books": count} for name, count in models.authors()]
 
 
 def create_book(body, query):
@@ -209,5 +227,6 @@ ROUTES = [
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
     ("POST", "/books/reference", set_reference),
+    ("GET", "/authors", list_authors),
     ("POST", "/members/suspend", suspend_member),
 ]
