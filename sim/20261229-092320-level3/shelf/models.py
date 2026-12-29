@@ -1,6 +1,7 @@
 """Data classes and the in-memory stores."""
 
-from dataclasses import dataclass
+import datetime
+from dataclasses import dataclass, field
 
 from shelf import config
 
@@ -21,6 +22,7 @@ class Book:
     author: str
     isbn: str = None
     damage: str = None
+    tags: list = field(default_factory=list)
 
 
 BOOKS = []
@@ -33,8 +35,31 @@ def normalize_isbn(isbn):
     return isbn.replace("-", "").replace(" ", "")
 
 
-def add_book(title, author, isbn=None):
-    """Add a book and return it."""
+def normalize_tag(word):
+    """A tag as it is compared and stored: stripped and in lower case."""
+    return word.strip().lower()
+
+
+def clean_tags(tags):
+    """Check a list of tags and return it normalized, each tag once, in order first given."""
+    if not isinstance(tags, list):
+        raise ValueError("tags must be a list of words")
+    words = []
+    for tag in tags:
+        if not isinstance(tag, str):
+            raise ValueError("tags must be a list of words")
+        word = normalize_tag(tag)
+        if not word or len(word) > config.MAX_TAG_LENGTH or any(c.isspace() for c in word):
+            raise ValueError("tags must be a list of words")
+        if word not in words:
+            words.append(word)
+    if len(words) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return words
+
+
+def add_book(title, author, isbn=None, tags=None):
+    """Add a book and return it. tags is a list of words, or None for no tags."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
@@ -44,7 +69,8 @@ def add_book(title, author, isbn=None):
         raise ValueError("that is not an isbn")
     if isbn is not None and any(book.isbn == isbn for book in BOOKS):
         raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn, None)
+    words = clean_tags([] if tags is None else tags)
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=words)
     BOOKS.append(book)
     return book
 
@@ -52,6 +78,21 @@ def add_book(title, author, isbn=None):
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
+
+
+def books_with_tag(word):
+    """The books that have this tag, ignoring case."""
+    tag = normalize_tag(word)
+    return [b for b in BOOKS if tag in b.tags]
+
+
+def tag_counts():
+    """(tag, number of books) for each tag in use: the most used first, equal numbers by name."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
 @dataclass
@@ -102,6 +143,30 @@ def set_member_email(member, email):
 def find_member(member_id):
     """The member with this id, or None."""
     return next((m for m in MEMBERS if m.id == member_id), None)
+
+
+DATE_FORMAT = "%Y-%m-%d"
+DATE_MESSAGE = "on must be a date, YYYY-MM-DD"
+
+
+def parse_date(text):
+    """The date for text YYYY-MM-DD, as a datetime.date. ValueError otherwise."""
+    if not isinstance(text, str) or len(text) != 10:
+        raise ValueError(DATE_MESSAGE)
+    try:
+        return datetime.datetime.strptime(text, DATE_FORMAT).date()
+    except ValueError:
+        raise ValueError(DATE_MESSAGE) from None
+
+
+def format_date(day):
+    """The text YYYY-MM-DD for a datetime.date."""
+    return day.strftime(DATE_FORMAT)
+
+
+def today():
+    """Today's date as a datetime.date."""
+    return datetime.date.today()
 
 
 def set_suspended(member_id, suspended=True):
@@ -157,6 +222,9 @@ def cancel_hold(book_id, member_id):
 class Loan:
     book_id: int
     member_id: int
+    lent: str = ""
+    due: str = ""
+    renewals: int = 0
 
 
 LOANS = []
@@ -173,11 +241,47 @@ def loans_of(member_id):
     return sum(1 for l in LOANS if l.member_id == member_id)
 
 
-def lend(book_id, member_id):
-    """Lend a book and return the loan."""
-    loan = Loan(book_id, member_id)
+def lend(book_id, member_id, on=None):
+    """Lend a book and return the loan. on is the day lent (text); today by default.
+
+    The text on must already be a valid date (see parse_date).
+    """
+    lent = parse_date(on) if on is not None else today()
+    due = lent + datetime.timedelta(days=config.LOAN_DAYS)
+    loan = Loan(book_id, member_id, format_date(lent), format_date(due), 0)
     LOANS.append(loan)
     return loan
+
+
+def renew(book_id):
+    """Move the due day of the book's loan LOAN_DAYS later and return the loan.
+
+    LookupError when the book is not out; ValueError when no renewals are left.
+    """
+    loan = find_loan(book_id)
+    if loan is None:
+        raise LookupError("the book is not out")
+    if loan.renewals >= config.MAX_RENEWALS:
+        raise ValueError("no renewals left")
+    due = parse_date(loan.due) + datetime.timedelta(days=config.LOAN_DAYS)
+    loan.due = format_date(due)
+    loan.renewals += 1
+    return loan
+
+
+def overdue(on=None):
+    """The loans whose due day is earlier than on (text; today by default), earliest due first.
+
+    Each is returned as a (loan, days_late) pair.
+    """
+    day = parse_date(on) if on is not None else today()
+    late = []
+    for loan in LOANS:
+        due = parse_date(loan.due)
+        if due < day:
+            late.append((loan, (day - due).days))
+    late.sort(key=lambda pair: pair[0].due)
+    return late
 
 
 def give_back(book_id):
@@ -192,12 +296,13 @@ def is_out(book_id):
     return find_loan(book_id) is not None
 
 
-def search_books(text=None, sort=None, available=None):
+def search_books(text=None, sort=None, available=None, tag=None):
     """The books that match, in the order asked for.
 
     text: only books whose title or author contains it, ignoring case.
     sort: "title" or "author", ignoring case; equal ones by id. None keeps id order.
     available: "yes" for books not lent, "no" for books lent. None for all.
+    tag: only books with this tag, ignoring case. None for all.
     Raise ValueError for a bad sort or available.
     """
     if sort not in (None, "title", "author"):
@@ -209,6 +314,9 @@ def search_books(text=None, sort=None, available=None):
         needle = text.lower()
         books = [b for b in books
                  if needle in b.title.lower() or needle in b.author.lower()]
+    if tag is not None:
+        wanted = normalize_tag(tag)
+        books = [b for b in books if wanted in b.tags]
     if available is not None:
         books = [b for b in books if (not is_out(b.id)) == (available == "yes")]
     if sort is not None:

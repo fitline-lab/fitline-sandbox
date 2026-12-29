@@ -12,11 +12,13 @@ def print_books(books, out):
             line += " (damaged)"
         if models.is_out(book.id):
             line += " (out)"
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
         print(line, file=out)
 
 
 def books_command(args, out):
-    sort, available = None, None
+    sort, available, tag = None, None, None
     args = list(args)
     i = 0
     while i < len(args):
@@ -26,15 +28,23 @@ def books_command(args, out):
         elif args[i] == "--available":
             available = "yes"
             i += 1
+        elif args[i] == "--tag" and i + 1 < len(args):
+            tag = args[i + 1]
+            i += 2
         else:
             print("unknown option: %s" % args[i], file=out)
             return 1
     try:
-        books = models.search_books(sort=sort, available=available)
+        books = models.search_books(sort=sort, available=available, tag=tag)
     except ValueError as err:
         print(str(err), file=out)
         return 1
     print_books(books, out)
+
+
+def tags_command(args, out):
+    for tag, n in models.tag_counts():
+        print("%s  %d" % (tag, n), file=out)
 
 
 def damaged_command(args, out):
@@ -120,15 +130,19 @@ def loans_command(args, out):
 
 
 def add_book_command(args, out):
-    words = list(args)
+    words, tags = [], []
     isbn = None
-    if "--isbn" in words:
-        pos = words.index("--isbn")
-        isbn = words[pos + 1] if pos + 1 < len(words) else ""
-        del words[pos:pos + 2]
+    rest = iter(args)
+    for word in rest:
+        if word == "--tag":
+            tags.append(next(rest, ""))  # a missing value is an empty tag, which is refused
+        elif word == "--isbn":
+            isbn = next(rest, "")  # a missing value is not an isbn, which is refused
+        else:
+            words.append(word)
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, isbn)
+        book = models.add_book(title, author, isbn, tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -186,6 +200,37 @@ def hold_command(args, out):
     print("hold %d" % data["position"], file=out)
 
 
+def overdue_command(args, out):
+    try:
+        found = models.overdue(args[0] if args else None)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    if not found:
+        print("nothing is overdue", file=out)
+        return 0
+    for loan, days_late in found:
+        print("book %d  member %d  due %s  %d days late"
+              % (loan.book_id, loan.member_id, loan.due, days_late), file=out)
+
+
+def renew_command(args, out):
+    if not args:
+        print("usage: renew BOOK_ID", file=out)
+        return 1
+    try:
+        book_id = int(args[0])
+    except ValueError:
+        print("the book id is a number", file=out)
+        return 1
+    try:
+        loan = models.renew(book_id)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("due %s" % loan.due, file=out)
+
+
 def email_command(args, out):
     try:
         member = models.find_member(int(args[0]))
@@ -204,16 +249,19 @@ def email_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books: books [--sort title|author] [--available]"),
+    "books": (books_command, "list the books: books [--sort title|author] [--available] [--tag WORD]"),
     "damaged": (damaged_command, "list damaged books"),
     "repair": (repair_command, "repair a book: repair ID"),
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
+    "tags": (tags_command, "list the tags and how many books have each"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
+    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD, default today"),
+    "renew": (renew_command, "renew a loan for more days: renew BOOK_ID"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
