@@ -63,6 +63,7 @@ class Book:
     title: str
     author: str
     isbn: str | None = None
+    damage: str | None = None
     reference: bool = False
     tags: list = field(default_factory=list)
 
