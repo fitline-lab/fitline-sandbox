@@ -5,12 +5,16 @@ import sys
 from shelf import models
 
 
+def reference_label(book, line):
+    if book.reference:
+        line += " (reference)"
+    return line
+
+
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
-        if book.reference:
-            line += " (reference)"
-        print(line, file=out)
+        print(reference_label(book, line), file=out)
 
 
 def books_command(args, out):
@@ -136,11 +140,11 @@ COMMANDS = {
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
-    "reference": (reference_command, "make a book reference: reference ID"),
-    "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "reference": (reference_command, "make a book reference: reference ID"),
+    "unreference": (unreference_command, "make a book lendable: unreference ID"),
 }
 
 
