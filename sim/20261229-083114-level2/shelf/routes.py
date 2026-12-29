@@ -40,6 +40,26 @@ def top_books(body, query):
     return 200, [book_json(b) for b in rated[:config.TOP_COUNT]]
 
 
+def log_json(entry):
+    return {
+        "number": entry.number,
+        "what": entry.what,
+    }
+
+
+def list_log(body, query):
+    kind = None
+    if "kind" in query:
+        kind = query["kind"]
+        if kind not in models.LOG_KINDS:
+            return 400, {"error": "kind must be books, members or loans"}
+    return 200, [log_json(e) for e in models.log_entries(kind)]
+
+
+def clear_log(body, query):
+    return 200, {"cleared": models.clear_log()}
+
+
 def book_json(book):
     return {
         "rating": models.average_rating(book.id),
@@ -371,6 +391,8 @@ def list_overdue(body, query):
 
 # The route table: (method, path, handler).
 ROUTES = [
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
     ("GET", "/books", list_books),
     ("GET", "/books/top", top_books),
     ("POST", "/books/rate", rate_book),
