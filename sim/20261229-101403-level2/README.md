@@ -10,7 +10,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 - `GET /books`: the books, a page at a time. Query values, which combine:
   `q=TEXT` (title or author contains TEXT), `sort=title` or `sort=author`,
-  `available=yes` or `available=no`, `per_page=N` (1 to 50), `tag=WORD` (only the books with that tag).
+  `available=yes` or `available=no`, `per_page=N` (1 to 50), `tag=WORD` (only the books with that tag),
+  `min_rating=N` (rated N or more).
 - `GET /authors`: the authors, with the number of books of each.
 - `POST /books`: add a book. `tags` is an optional list of words.
 - `GET /tags`: the tags in use, with how many books have each.
@@ -24,6 +25,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book. An optional `on` (YYYY-MM-DD) is the day it is lent, today by default.
 - `POST /returns`: take a book back. An optional `on` (YYYY-MM-DD) is the day it comes back, today by default. The answer has `fine` (cents, `FINE_PER_DAY` per late day, at most `MAX_FINE`), which the member owes.
+- `POST /books/rate`: rate a book with `{"id", "stars"}`, a whole number from 1 to 5.
+- `GET /books/top`: the best rated books, highest rating first.
 - `GET /history`: the loans made, latest first, with `book_id`, `member_id`, `lent` and `returned` (null while out). Query values: `member_id=N`, `book_id=N`. At most `HISTORY_LIMIT` entries.
 - `GET /stats`: the numbers of books, members, books out now (`loans`) and returns, and `popular`, the books lent most often.
 - `POST /loans/renew`: renew a loan, moving its due day `LOAN_DAYS` later.
@@ -55,6 +58,8 @@ Run `python3 -m shelf.cli <command>`.
 - `pay MEMBER_ID AMOUNT`: pay part of what a member owes, AMOUNT in cents.
 - `add-member NAME`: add a member.
  - `email MEMBER_ID ADDRESS`: set a member's email address.
+- `rate BOOK_ID STARS`: rate a book from 1 to 5 stars.
+- `top`: list the top rated books.
 - `suspend ID`: suspend a member so they cannot borrow.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.

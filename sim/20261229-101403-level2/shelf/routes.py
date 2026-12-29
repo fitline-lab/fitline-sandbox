@@ -8,7 +8,10 @@ from shelf import config, models
 
 
 def book_json(book):
+    rating, count = models.rating_of(book)
     return {
+        "rating": rating,
+        "ratings": count,
         "id": book.id,
         "available": not models.book_is_out(book),
         "title": book.title,
@@ -17,6 +20,15 @@ def book_json(book):
         "isbn": book.isbn,
         "tags": list(book.tags),
     }
+
+
+def stars_from_text(text):
+    """The whole number from 1 to config.MAX_STARS that text holds, or None."""
+    try:
+        value = int(text)
+    except ValueError:
+        return None
+    return value if models.valid_stars(value) else None
 
 
 def member_json(member):
@@ -71,6 +83,12 @@ def list_books(body, query):
         books = [book for book in books if not book.reference]
     elif reference is not None:
         return 400, {"error": "reference must be yes or no"}
+    if "min_rating" in query:
+        minimum = stars_from_text(query["min_rating"])
+        if minimum is None:
+            return 400, {"error": "min_rating must be a number from 1 to %d" % config.MAX_STARS}
+        books = [b for b in books if models.rating_of(b)[0] is not None
+                 and models.rating_of(b)[0] >= minimum]
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * per_page
     return 200, [book_json(b) for b in books[start:start + per_page]]
@@ -91,6 +109,21 @@ def create_book(body, query):
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
+
+
+def rate_book(body, query):
+    body = body or {}
+    try:
+        book = models.rate_book(body.get("id"), body.get("stars"))
+    except models.NotFound as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def top_books(body, query):
+    return 200, [book_json(b) for b in models.top_books()]
 
 
 def list_tags(body, query):
@@ -351,6 +384,8 @@ def show_stats(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("POST", "/books/rate", rate_book),
+    ("GET", "/books/top", top_books),
     ("GET", "/tags", list_tags),
     ("POST", "/books/reference", set_book_reference),
     ("GET", "/isbn", find_book_by_isbn),
