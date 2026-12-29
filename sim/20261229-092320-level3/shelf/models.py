@@ -19,11 +19,18 @@ class Book:
     id: int
     title: str
     author: str
+    isbn: str = None
     tags: list = field(default_factory=list)
 
 
 BOOKS = []
 STORES.append(BOOKS)
+
+
+def normalize_isbn(isbn):
+    if isbn is None:
+        return None
+    return isbn.replace("-", "").replace(" ", "")
 
 
 def normalize_tag(word):
@@ -49,14 +56,19 @@ def clean_tags(tags):
     return words
 
 
-def add_book(title, author, tags=None):
+def add_book(title, author, isbn=None, tags=None):
     """Add a book and return it. tags is a list of words, or None for no tags."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
+    isbn = normalize_isbn(isbn)
+    if isbn is not None and (not isbn.isdigit() or len(isbn) not in config.ISBN_LENGTHS):
+        raise ValueError("that is not an isbn")
+    if isbn is not None and any(book.isbn == isbn for book in BOOKS):
+        raise ValueError("the isbn is taken")
     words = clean_tags([] if tags is None else tags)
-    book = Book(len(BOOKS) + 1, title, author, words)
+    book = Book(len(BOOKS) + 1, title, author, isbn, words)
     BOOKS.append(book)
     return book
 
