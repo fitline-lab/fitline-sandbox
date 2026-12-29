@@ -2,7 +2,7 @@
 
 import sys
 
-from shelf import models
+from shelf import models, routes
 
 
 def print_books(books, out):
@@ -257,7 +257,6 @@ def reference_command(args, out):
 def unreference_command(args, out):
     return change_reference_command(args, out, False)
 
-
 def overdue_command(args, out):
     try:
         found = models.overdue(args[0] if args else None)
@@ -305,6 +304,33 @@ def email_command(args, out):
     print("member %d has email %s" % (member.id, member.email), file=out)
 
 
+def holds_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        book_id = None
+    if book_id is None or models.find_book(book_id) is None:
+        print("no such book", file=out)
+        return 1
+    queue = models.holds_on(book_id)
+    if not queue:
+        print("no holds", file=out)
+    for position, hold in enumerate(queue, 1):
+        print("%d  member %d" % (position, hold.member_id), file=out)
+
+
+def hold_command(args, out):
+    try:
+        body = {"book_id": int(args[0]), "member_id": int(args[1])}
+    except (IndexError, ValueError):
+        body = {}
+    status, data = routes.create_hold(body, {})
+    if status != 201:
+        print(data["error"], file=out)
+        return 1
+    print("hold %d" % data["position"], file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "references": (references_command, "list the reference books"),
@@ -331,6 +357,8 @@ COMMANDS = {
     "suspended": (suspended_command, "list the suspended members"),
     "reference": (reference_command, "make a book reference: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
+    "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
+    "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
 }
 
 

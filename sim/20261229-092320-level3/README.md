@@ -34,6 +34,10 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /returns`: take a book back.
 - `POST /books/reference`: make a book reference-only or lendable.
 - `GET /books?reference=yes|no`: filter reference-only or lendable books.
+- `POST /returns`: take a book back (the answer has `next_member`, the first in the queue or null).
+- `GET /holds?book_id=N`: the queue of holds on a book, oldest first.
+- `POST /holds`: wait for a book that is out (`{"book_id", "member_id"}`).
+- `POST /holds/cancel`: give up a hold (`{"book_id", "member_id"}`).
 
 ## Commands
 
@@ -63,6 +67,8 @@ Run `python3 -m shelf.cli <command>`.
 - `references`: list the reference books.
 - `reference ID`: make a book reference-only.
 - `unreference ID`: make a book lendable.
+- `holds BOOK_ID`: list the holds on a book, in queue order.
+- `hold BOOK_ID MEMBER_ID`: put a member on hold for a book.
 
 ## Tests
 
