@@ -3,6 +3,7 @@
 # Server
 HOST = "127.0.0.1"
 PORT = 8080
+LOG_LIMIT = 100
 
 # Books
 PAGE_SIZE = 20
@@ -18,3 +19,4 @@ MAX_NAME_LENGTH = 100
 MAX_EMAIL_LENGTH = 100
 
 # Loans
+MAX_LOANS = 3
