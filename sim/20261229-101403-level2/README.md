@@ -14,6 +14,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /authors`: the authors, with the number of books of each.
 - `POST /books`: add a book. `tags` is an optional list of words.
 - `GET /tags`: the tags in use, with how many books have each.
+- `POST /books/reference`: make a book reference-only or lendable again.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
@@ -37,6 +38,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 Run `python3 -m shelf.cli <command>`.
 
+- `reference ID`: keep a book in the library.
+- `unreference ID`: make a book lendable again.
+- `references`: list the reference books.
 - `books`: list the books. Options: `--sort title|author`, `--available`, `--tag WORD`.
 - `search WORDS...`: list the books whose title or author contains the words.
 - `authors`: list the authors and their number of books.
