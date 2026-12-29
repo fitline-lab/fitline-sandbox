@@ -8,7 +8,10 @@ from shelf import config, models
 
 
 def book_json(book):
+    rating, count = models.rating_of(book.id)
     return {
+        "rating": rating,
+        "ratings": count,
         "id": book.id,
         "title": book.title,
         "author": book.author,
@@ -33,7 +36,33 @@ def list_books(body, query):
     books = list(models.BOOKS)
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * config.PAGE_SIZE
+    if "min_rating" in query:
+        try:
+            least = int(query["min_rating"])
+        except ValueError:
+            least = None
+        if not models.is_stars(least):
+            message = "min_rating must be a number from 1 to %d" % config.MAX_STARS
+            return 400, {"error": message}
+        books = [b for b in books if models.rating_of(b.id)[0] is not None
+                 and models.rating_of(b.id)[0] >= least]
     return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+
+
+def rate_book(body, query):
+    body = body or {}
+    book_id, stars = body.get("id"), body.get("stars")
+    if not models.is_stars(stars):
+        return 400, {"error": "stars must be a number from 1 to %d" % config.MAX_STARS}
+    book = models.find_book(book_id)
+    if book is None:
+        return 404, {"error": "no such book"}
+    models.add_rating(book.id, stars)
+    return 200, book_json(book)
+
+
+def top_books(body, query):
+    return 200, [book_json(b) for b in models.top_books()]
 
 
 def create_book(body, query):
@@ -96,6 +125,8 @@ ROUTES = [
     ("POST", "/books", create_book),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
+    ("POST", "/books/rate", rate_book),
+    ("GET", "/books/top", top_books),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),

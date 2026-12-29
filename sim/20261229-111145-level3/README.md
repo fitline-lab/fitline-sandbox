@@ -15,12 +15,17 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
+- `POST /books/rate`: rate a book from 1 to 5 stars, with `{"id", "stars"}`.
+- `GET /books/top`: the best rated books.
+- `GET /books?min_rating=N`: only the books rated N stars or more.
 
 ## Commands
 
 Run `python3 -m shelf.cli <command>`.
 
 - `books`: list the books.
+- `rate BOOK_ID STARS`: rate a book from 1 to 5 stars.
+- `top`: list the best rated books.
 - `members`: list the members.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR`: add a book.
