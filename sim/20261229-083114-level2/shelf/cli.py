@@ -19,8 +19,6 @@ def books_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
-        if member.suspended:
-            line += " (suspended)"
         print(line, file=out)
 
 
@@ -31,26 +29,13 @@ def loans_command(args, out):
 
 def add_book_command(args, out):
     words = list(args)
-    isbn = None
-    if "--isbn" in words:
-        at = words.index("--isbn")
-        isbn = words[at + 1] if at + 1 < len(words) else ""
-        words = words[:at]
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, isbn)
+        book = models.add_book(title, author)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
     print("added book %d" % book.id, file=out)
-
-
-def isbn_command(args, out):
-    book = models.find_isbn(args[0] if args else None)
-    if book is None:
-        print("no such book", file=out)
-        return 1
-    print_books([book], out)
 
 
 def add_member_command(args, out):
@@ -62,50 +47,13 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
-def set_suspended_command(args, out, suspended):
-    """Suspend or unsuspend the member named by the first argument."""
-    if not args:
-        print("id is needed", file=out)
-        return 1
-    try:
-        member = models.find_member(int(args[0]))
-    except ValueError:
-        member = None
-    if member is None:
-        print("no such member", file=out)
-        return 1
-    models.set_suspended(member, suspended)
-    if suspended:
-        print("member %d suspended" % member.id, file=out)
-    else:
-        print("member %d can borrow again" % member.id, file=out)
-
-
-def suspend_command(args, out):
-    return set_suspended_command(args, out, True)
-
-
-def unsuspend_command(args, out):
-    return set_suspended_command(args, out, False)
-
-
-def suspended_command(args, out):
-    for member in sorted(models.MEMBERS, key=lambda m: m.id):
-        if member.suspended:
-            print("%d  %s" % (member.id, member.name), file=out)
-
-
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
-    "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
+    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
-    "suspend": (suspend_command, "suspend a member: suspend ID"),
-    "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
-    "suspended": (suspended_command, "list the suspended members"),
 }
 
 
