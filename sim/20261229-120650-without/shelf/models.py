@@ -1,7 +1,7 @@
 """Data classes and the in-memory stores."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from shelf import config
@@ -44,6 +44,7 @@ class Book:
     id: int
     title: str
     author: str
+    tags: list = field(default_factory=list)
     isbn: str | None = None
 
 
@@ -51,25 +52,54 @@ BOOKS = []
 STORES.append(BOOKS)
 
 
+def normalize_tags(tags):
+    """Check a list of tags. Return it stripped, lower case, each tag once."""
+    if tags is None:
+        return []
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    result = []
+    for raw in tags:
+        tag = raw.strip().lower()
+        if (not tag or len(tag) > config.MAX_TAG_LENGTH
+                or any(c.isspace() for c in tag)):
+            raise ValueError("tags must be a list of words")
+        if tag not in result:
+            result.append(tag)
+    if len(result) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return result
+
+
 def normalize_isbn(isbn):
     return "".join(str(isbn).split()).replace("-", "")
 
 
-def add_book(title, author, isbn=None):
+def add_book(title, author, isbn=None, tags=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
+    tags = normalize_tags(tags)
     if isbn is not None:
         isbn = normalize_isbn(isbn)
         if not isbn.isdigit() or len(isbn) not in config.ISBN_LENGTHS:
             raise ValueError("that is not an isbn")
         if any(book.isbn == isbn for book in BOOKS):
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    book = Book(len(BOOKS) + 1, title, author, tags=tags, isbn=isbn)
     BOOKS.append(book)
     return book
+
+
+def tag_counts():
+    """(tag, books) for each tag in use: most used first, equal counts by name."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
 def find_book(book_id):

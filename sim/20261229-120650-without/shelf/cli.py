@@ -8,12 +8,26 @@ from shelf import models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
         print(line, file=out)
 
 
 def books_command(args, out):
     books = list(models.BOOKS)
+    if "--tag" in args:
+        i = args.index("--tag")
+        if i + 1 >= len(args):
+            print("usage: books [--tag WORD]", file=out)
+            return 2
+        tag = args[i + 1].strip().lower()
+        books = [b for b in books if tag in b.tags]
     print_books(books, out)
+
+
+def tags_command(args, out):
+    for tag, count in models.tag_counts():
+        print("%s  %d" % (tag, count), file=out)
 
 
 def members_command(args, out):
@@ -62,15 +76,25 @@ def loans_command(args, out):
 
 
 def add_book_command(args, out):
-    words = list(args)
+    words, tags = [], []
     isbn = None
-    if "--isbn" in words:
-        index = words.index("--isbn")
-        isbn = words[index + 1] if index + 1 < len(words) else ""
-        del words[index:index + 2]
+    args = list(args)
+    i = 0
+    while i < len(args):
+        if args[i] in ("--tag", "--isbn"):
+            # A missing value counts as empty, which is refused.
+            value = args[i + 1] if i + 1 < len(args) else ""
+            if args[i] == "--tag":
+                tags.append(value)
+            else:
+                isbn = value
+            i += 2
+        else:
+            words.append(args[i])
+            i += 1
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, isbn)
+        book = models.add_book(title, author, isbn, tags=tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -126,10 +150,14 @@ def renew_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books"),
+    "books": (books_command, "list the books: books [--tag WORD]"),
+    "tags": (tags_command, "list the tags with how many books have each"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
+    "add-book": (
+        add_book_command,
+        "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]",
+    ),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "overdue": (overdue_command, "list the loans overdue on DATE (default today): overdue [DATE]"),
