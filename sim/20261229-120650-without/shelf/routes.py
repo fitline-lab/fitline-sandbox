@@ -301,7 +301,7 @@ def create_return(body, query):
         if not 1 <= len(damage) <= config.MAX_DAMAGE_LENGTH:
             return 400, {"error": "damage must be a short text"}
     fine = models.fine_for(loan.due, on)
-    models.give_back(book_id)
+    loan = models.give_back(book_id, on)
     models.find_book(book_id).damage = damage
     if fine:
         models.add_fine(models.find_member(loan.member_id), fine)
@@ -326,6 +326,46 @@ def create_payment(body, query):
     except ValueError as err:
         return 400, {"error": str(err)}
     return 200, member_json(member)
+
+
+def history_json(loan):
+    return {
+        "book_id": loan.book_id,
+        "member_id": loan.member_id,
+        "lent": loan.lent,
+        "returned": loan.returned,
+    }
+
+
+def _number_query(query, key):
+    """The number in query[key], or None when the key is not there. Raises ValueError when it is not a number."""
+    if key not in query:
+        return None
+    return int(query[key])
+
+
+def list_history(body, query):
+    try:
+        member_id = _number_query(query, "member_id")
+        book_id = _number_query(query, "book_id")
+    except ValueError:
+        return 400, {"error": "member_id and book_id must be numbers"}
+    entries = models.history(member_id, book_id)
+    return 200, [history_json(l) for l in entries]
+
+
+def stats(body, query):
+    popular = [
+        {"book_id": book_id, "title": models.title_of(book_id), "loans": count}
+        for book_id, count in models.popular()
+    ]
+    return 200, {
+        "books": len(models.BOOKS),
+        "members": len(models.MEMBERS),
+        "loans": len(models.LOANS),
+        "returns": models.returns_count(),
+        "popular": popular,
+    }
 
 
 def list_log(body, query):
@@ -425,4 +465,6 @@ ROUTES = [
     ("POST", "/holds/cancel", cancel_hold),
     ("GET", "/fines", list_fines),
     ("POST", "/payments", create_payment),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", stats),
 ]

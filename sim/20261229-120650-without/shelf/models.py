@@ -267,10 +267,15 @@ class Loan:
     lent: str = ""  # YYYY-MM-DD
     due: str = ""  # YYYY-MM-DD
     renewals: int = 0
+    returned: str | None = None  # YYYY-MM-DD, set when the book comes back
 
 
 LOANS = []
 STORES.append(LOANS)
+
+# Every loan ever made, the oldest first. A returned loan stays here.
+HISTORY = []
+STORES.append(HISTORY)
 
 
 def find_loan(book_id):
@@ -291,6 +296,7 @@ def lend(book_id, member_id, on=None):
     lent = today_text() if on is None else on
     loan = Loan(book_id, member_id, lent, add_days(lent, config.LOAN_DAYS), 0)
     LOANS.append(loan)
+    HISTORY.append(loan)
     record("loans", "lent book %d to member %d" % (book_id, member_id))
     remove_hold(book_id, member_id)
     return loan
@@ -362,12 +368,45 @@ def authors():
     return sorted(counts.items(), key=lambda item: (item[0].lower(), item[0]))
 
 
-def give_back(book_id):
-    """End the book's loan and return it."""
+def give_back(book_id, on=None):
+    """End the book's loan and return it. on is the day returned (YYYY-MM-DD), today by default."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    loan.returned = today_text() if on is None else on
     record("loans", "book %d came back" % book_id)
     return loan
+
+
+def history(member_id=None, book_id=None):
+    """The loans made, latest first, only for the member and book given, at most config.HISTORY_LIMIT."""
+    entries = [l for l in HISTORY
+               if (member_id is None or l.member_id == member_id)
+               and (book_id is None or l.book_id == book_id)]
+    entries.reverse()
+    return entries[:config.HISTORY_LIMIT]
+
+
+def returns_count():
+    """How many loans have been returned so far."""
+    return sum(1 for l in HISTORY if l.returned is not None)
+
+
+def popular():
+    """(book id, loans) for the config.POPULAR_COUNT books lent most, most first, equal ones by id.
+
+    Only books lent at least once are counted.
+    """
+    counts = {}
+    for loan in HISTORY:
+        counts[loan.book_id] = counts.get(loan.book_id, 0) + 1
+    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    return ranked[:config.POPULAR_COUNT]
+
+
+def title_of(book_id):
+    """The title of a book on the shelf or among the removed books, or None."""
+    book = find_book(book_id) or next((b for b in REMOVED if b.id == book_id), None)
+    return book.title if book is not None else None
 
 
 def repair(book):
