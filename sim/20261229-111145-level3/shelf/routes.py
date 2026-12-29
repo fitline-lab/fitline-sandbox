@@ -14,7 +14,6 @@ def book_json(book):
         "title": book.title,
         "author": book.author,
         "isbn": book.isbn,
-        "tags": list(book.tags),
     }
 
 
@@ -44,6 +43,9 @@ def loan_json(loan):
     return {
         "book_id": loan.book_id,
         "member_id": loan.member_id,
+        "lent": loan.lent.isoformat(),
+        "due": loan.due.isoformat(),
+        "renewals": loan.renewals,
     }
 
 
@@ -53,8 +55,6 @@ def list_books(body, query):
         books = models.search_books(query.get("q"), query.get("sort"), query.get("available"))
     except ValueError as err:
         return 400, {"error": str(err)}
-    if "tag" in query:
-        books = models.filter_tag(books, query["tag"])
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * size
     return 200, [book_json(b) for b in books[start:start + size]]
@@ -67,16 +67,10 @@ def list_authors(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(
-            body.get("title"), body.get("author"), body.get("isbn"), tags=body.get("tags", [])
-        )
+        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
-
-
-def list_tags(body, query):
-    return 200, [{"tag": tag, "books": n} for tag, n in models.tag_counts()]
 
 
 def find_isbn(body, query):
@@ -124,6 +118,11 @@ def create_loan(body, query):
     book_id, member_id = body.get("book_id"), body.get("member_id")
     if book_id is None or member_id is None:
         return 400, {"error": "book_id and member_id are needed"}
+    on = body.get("on")
+    try:
+        lent = models.parse_date(on) if on is not None else None
+    except ValueError as err:
+        return 400, {"error": str(err)}
     if models.find_book(book_id) is None:
         return 404, {"error": "no such book"}
     member = models.find_member(member_id)
@@ -135,8 +134,36 @@ def create_loan(body, query):
         return 409, {"error": "the member is suspended"}
     if models.count_loans(member_id) >= config.MAX_LOANS:
         return 409, {"error": "the member has too many loans"}
-    loan = models.lend(book_id, member_id)
+    loan = models.lend(book_id, member_id, lent)
     return 201, loan_json(loan)
+
+
+def create_renewal(body, query):
+    body = body or {}
+    book_id = body.get("book_id")
+    if book_id is None:
+        return 400, {"error": "book_id is needed"}
+    try:
+        loan = models.renew(book_id)
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, loan_json(loan)
+
+
+def list_overdue(body, query):
+    on = query.get("on")
+    try:
+        on = models.parse_date(on) if on is not None else None
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    answer = []
+    for loan, days_late in models.overdue_loans(on):
+        item = loan_json(loan)
+        item["days_late"] = days_late
+        answer.append(item)
+    return 200, answer
 
 
 def create_return(body, query):
@@ -155,13 +182,14 @@ def create_return(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
-    ("GET", "/tags", list_tags),
     ("GET", "/isbn", find_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
     ("POST", "/members/suspend", create_suspend),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
+    ("POST", "/loans/renew", create_renewal),
+    ("GET", "/loans/overdue", list_overdue),
     ("GET", "/authors", list_authors),
     ("POST", "/returns", create_return),
 ]
