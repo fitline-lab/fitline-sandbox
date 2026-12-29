@@ -13,6 +13,8 @@ A small home library: books, members and loans. See `SPEC.md`.
   `available=yes|no` (not lent / lent), `per_page=N` (1 to 50), `page=N`.
 - `POST /books`: add a book.
 - `GET /authors`: the authors, with the number of books of each.
+- `GET /log`: the log, newest first. `kind=books|members|loans` keeps only that kind.
+- `POST /log/clear`: empty the log; answers the number of entries cleared.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
@@ -30,6 +32,8 @@ Run `python3 -m shelf.cli <command>`.
 - `authors`: list the authors and their number of books.
 - `members`: list the members.
 - `loans`: list the books that are out.
+- `log [books|members|loans]`: show the log, newest first.
+- `clear-log`: empty the log.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
