@@ -124,7 +124,7 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
-def change_book(book, changes):
+def books_with_tag(tag):
     """Change the title, author and/or tags of a book and return it.
 
     changes is a dict holding only the keys to change. Raise ValueError, with
@@ -153,11 +153,6 @@ def remove_book(book):
     REMOVED.insert(0, book)
     del REMOVED[config.KEEP_REMOVED:]
     return book
-
-
-def removed_books():
-    """The removed books, the latest removed first, at most KEEP_REMOVED of them."""
-    return REMOVED[:config.KEEP_REMOVED]
 
 
 def books_with_tag(tag):
@@ -213,6 +208,42 @@ def authors():
         names.setdefault(key, book.author)
         counts[key] = counts.get(key, 0) + 1
     return [(names[key], counts[key]) for key in sorted(counts)]
+
+
+def change_book(book, changes):
+    """Change the title, author and/or tags of a book and return it.
+
+    changes is a dict holding only the keys to change. Raise ValueError, with
+    the messages of POST /books, when a change is not allowed; then nothing changes.
+    """
+    if not changes:
+        raise ValueError("nothing to change")
+    title = changes.get("title", book.title)
+    author = changes.get("author", book.author)
+    if not title or not author:
+        raise ValueError("title and author are needed")
+    if len(title) > config.MAX_TITLE_LENGTH:
+        raise ValueError("the title is too long")
+    tags = normalize_tags(changes["tags"]) if "tags" in changes else book.tags
+    book.title, book.author, book.tags = title, author, tags
+    return book
+
+
+def remove_book(book):
+    """Take a book off the shelf and keep it in REMOVED. Raise ValueError when it is out."""
+    if find_loan(book.id) is not None:
+        raise ValueError("the book is out")
+    BOOKS.remove(book)
+    if book.reference:
+        REFERENCE_BOOKS.remove(book)
+    REMOVED.insert(0, book)
+    del REMOVED[config.KEEP_REMOVED:]
+    return book
+
+
+def removed_books():
+    """The removed books, the latest removed first, at most KEEP_REMOVED of them."""
+    return REMOVED[:config.KEEP_REMOVED]
 
 
 @dataclass
