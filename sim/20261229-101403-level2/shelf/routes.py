@@ -10,6 +10,7 @@ from shelf import config, models
 def book_json(book):
     return {
         "id": book.id,
+        "available": not models.book_is_out(book),
         "title": book.title,
         "author": book.author,
         "reference": book.reference,
@@ -21,6 +22,8 @@ def member_json(member):
     return {
         "id": member.id,
         "name": member.name,
+        "suspended": member.suspended,
+        "loans": len(models.loans_of(member.id)),
     }
 
 
@@ -35,7 +38,26 @@ def loan_json(loan):
 
 
 def list_books(body, query):
-    books = list(models.BOOKS)
+    sort = query.get("sort")
+    if sort not in (None, "title", "author"):
+        return 400, {"error": "sort must be title or author"}
+    available = query.get("available")
+    if available not in (None, "yes", "no"):
+        return 400, {"error": "available must be yes or no"}
+    per_page = config.PAGE_SIZE
+    if "per_page" in query:
+        try:
+            per_page = int(query["per_page"])
+        except ValueError:
+            per_page = 0
+        if not 1 <= per_page <= config.MAX_PAGE_SIZE:
+            return 400, {"error": "per_page must be a number from 1 to %d"
+                          % config.MAX_PAGE_SIZE}
+    books = models.select_books(
+        text=query.get("q"),
+        sort=sort,
+        available=None if available is None else available == "yes",
+    )
     reference = query.get("reference")
     if reference == "yes":
         books = [book for book in books if book.reference]
@@ -44,8 +66,13 @@ def list_books(body, query):
     elif reference is not None:
         return 400, {"error": "reference must be yes or no"}
     page = max(int(query.get("page", "1")), 1)
-    start = (page - 1) * config.PAGE_SIZE
-    return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+    start = (page - 1) * per_page
+    return 200, [book_json(b) for b in books[start:start + per_page]]
+
+
+def list_authors(body, query):
+    return 200, [{"author": author, "books": count}
+                 for author, count in models.authors()]
 
 
 def create_book(body, query):
@@ -80,6 +107,8 @@ def find_book_by_isbn(body, query):
 
 def list_members(body, query):
     members = list(models.MEMBERS)
+    if query.get("suspended") == "yes":
+        members = [m for m in members if m.suspended]
     return 200, [member_json(m) for m in members]
 
 
@@ -109,14 +138,31 @@ def create_loan(body, query):
             return 400, {"error": str(err)}
     if models.find_book(book_id) is None:
         return 404, {"error": "no such book"}
-    if models.find_member(member_id) is None:
+    member = models.find_member(member_id)
+    if member is None:
         return 404, {"error": "no such member"}
     if models.find_book(book_id).reference:
         return 409, {"error": "the book stays in the library"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
+    if member.suspended:
+        return 409, {"error": "the member is suspended"}
+    if len(models.loans_of(member_id)) >= config.MAX_LOANS:
+        return 409, {"error": "the member has too many loans"}
     loan = models.lend(book_id, member_id, lent)
     return 201, loan_json(loan)
+
+
+def suspend_member(body, query):
+    body = body or {}
+    member_id = body.get("id")
+    if member_id is None:
+        return 400, {"error": "id is needed"}
+    member = models.find_member(member_id)
+    if member is None:
+        return 404, {"error": "no such member"}
+    member.suspended = bool(body.get("suspended", True))
+    return 200, member_json(member)
 
 
 def create_return(body, query):
@@ -166,6 +212,8 @@ ROUTES = [
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
+    ("GET", "/authors", list_authors),
+    ("POST", "/members/suspend", suspend_member),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
