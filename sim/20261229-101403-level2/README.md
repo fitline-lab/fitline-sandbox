@@ -34,6 +34,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 Run `python3 -m shelf.cli <command>`.
 
+- `reference ID`: keep a book in the library.
+- `unreference ID`: make a book lendable again.
+- `references`: list the reference books.
 - `books`: list the books. Options: `--sort title|author`, `--available`.
 - `search WORDS...`: list the books whose title or author contains the words.
 - `authors`: list the authors and their number of books.
@@ -48,9 +51,6 @@ Run `python3 -m shelf.cli <command>`.
 - `suspended`: list the suspended members.
 - `overdue [DATE]`: list the loans past their due day, on DATE (YYYY-MM-DD, default today).
 - `renew BOOK_ID`: renew a loan, moving its due day `LOAN_DAYS` later.
-- `reference ID`: keep a book in the library.
-- `unreference ID`: make a book lendable again.
-- `references`: list the reference books.
 - `holds BOOK_ID`: list the holds on a book, the next first.
 - `hold BOOK_ID MEMBER_ID`: wait for a book that is out.
 
