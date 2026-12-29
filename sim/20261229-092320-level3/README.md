@@ -10,14 +10,19 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 - `GET /books`: the books, a page at a time. Query values, which may be combined:
   `q=TEXT` (title or author contains TEXT, ignoring case), `sort=title|author`,
-  `available=yes|no` (not lent / lent), `per_page=N` (1 to 50), `page=N`.
-- `POST /books`: add a book.
+  `available=yes|no` (not lent / lent), `tag=WORD` (only books with that tag, ignoring case),
+  `per_page=N` (1 to 50), `page=N`.
+- `POST /books`: add a book, with optional `"tags"` (a list of words).
+- `GET /tags`: each tag in use and the number of books with it.
+- `GET /books/damaged`: list damaged books.
+- `POST /books/repair`: repair a book.
 - `GET /authors`: the authors, with the number of books of each.
 - `GET /log`: the log, newest first. `kind=books|members|loans` keeps only that kind.
 - `POST /log/clear`: empty the log; answers the number of entries cleared.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
+- `POST /members/email`: set a member email address.
 - `POST /members/suspend`: suspend a member (`{"id", "suspended"}`; `suspended` defaults to true, false lifts the suspension).
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
@@ -27,16 +32,20 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books. `--sort title|author`, `--available` (only books not lent).
+- `books`: list the books. `--sort title|author`, `--available` (only books not lent), `--tag WORD` (only books with that tag).
+- `damaged`: list damaged books.
+- `repair ID`: repair a book.
 - `search WORDS...`: find the books whose title or author contains the words.
 - `authors`: list the authors and their number of books.
+- `tags`: list the tags and how many books have each.
 - `members`: list the members.
 - `loans`: list the books that are out.
 - `log [books|members|loans]`: show the log, newest first.
 - `clear-log`: empty the log.
-- `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
+- `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]`: add a book. `--isbn` sets its ISBN; each `--tag WORD` adds a tag.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
+- `email MEMBER_ID ADDRESS`: set a member email address.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.

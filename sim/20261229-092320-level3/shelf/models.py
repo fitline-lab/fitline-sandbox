@@ -1,6 +1,6 @@
 """Data classes and the in-memory stores."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from shelf import config
 
@@ -25,6 +25,8 @@ class Book:
     title: str
     author: str
     isbn: str = None
+    damage: str = None
+    tags: list = field(default_factory=list)
 
 
 BOOKS = []
@@ -37,8 +39,31 @@ def normalize_isbn(isbn):
     return isbn.replace("-", "").replace(" ", "")
 
 
-def add_book(title, author, isbn=None):
-    """Add a book and return it."""
+def normalize_tag(word):
+    """A tag as it is compared and stored: stripped and in lower case."""
+    return word.strip().lower()
+
+
+def clean_tags(tags):
+    """Check a list of tags and return it normalized, each tag once, in order first given."""
+    if not isinstance(tags, list):
+        raise ValueError("tags must be a list of words")
+    words = []
+    for tag in tags:
+        if not isinstance(tag, str):
+            raise ValueError("tags must be a list of words")
+        word = normalize_tag(tag)
+        if not word or len(word) > config.MAX_TAG_LENGTH or any(c.isspace() for c in word):
+            raise ValueError("tags must be a list of words")
+        if word not in words:
+            words.append(word)
+    if len(words) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return words
+
+
+def add_book(title, author, isbn=None, tags=None):
+    """Add a book and return it. tags is a list of words, or None for no tags."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
@@ -48,7 +73,8 @@ def add_book(title, author, isbn=None):
         raise ValueError("that is not an isbn")
     if isbn is not None and any(book.isbn == isbn for book in BOOKS):
         raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    words = clean_tags([] if tags is None else tags)
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=words)
     BOOKS.append(book)
     record("books", "added book %d" % book.id)
     return book
@@ -59,10 +85,26 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+def books_with_tag(word):
+    """The books that have this tag, ignoring case."""
+    tag = normalize_tag(word)
+    return [b for b in BOOKS if tag in b.tags]
+
+
+def tag_counts():
+    """(tag, number of books) for each tag in use: the most used first, equal numbers by name."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+
+
 @dataclass
 class Member:
     id: int
     name: str
+    email: str = None
     suspended: bool = False
 
 
@@ -70,15 +112,37 @@ MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def normalize_email(email):
+    email = email.strip().lower()
+    if (not email or email.count("@") != 1 or any(c.isspace() for c in email)
+            or not all(email.split("@")) or len(email) > config.MAX_EMAIL_LENGTH):
+        raise ValueError("that is not an email address")
+    return email
+
+
+def check_email(email, member=None):
+    email = normalize_email(email)
+    if any(m is not member and m.email == email for m in MEMBERS):
+        raise ValueError("the email is taken")
+    return email
+
+
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    if email is not None:
+        email = check_email(email)
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
     record("members", "added member %d" % member.id)
+    return member
+
+
+def set_member_email(member, email):
+    member.email = check_email(email, member)
     return member
 
 
@@ -136,12 +200,13 @@ def is_out(book_id):
     return find_loan(book_id) is not None
 
 
-def search_books(text=None, sort=None, available=None):
+def search_books(text=None, sort=None, available=None, tag=None):
     """The books that match, in the order asked for.
 
     text: only books whose title or author contains it, ignoring case.
     sort: "title" or "author", ignoring case; equal ones by id. None keeps id order.
     available: "yes" for books not lent, "no" for books lent. None for all.
+    tag: only books with this tag, ignoring case. None for all.
     Raise ValueError for a bad sort or available.
     """
     if sort not in (None, "title", "author"):
@@ -153,6 +218,9 @@ def search_books(text=None, sort=None, available=None):
         needle = text.lower()
         books = [b for b in books
                  if needle in b.title.lower() or needle in b.author.lower()]
+    if tag is not None:
+        wanted = normalize_tag(tag)
+        books = [b for b in books if wanted in b.tags]
     if available is not None:
         books = [b for b in books if (not is_out(b.id)) == (available == "yes")]
     if sort is not None:
