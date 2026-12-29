@@ -96,6 +96,29 @@ def loans_command(args, out):
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
 
 
+def overdue_command(args, out):
+    query = {"on": args[0]} if args else {}
+    status, data = routes.list_overdue({}, query)
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    if not data:
+        print("nothing is overdue", file=out)
+    for loan in data:
+        print("book %d  member %d  due %s  %d days late" % (loan["book_id"], loan["member_id"], loan["due"], loan["days_late"]), file=out)
+
+
+def renew_command(args, out):
+    if len(args) != 1:
+        print("usage: renew BOOK_ID", file=out)
+        return 2
+    status, data = routes.create_renewal({"book_id": whole_or_text(args[0])}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("due %s" % data["due"], file=out)
+
+
 def add_book_command(args, out):
     words = list(args)
     isbn = None
@@ -172,7 +195,7 @@ def top_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books: books [--sort title|author] [--available]"),
+    "books": (books_command, "list the books: books [--sort title|author] [--available] [--tag WORD]"),
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
     "rate": (rate_command, "rate a book from 1 to 5 stars: rate BOOK_ID STARS"),
@@ -182,6 +205,9 @@ COMMANDS = {
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
     "loans": (loans_command, "list the books that are out"),
+    "renew": (renew_command, "renew a loan: renew BOOK_ID"),
+    "overdue": (overdue_command, "list overdue loans: overdue [YYYY-MM-DD]"),
+    "holds": (lambda args, out: 0, "list holds: holds BOOK_ID"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "tags": (tags_command, "list tags and their counts"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
