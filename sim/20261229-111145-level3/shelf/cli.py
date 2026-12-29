@@ -8,6 +8,8 @@ from shelf import models, routes
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if models.is_out(book.id):
+            line += " (out)"
         rating, _ = models.rating_of(book.id)
         if rating is not None:
             line += " *%.1f" % rating
@@ -15,8 +17,36 @@ def print_books(books, out):
 
 
 def books_command(args, out):
-    books = list(models.BOOKS)
+    sort, available = None, None
+    args = list(args)
+    while args:
+        word = args.pop(0)
+        if word == "--available":
+            available = "yes"
+        elif word == "--sort":
+            sort = args.pop(0) if args else ""
+        else:
+            print("unknown option: %s" % word, file=out)
+            return 2
+    try:
+        books = models.search_books(None, sort, available)
+    except ValueError as err:
+        print(err, file=out)
+        return 1
     print_books(books, out)
+
+
+def search_command(args, out):
+    books = models.search_books(" ".join(args))
+    if not books:
+        print("no books found", file=out)
+        return
+    print_books(books, out)
+
+
+def authors_command(args, out):
+    for author, count in models.authors():
+        print("%s  %d" % (author, count), file=out)
 
 
 def members_command(args, out):
@@ -127,7 +157,9 @@ def top_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books"),
+    "books": (books_command, "list the books: books [--sort title|author] [--available]"),
+    "search": (search_command, "find books by title or author: search WORDS..."),
+    "authors": (authors_command, "list the authors and their number of books"),
     "rate": (rate_command, "rate a book from 1 to 5 stars: rate BOOK_ID STARS"),
     "top": (top_command, "list the best rated books"),
     "members": (members_command, "list the members"),
