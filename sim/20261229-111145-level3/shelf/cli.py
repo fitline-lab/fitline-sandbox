@@ -22,7 +22,41 @@ def books_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.suspended:
+            line += " (suspended)"
         print(line, file=out)
+
+
+def set_suspended_command(args, out, suspended):
+    if not args:
+        print("not changed: id is needed", file=out)
+        return 1
+    try:
+        member = models.set_suspended(int(args[0]), suspended)
+    except ValueError:
+        member = None
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    if suspended:
+        print("member %d suspended" % member.id, file=out)
+    else:
+        print("member %d can borrow again" % member.id, file=out)
+    return 0
+
+
+def suspend_command(args, out):
+    return set_suspended_command(args, out, True)
+
+
+def unsuspend_command(args, out):
+    return set_suspended_command(args, out, False)
+
+
+def suspended_command(args, out):
+    for member in models.MEMBERS:
+        if member.suspended:
+            print("%d  %s" % (member.id, member.name), file=out)
 
 
 def loans_command(args, out):
@@ -32,13 +66,26 @@ def loans_command(args, out):
 
 def add_book_command(args, out):
     words = list(args)
+    isbn = None
+    if "--isbn" in words:
+        i = words.index("--isbn")
+        isbn = words[i + 1] if i + 1 < len(words) else ""
+        del words[i:i + 2]
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author)
+        book = models.add_book(title, author, isbn)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
     print("added book %d" % book.id, file=out)
+
+
+def isbn_command(args, out):
+    book = models.find_book_by_isbn(args[0] if args else "")
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print_books([book], out)
 
 
 def add_member_command(args, out):
@@ -84,8 +131,12 @@ COMMANDS = {
     "rate": (rate_command, "rate a book from 1 to 5 stars: rate BOOK_ID STARS"),
     "top": (top_command, "list the best rated books"),
     "members": (members_command, "list the members"),
+    "suspend": (suspend_command, "suspend a member: suspend ID"),
+    "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
+    "suspended": (suspended_command, "list the suspended members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
+    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
+    "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
 }
 
