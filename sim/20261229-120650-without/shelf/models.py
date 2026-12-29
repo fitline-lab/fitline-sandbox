@@ -1,6 +1,6 @@
 """Data classes and the in-memory stores."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from shelf import config
 
@@ -19,6 +19,7 @@ class Book:
     id: int
     title: str
     author: str
+    tags: list = field(default_factory=list)
     isbn: str | None = None
 
 
@@ -26,25 +27,54 @@ BOOKS = []
 STORES.append(BOOKS)
 
 
+def normalize_tags(tags):
+    """Check a list of tags. Return it stripped, lower case, each tag once."""
+    if tags is None:
+        return []
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    result = []
+    for raw in tags:
+        tag = raw.strip().lower()
+        if (not tag or len(tag) > config.MAX_TAG_LENGTH
+                or any(c.isspace() for c in tag)):
+            raise ValueError("tags must be a list of words")
+        if tag not in result:
+            result.append(tag)
+    if len(result) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return result
+
+
 def normalize_isbn(isbn):
     return "".join(str(isbn).split()).replace("-", "")
 
 
-def add_book(title, author, isbn=None):
+def add_book(title, author, isbn=None, tags=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
+    tags = normalize_tags(tags)
     if isbn is not None:
         isbn = normalize_isbn(isbn)
         if not isbn.isdigit() or len(isbn) not in config.ISBN_LENGTHS:
             raise ValueError("that is not an isbn")
         if any(book.isbn == isbn for book in BOOKS):
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    book = Book(len(BOOKS) + 1, title, author, tags=tags, isbn=isbn)
     BOOKS.append(book)
     return book
+
+
+def tag_counts():
+    """(tag, books) for each tag in use: most used first, equal counts by name."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
 def find_book(book_id):
@@ -61,6 +91,7 @@ def find_book_by_isbn(isbn):
 class Member:
     id: int
     name: str
+    email: str = None
     suspended: bool = False
 
 
@@ -68,14 +99,39 @@ MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def normalize_email(email):
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    if (len(email) > config.MAX_EMAIL_LENGTH or any(c.isspace() for c in email)
+            or email.count("@") != 1 or not all(email.split("@"))):
+        raise ValueError("that is not an email address")
+    return email
+
+
+def _unique_email(email, member=None):
+    if any(m is not member and m.email == email for m in MEMBERS):
+        raise ValueError("the email is taken")
+
+
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    if email is not None:
+        email = normalize_email(email)
+        _unique_email(email)
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
+    return member
+
+
+def set_member_email(member, email):
+    email = normalize_email(email)
+    _unique_email(email, member)
+    member.email = email
     return member
 
 
