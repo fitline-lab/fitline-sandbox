@@ -8,11 +8,16 @@ from shelf import config
 # Every store. reset() empties them all.
 STORES = []
 
+# The number of the last log entry written. reset() starts again from 0.
+_last_entry_number = 0
+
 
 def reset():
     """Empty every store. Tests call this first."""
+    global _last_entry_number
     for store in STORES:
         store.clear()
+    _last_entry_number = 0
 
 
 @dataclass
@@ -72,6 +77,7 @@ def add_book(title, author, isbn=None, tags=None):
     words = clean_tags([] if tags is None else tags)
     book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=words)
     BOOKS.append(book)
+    record("books", "added book %d" % book.id)
     return book
 
 
@@ -132,6 +138,7 @@ def add_member(name, email=None):
         email = check_email(email)
     member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
+    record("members", "added member %d" % member.id)
     return member
 
 
@@ -209,6 +216,7 @@ def lend(book_id, member_id, on=None):
     due = lent + datetime.timedelta(days=config.LOAN_DAYS)
     loan = Loan(book_id, member_id, format_date(lent), format_date(due), 0)
     LOANS.append(loan)
+    record("loans", "lent book %d to member %d" % (book_id, member_id))
     return loan
 
 
@@ -247,6 +255,7 @@ def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    record("loans", "book %d came back" % book_id)
     return loan
 
 
@@ -281,6 +290,45 @@ def search_books(text=None, sort=None, available=None, tag=None):
     if sort is not None:
         books.sort(key=lambda b: (getattr(b, sort).lower(), b.id))
     return books
+
+
+@dataclass
+class Entry:
+    number: int
+    kind: str  # "books", "members" or "loans"
+    what: str
+
+
+LOG = []
+STORES.append(LOG)
+LOG_KINDS = ("books", "members", "loans")
+
+
+def record(kind, what):
+    """Write an entry to the log. Keep only the newest config.LOG_LIMIT entries."""
+    global _last_entry_number
+    _last_entry_number += 1
+    LOG.append(Entry(_last_entry_number, kind, what))
+    excess = len(LOG) - config.LOG_LIMIT
+    if excess > 0:
+        del LOG[:excess]
+
+
+def log_entries(kind=None):
+    """The log entries, newest first. kind: "books", "members" or "loans", or None for all.
+
+    Raise ValueError for any other kind.
+    """
+    if kind is not None and kind not in LOG_KINDS:
+        raise ValueError("kind must be books, members or loans")
+    return [e for e in reversed(LOG) if kind is None or e.kind == kind]
+
+
+def clear_log():
+    """Empty the log and return how many entries there were. Numbers go on."""
+    count = len(LOG)
+    LOG.clear()
+    return count
 
 
 def author_counts():
