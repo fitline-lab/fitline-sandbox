@@ -219,8 +219,33 @@ def email_command(args, out):
     print("member %d has email %s" % (member.id, member.email), file=out)
 
 
+def history_command(args, out):
+    try:
+        member_id = int(args[0])
+    except (IndexError, ValueError):
+        print("usage: history MEMBER_ID", file=out)
+        return 1
+    if models.find_member(member_id) is None:
+        print("no such member", file=out)
+        return 1
+    for entry in models.history(member_id=member_id):
+        if entry.returned is not None:
+            end = "returned %s" % entry.returned.isoformat()
+        else:
+            end = "still out"
+        print("%s  book %d  %s" % (entry.lent.isoformat(), entry.book_id, end), file=out)
+
+
+def stats_command(args, out):
+    print("books %d  members %d  loans %d  returns %d"
+          % (len(models.BOOKS), len(models.MEMBERS), len(models.LOANS), models.returns_count()),
+          file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
+    "history": (history_command, "list the loans of a member, latest first: history MEMBER_ID"),
+    "stats": (stats_command, "count the books, members, loans and returns"),
     "books": (books_command, "list the books: books [--sort title|author] [--available]"),
     "search": (search_command, "find the books whose title or author has WORDS: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),

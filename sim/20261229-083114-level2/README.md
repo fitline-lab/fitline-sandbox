@@ -20,7 +20,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /loans/overdue`: the loans past their due day (`?on=DATE`, today by default).
 - `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to `MAX_STARS`.
 - `GET /books/top`: the `TOP_COUNT` best rated books.
-- `POST /returns`: take a book back.
+- `POST /returns`: take a book back (optional `on`, YYYY-MM-DD, the day returned; today by default).
+- `GET /history`: the loans made, latest first, at most `HISTORY_LIMIT` (`?member_id=N` and `?book_id=N` filter).
+- `GET /stats`: the numbers of books, members, books out now and returns, and the `POPULAR_COUNT` most lent books.
 - `GET /authors`: the authors and their number of books.
 - `POST /members/suspend`: suspend a member (`{"id", "suspended"}`; `suspended` defaults to true, false lifts it).
 - `GET /members?suspended=yes`: only the suspended members.
@@ -45,6 +47,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspend ID`: suspend a member so they cannot borrow.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
+- `history MEMBER_ID`: list the loans of a member, latest first, with the day returned or `still out`.
+- `stats`: count the books, members, loans (books out now) and returns.
 
 ## Tests
 

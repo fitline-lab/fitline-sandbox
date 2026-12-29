@@ -200,6 +200,19 @@ LOANS = []
 STORES.append(LOANS)
 
 
+@dataclass
+class Entry:
+    """One loan made, kept after the book comes back. returned is None while the book is out."""
+    book_id: int
+    member_id: int
+    lent: date
+    returned: date | None = None
+
+
+HISTORY = []
+STORES.append(HISTORY)
+
+
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
@@ -215,6 +228,7 @@ def lend(book_id, member_id, on=None):
     lent = on or date.today()
     loan = Loan(book_id, member_id, lent, lent + timedelta(days=config.LOAN_DAYS))
     LOANS.append(loan)
+    HISTORY.append(Entry(book_id, member_id, lent))
     return loan
 
 
@@ -237,11 +251,37 @@ def overdue(on):
     return late
 
 
-def give_back(book_id):
-    """End the book's loan and return it."""
+def give_back(book_id, on=None):
+    """End the book's loan on the day on (today by default), record the return, and return the loan."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    open_entry = next(e for e in reversed(HISTORY)
+                      if e.book_id == book_id and e.returned is None)
+    open_entry.returned = on or date.today()
     return loan
+
+
+def history(member_id=None, book_id=None):
+    """The loans made, latest first, for the member and/or book asked for, at most HISTORY_LIMIT."""
+    entries = [e for e in reversed(HISTORY)
+               if (member_id is None or e.member_id == member_id)
+               and (book_id is None or e.book_id == book_id)]
+    return entries[:config.HISTORY_LIMIT]
+
+
+def returns_count():
+    """How many books have come back so far."""
+    return sum(1 for e in HISTORY if e.returned is not None)
+
+
+def popular():
+    """(book, loans) for the POPULAR_COUNT books lent most often, most first, equal ones by book id.
+    Only books lent at least once are counted."""
+    counts = {}
+    for entry in HISTORY:
+        counts[entry.book_id] = counts.get(entry.book_id, 0) + 1
+    ranked = sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))
+    return [(find_book(book_id), count) for book_id, count in ranked[:config.POPULAR_COUNT]]
 
 
 @dataclass

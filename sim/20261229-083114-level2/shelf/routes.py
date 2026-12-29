@@ -191,9 +191,13 @@ def create_return(body, query):
     book_id = body.get("book_id")
     if book_id is None:
         return 400, {"error": "book_id is needed"}
+    try:
+        on = models.parse_date(body["on"]) if body.get("on") is not None else None
+    except ValueError as err:
+        return 400, {"error": str(err)}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
-    loan = models.give_back(book_id)
+    loan = models.give_back(book_id, on)
     answer = loan_json(loan)
     return 200, answer
 
@@ -223,6 +227,38 @@ def list_overdue(body, query):
     return 200, answer
 
 
+def history_json(entry):
+    return {
+        "book_id": entry.book_id,
+        "member_id": entry.member_id,
+        "lent": entry.lent.isoformat(),
+        "returned": entry.returned.isoformat() if entry.returned is not None else None,
+    }
+
+
+def list_history(body, query):
+    filters = {}
+    for key in ("member_id", "book_id"):
+        if key in query:
+            try:
+                filters[key] = int(query[key])
+            except ValueError:
+                return 400, {"error": "%s must be a whole number" % key}
+    return 200, [history_json(e) for e in models.history(**filters)]
+
+
+def stats(body, query):
+    popular = [{"book_id": book.id, "title": book.title, "loans": count}
+               for book, count in models.popular()]
+    return 200, {
+        "books": len(models.BOOKS),
+        "members": len(models.MEMBERS),
+        "loans": len(models.LOANS),
+        "returns": models.returns_count(),
+        "popular": popular,
+    }
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
@@ -238,6 +274,8 @@ ROUTES = [
     ("POST", "/loans/renew", create_renewal),
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", stats),
     ("GET", "/authors", list_authors),
     ("POST", "/members/suspend", suspend_member),
 ]
