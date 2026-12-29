@@ -16,6 +16,7 @@ MAX_TAGS = 5
 MAX_REFERENCE_BOOKS = 20
 MAX_DAMAGE_LENGTH = 100
 ISBN_LENGTHS = (10, 13)
+KEEP_REMOVED = 10  # removed books kept, the latest removed first
 
 # Members
 MAX_NAME_LENGTH = 100

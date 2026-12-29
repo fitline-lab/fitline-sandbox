@@ -145,6 +145,41 @@ def set_book_reference(body, query):
     return 200, book_json(book)
 
 
+def update_book(body, query):
+    body = body or {}
+    book_id = body.get("id")
+    if book_id is None:
+        return 400, {"error": "id is needed"}
+    book = models.find_book(book_id)
+    if book is None:
+        return 404, {"error": "no such book"}
+    changes = {key: body[key] for key in ("title", "author", "tags") if key in body}
+    try:
+        models.change_book(book, changes)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def remove_book(body, query):
+    body = body or {}
+    book_id = body.get("id")
+    if book_id is None:
+        return 400, {"error": "id is needed"}
+    book = models.find_book(book_id)
+    if book is None:
+        return 404, {"error": "no such book"}
+    try:
+        models.remove_book(book)
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def list_removed(body, query):
+    return 200, [book_json(b) for b in models.removed_books()]
+
+
 def find_book_by_isbn(body, query):
     book = models.find_isbn(query.get("isbn"))
     if book is None:
@@ -388,6 +423,9 @@ ROUTES = [
     ("GET", "/books/top", top_books),
     ("GET", "/tags", list_tags),
     ("POST", "/books/reference", set_book_reference),
+    ("POST", "/books/update", update_book),
+    ("POST", "/books/remove", remove_book),
+    ("GET", "/books/removed", list_removed),
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
