@@ -37,8 +37,7 @@ Run `python3 -m shelf.cli <command>`.
 - `authors`: list the authors and their number of books.
 - `members`: list the members.
 - `loans`: list the books that are out.
-- `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
-- `isbn NUMBER`: find a book by ISBN.
+- `add-book TITLE AUTHOR`: add a book.
 - `add-member NAME`: add a member.
 - `suspend ID`: suspend a member so they cannot borrow.
 - `unsuspend ID`: let a suspended member borrow again.
