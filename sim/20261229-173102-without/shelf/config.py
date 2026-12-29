@@ -20,6 +20,7 @@ KEEP_REMOVED = 10
 
 # Members
 MAX_NAME_LENGTH = 100
+MAX_HOLDS = 3
 
 # Loans
 LOAN_DAYS = 14
