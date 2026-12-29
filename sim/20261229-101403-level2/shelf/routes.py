@@ -20,9 +20,9 @@ def member_json(member):
     return {
         "id": member.id,
         "name": member.name,
-        "email": member.email,
         "suspended": member.suspended,
         "loans": len(models.loans_of(member.id)),
+        "email": member.email,
     }
 
 

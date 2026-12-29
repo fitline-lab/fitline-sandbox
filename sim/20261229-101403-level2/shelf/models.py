@@ -88,8 +88,8 @@ def authors():
 class Member:
     id: int
     name: str
-    email: str = None
     suspended: bool = False
+    email: str = None
 
 
 MEMBERS = []
@@ -119,7 +119,7 @@ def add_member(name, email=None):
         email = normalize_email(email)
         if any(member.email == email for member in MEMBERS):
             raise ValueError("the email is taken")
-    member = Member(len(MEMBERS) + 1, name, email)
+    member = Member(len(MEMBERS) + 1, name, email=email)
     MEMBERS.append(member)
     return member
 
