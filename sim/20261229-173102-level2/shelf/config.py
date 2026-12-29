@@ -17,5 +17,6 @@ MAX_PAGE_SIZE = 50
 
 # Members
 MAX_NAME_LENGTH = 100
+MAX_EMAIL_LENGTH = 100
 
 # Loans
