@@ -26,6 +26,9 @@ def loan_json(loan):
     return {
         "book_id": loan.book_id,
         "member_id": loan.member_id,
+        "lent": loan.lent,
+        "due": loan.due,
+        "renewals": loan.renewals,
     }
 
 
@@ -68,14 +71,48 @@ def create_loan(body, query):
     book_id, member_id = body.get("book_id"), body.get("member_id")
     if book_id is None or member_id is None:
         return 400, {"error": "book_id and member_id are needed"}
+    on = body.get("on")
+    if on is not None:
+        try:
+            models.parse_day(on)
+        except ValueError as err:
+            return 400, {"error": str(err)}
     if models.find_book(book_id) is None:
         return 404, {"error": "no such book"}
     if models.find_member(member_id) is None:
         return 404, {"error": "no such member"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
-    loan = models.lend(book_id, member_id)
+    loan = models.lend(book_id, member_id, on)
     return 201, loan_json(loan)
+
+
+def renew_loan(body, query):
+    body = body or {}
+    book_id = body.get("book_id")
+    if book_id is None:
+        return 400, {"error": "book_id is needed"}
+    try:
+        loan = models.renew(book_id)
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, loan_json(loan)
+
+
+def list_overdue(body, query):
+    on = query.get("on", models.today_text())
+    try:
+        models.parse_day(on)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    answer = []
+    for loan, days in models.overdue(on):
+        item = loan_json(loan)
+        item["days_late"] = days
+        answer.append(item)
+    return 200, answer
 
 
 def create_return(body, query):
@@ -98,5 +135,7 @@ ROUTES = [
     ("POST", "/members", create_member),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
+    ("GET", "/loans/overdue", list_overdue),
+    ("POST", "/loans/renew", renew_loan),
     ("POST", "/returns", create_return),
 ]
