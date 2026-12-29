@@ -1,8 +1,6 @@
 """Data classes and the in-memory stores."""
 
 from dataclasses import dataclass
-import re
-from datetime import date, timedelta
 
 from shelf import config
 
@@ -21,6 +19,7 @@ class Book:
     id: int
     title: str
     author: str
+    reference: bool = False
     isbn: str = None
 
 
@@ -40,7 +39,7 @@ def add_book(title, author, isbn=None):
             raise ValueError("that is not an isbn")
         if any(b.isbn == isbn for b in BOOKS):
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn)
     BOOKS.append(book)
     return book
 
@@ -59,11 +58,77 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+REFERENCE_BOOKS = []
+STORES.append(REFERENCE_BOOKS)
+
+
+def set_reference(book, reference=True):
+    """Make a book a reference book, or make it lendable again."""
+    if reference:
+        if find_loan(book.id) is not None:
+            raise ValueError("the book is out")
+        if not book.reference and len(REFERENCE_BOOKS) >= config.MAX_REFERENCE_BOOKS:
+            raise ValueError("too many reference books")
+        if not book.reference:
+            book.reference = True
+            REFERENCE_BOOKS.append(book)
+    elif book.reference:
+        book.reference = False
+        REFERENCE_BOOKS.remove(book)
+    return book
+
+
+def is_out(book_id):
+    """True when the book is lent out now."""
+    return find_loan(book_id) is not None
+
+
+def search_books(q=None, sort=None, available=None):
+    """The books that match, in order.
+
+    q: the text to find in the title or author, ignoring case.
+    sort: "title" or "author", ignoring case, equal ones by id; None keeps id order.
+    available: "yes" for books not lent, "no" for lent ones; None for all.
+    Raise ValueError for a bad sort or available.
+    """
+    if sort is not None and sort not in ("title", "author"):
+        raise ValueError("sort must be title or author")
+    if available is not None and available not in ("yes", "no"):
+        raise ValueError("available must be yes or no")
+    books = list(BOOKS)
+    if q is not None:
+        needle = q.casefold()
+        books = [b for b in books
+                 if needle in b.title.casefold() or needle in b.author.casefold()]
+    if available is not None:
+        lent = {loan.book_id for loan in LOANS}
+        want_lent = available == "no"
+        books = [b for b in books if (b.id in lent) == want_lent]
+    if sort is None:
+        return sorted(books, key=lambda b: b.id)
+    return sorted(books, key=lambda b: (getattr(b, sort).casefold(), b.id))
+
+
+def authors():
+    """(author, number of books) for each author, by name ignoring case.
+
+    Authors that differ only in case are one author; the name is the one
+    of the earliest book.
+    """
+    groups = {}
+    for book in sorted(BOOKS, key=lambda b: b.id):
+        key = book.author.casefold()
+        if key not in groups:
+            groups[key] = [book.author, 0]
+        groups[key][1] += 1
+    return [(name, count) for name, count in
+            sorted(groups.values(), key=lambda g: g[0].casefold())]
+
+
 @dataclass
 class Member:
     id: int
     name: str
-    email: str | None = None
     suspended: bool = False
 
 
@@ -71,32 +136,13 @@ MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def normalize_email(email):
-    if not isinstance(email, str):
-        return None
-    email = email.strip().lower()
-    if (len(email) > config.MAX_EMAIL_LENGTH or email.count("@") != 1 or
-            any(char.isspace() for char in email)):
-        return None
-    local, domain = email.split("@")
-    if not local or not domain:
-        return None
-    return email
-
-
-def add_member(name, email=None):
+def add_member(name):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    if email is not None:
-        email = normalize_email(email)
-        if email is None:
-            raise ValueError("that is not an email address")
-        if any(member.email == email for member in MEMBERS):
-            raise ValueError("the email is taken")
-    member = Member(len(MEMBERS) + 1, name, email)
+    member = Member(len(MEMBERS) + 1, name)
     MEMBERS.append(member)
     return member
 
@@ -105,27 +151,6 @@ def find_member(member_id):
     """The member with this id, or None."""
     return next((m for m in MEMBERS if m.id == member_id), None)
 
-
-DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
-
-
-def parse_date(text):
-    if not isinstance(text, str) or not DATE_RE.fullmatch(text):
-        raise ValueError("on must be a date, YYYY-MM-DD")
-    try:
-        return date.fromisoformat(text)
-    except ValueError:
-        raise ValueError("on must be a date, YYYY-MM-DD") from None
-
-
-def set_member_email(member, email):
-    email = normalize_email(email)
-    if email is None:
-        raise ValueError("that is not an email address")
-    if any(other is not member and other.email == email for other in MEMBERS):
-        raise ValueError("the email is taken")
-    member.email = email
-    return member
 
 def set_suspended(member_id, suspended):
     """Suspend or unsuspend a member and return the member, or None when there is none."""
@@ -139,9 +164,6 @@ def set_suspended(member_id, suspended):
 class Loan:
     book_id: int
     member_id: int
-    lent: date
-    due: date
-    renewals: int = 0
 
 
 LOANS = []
@@ -158,11 +180,9 @@ def count_loans(member_id):
     return sum(1 for l in LOANS if l.member_id == member_id)
 
 
-def lend(book_id, member_id, lent=None):
-    """Lend a book and return the loan. lent is the day lent; today by default."""
-    lent = lent or date.today()
-    due = lent + timedelta(days=config.LOAN_DAYS)
-    loan = Loan(book_id, member_id, lent, due)
+def lend(book_id, member_id):
+    """Lend a book and return the loan."""
+    loan = Loan(book_id, member_id)
     LOANS.append(loan)
     return loan
 
@@ -172,29 +192,3 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
-
-
-def renew(book_id):
-    """Move the due day of the book's loan LOAN_DAYS later and return the loan.
-
-    Raise LookupError when the book is not out, and ValueError when the loan
-    has no renewals left.
-    """
-    loan = find_loan(book_id)
-    if loan is None:
-        raise LookupError("the book is not out")
-    if loan.renewals >= config.MAX_RENEWALS:
-        raise ValueError("no renewals left")
-    loan.due = loan.due + timedelta(days=config.LOAN_DAYS)
-    loan.renewals += 1
-    return loan
-
-
-def overdue_loans(on=None):
-    """The loans whose due day is earlier than on (today by default), earliest due first.
-
-    Return a list of (loan, days_late) pairs.
-    """
-    on = on or date.today()
-    late = sorted((l for l in LOANS if l.due < on), key=lambda l: l.due)
-    return [(l, (on - l.due).days) for l in late]
