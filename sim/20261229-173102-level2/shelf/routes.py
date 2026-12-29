@@ -13,6 +13,7 @@ def book_json(book):
         "title": book.title,
         "author": book.author,
         "reference": book.reference,
+        "tags": list(book.tags),
         "isbn": book.isbn,
         "rating": models.rating(book.id),
         "ratings": len(models.stars_of(book.id)),
@@ -34,12 +35,28 @@ def loan_json(loan):
     }
 
 
+def list_log(body, query):
+    try:
+        entries = models.log_entries(query.get("kind"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, [{"number": number, "what": what} for number, what in entries]
+
+
+def clear_log(body, query):
+    cleared = len(models.LOG)
+    models.LOG.clear()
+    return 200, {"cleared": cleared}
+
+
 def list_books(body, query):
     books = list(models.BOOKS)
     if query.get("reference", "yes") not in ("yes", "no"):
         return 400, {"error": "reference must be yes or no"}
     if "reference" in query:
         books = [b for b in books if b.reference == (query["reference"] == "yes")]
+    if "tag" in query:
+        books = [b for b in books if query["tag"].lower() in b.tags]
     if "min_rating" in query:
         lowest = query["min_rating"]
         if not (lowest.isdigit() and 1 <= int(lowest) <= config.MAX_STARS):
@@ -75,6 +92,8 @@ def mark_reference(body, query):
     except ValueError as err:
         return 409, {"error": str(err)}
     return 200, book_json(book)
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": number} for tag, number in models.tag_counts()]
 def rate_book(body, query):
     body = body or {}
     try:
@@ -99,7 +118,7 @@ def create_book(body, query):
         except ValueError as err:
             return 400, {"error": str(err)}
     try:
-        book = models.add_book(body.get("title"), body.get("author"))
+        book = models.add_book(body.get("title"), body.get("author"), body.get("tags"))
     except ValueError as err:
         return 400, {"error": str(err)}
     book.isbn = isbn
@@ -174,8 +193,11 @@ ROUTES = [
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
     ("POST", "/books/reference", mark_reference),
+    ("GET", "/tags", list_tags),
     ("GET", "/isbn", show_isbn),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", list_top),
     ("GET", "/authors", list_authors),
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
 ]
