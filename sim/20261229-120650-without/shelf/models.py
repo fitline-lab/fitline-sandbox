@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 
 from shelf import config
 
@@ -365,6 +366,58 @@ def title_of(book_id):
 def repair(book):
     book.damage = None
     return book
+
+
+@dataclass
+class Rating:
+    book_id: int
+    stars: int
+
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def valid_stars(stars):
+    """True when stars is a whole number from 1 to MAX_STARS (a bool is not)."""
+    return type(stars) is int and 1 <= stars <= config.MAX_STARS
+
+
+def rate_book(book_id, stars):
+    """Add a rating to a book and return the book. LookupError if no such book."""
+    if not valid_stars(stars):
+        raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    RATINGS.append(Rating(book.id, stars))
+    return book
+
+
+def rating_of(book_id):
+    """The average of the book's stars rounded to one decimal (None without any), and the count."""
+    stars = [r.stars for r in RATINGS if r.book_id == book_id]
+    if not stars:
+        return None, 0
+    average = Decimal(sum(stars)) / Decimal(len(stars))
+    rounded = average.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+    return float(rounded), len(stars)
+
+
+def rated_books():
+    """Each book that has a rating, as (book, rating), in book order."""
+    pairs = []
+    for book in BOOKS:
+        rating, _ = rating_of(book.id)
+        if rating is not None:
+            pairs.append((book, rating))
+    return pairs
+
+
+def top_books():
+    """The TOP_COUNT best rated books, the highest rating first, equal ones by id."""
+    pairs = sorted(rated_books(), key=lambda pair: (-pair[1], pair[0].id))
+    return [book for book, _ in pairs[:config.TOP_COUNT]]
 
 
 @dataclass
