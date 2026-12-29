@@ -13,6 +13,8 @@ def book_json(book):
         "title": book.title,
         "author": book.author,
         "tags": list(book.tags),
+        "rating": models.rating(book.id),
+        "ratings": len(models.stars_of(book.id)),
         "available": models.find_loan(book.id) is None,
     }
 
@@ -35,6 +37,11 @@ def list_books(body, query):
     books = list(models.BOOKS)
     if "tag" in query:
         books = [b for b in books if query["tag"].lower() in b.tags]
+    if "min_rating" in query:
+        lowest = query["min_rating"]
+        if not (lowest.isdigit() and 1 <= int(lowest) <= config.MAX_STARS):
+            return 400, {"error": "min_rating must be a number from 1 to %d" % config.MAX_STARS}
+        books = [b for b in books if (models.rating(b.id) or 0) >= int(lowest)]
     size_text = query.get("per_page", str(config.PAGE_SIZE))
     if "per_page" in query and not (size_text.isdigit() and 1 <= int(size_text) <= config.MAX_PAGE_SIZE):
         return 400, {"error": "per_page must be a number from 1 to %d" % config.MAX_PAGE_SIZE}
@@ -56,6 +63,19 @@ def list_books(body, query):
 
 def list_tags(body, query):
     return 200, [{"tag": tag, "books": number} for tag, number in models.tag_counts()]
+def rate_book(body, query):
+    body = body or {}
+    try:
+        models.rate(body.get("id"), body.get("stars"))
+    except LookupError as err:
+        return 404, {"error": err.args[0]}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(models.find_book(body["id"]))
+
+
+def list_top(body, query):
+    return 200, [book_json(b) for b in models.top_books()]
 
 
 def create_book(body, query):
@@ -126,5 +146,7 @@ ROUTES = [
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
     ("GET", "/tags", list_tags),
+    ("POST", "/books/rate", rate_book),
+    ("GET", "/books/top", list_top),
     ("GET", "/authors", list_authors),
 ]
