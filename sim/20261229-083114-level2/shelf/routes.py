@@ -20,6 +20,20 @@ def rate_book(body, query):
     return 200, book_json(book)
 
 
+def set_reference(body, query):
+    body = body or {}
+    book_id = body.get("id")
+    if book_id is None:
+        return 400, {"error": "id is needed"}
+    try:
+        book = models.reference_book(book_id, body.get("reference", True))
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, book_json(book)
+
+
 def top_books(body, query):
     rated = [b for b in models.BOOKS if models.average_rating(b.id) is not None]
     rated.sort(key=lambda b: (-models.average_rating(b.id), b.id))
@@ -36,6 +50,7 @@ def book_json(book):
         "author": book.author,
         "isbn": book.isbn,
         "damage": book.damage,
+        "reference": book.reference,
         "tags": list(book.tags),
     }
 
@@ -85,6 +100,12 @@ def list_books(body, query):
         books = models.find_books(query.get("q"), query.get("sort"), query.get("available"))
     except ValueError as err:
         return 400, {"error": str(err)}
+    reference = query.get("reference")
+    if reference is not None:
+        if reference not in ("yes", "no"):
+            return 400, {"error": "reference must be yes or no"}
+        wanted = reference == "yes"
+        books = [book for book in books if book.reference == wanted]
     if "tag" in query:
         wanted = {b.id for b in models.books_with_tag(query["tag"])}
         books = [b for b in books if b.id in wanted]
@@ -112,6 +133,33 @@ def create_book(body, query):
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
+
+
+def update_book(body, query):
+    body = body or {}
+    changes = {key: body[key] for key in ("title", "author", "tags") if key in body}
+    try:
+        book = models.update_book(body.get("id"), changes)
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def remove_book(body, query):
+    body = body or {}
+    try:
+        book = models.remove_book(body.get("id"))
+    except models.BookOut as err:
+        return 409, {"error": str(err)}
+    if book is None:
+        return 404, {"error": "no such book"}
+    return 200, book_json(book)
+
+
+def list_removed(body, query):
+    return 200, [book_json(b) for b in models.removed_books()]
 
 
 def list_tags(body, query):
@@ -167,6 +215,9 @@ def create_loan(body, query):
         return 400, {"error": "book_id and member_id are needed"}
     if models.find_book(book_id) is None:
         return 404, {"error": "no such book"}
+    book = models.find_book(book_id)
+    if book.reference:
+        return 409, {"error": "the book stays in the library"}
     if models.find_member(member_id) is None:
         return 404, {"error": "no such member"}
     try:
@@ -348,6 +399,9 @@ ROUTES = [
     ("GET", "/books", list_books),
     ("GET", "/books/top", top_books),
     ("POST", "/books/rate", rate_book),
+    ("POST", "/books/update", update_book),
+    ("POST", "/books/remove", remove_book),
+    ("GET", "/books/removed", list_removed),
     ("POST", "/books", create_book),
     ("GET", "/tags", list_tags),
     ("GET", "/isbn", find_book_by_isbn),
@@ -361,6 +415,7 @@ ROUTES = [
     ("POST", "/returns", create_return),
     ("GET", "/books/damaged", list_damaged),
     ("POST", "/books/repair", repair_book),
+    ("POST", "/books/reference", set_reference),
     ("GET", "/authors", list_authors),
     ("POST", "/members/suspend", suspend_member),
     ("POST", "/payments", create_payment),

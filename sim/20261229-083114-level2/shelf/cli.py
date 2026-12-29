@@ -4,6 +4,7 @@ import sys
 from datetime import date
 
 from shelf import config, models
+from shelf import routes
 
 
 def split_tag_options(args):
@@ -37,7 +38,10 @@ def book_line(book):
 
 def print_books(books, out):
     for book in books:
-        print(book_line(book), file=out)
+        line = book_line(book)
+        if book.reference:
+            line += " (reference)"
+        print(line, file=out)
 
 
 def rate_command(args, out):
@@ -129,6 +133,14 @@ def members_command(args, out):
         if member.owes > 0:
             line += " owes %d" % member.owes
         print(line, file=out)
+
+
+def references_command(args, out):
+    books = [book for book in models.BOOKS if book.reference]
+    if not books:
+        print("no reference books", file=out)
+    else:
+        print_books(books, out)
 
 
 def suspended_command(args, out):
@@ -228,6 +240,29 @@ def renew_command(args, out):
     print("due %s" % loan.due.isoformat(), file=out)
 
 
+def reference_command(args, out):
+    return _change_reference(args, out, True)
+
+
+def unreference_command(args, out):
+    return _change_reference(args, out, False)
+
+
+def _change_reference(args, out, reference):
+    try:
+        book_id = int(args[0]) if args else None
+    except ValueError:
+        book_id = None
+    status, data = routes.set_reference({"id": book_id, "reference": reference}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    if reference:
+        print("book %d stays in the library" % book_id, file=out)
+    else:
+        print("book %d can be lent" % book_id, file=out)
+
+
 def add_book_command(args, out):
     isbn = None
     rest = list(args)
@@ -243,6 +278,27 @@ def add_book_command(args, out):
         print("not added: %s" % err, file=out)
         return 1
     print("added book %d" % book.id, file=out)
+
+
+def remove_book_command(args, out):
+    from shelf import server  # local, so the routes are used as the HTTP interface answers
+
+    status, data = server.dispatch("POST", "/books/remove", {"id": int_arg(args, 0)})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("removed book %d" % data["id"], file=out)
+
+
+def rename_book_command(args, out):
+    from shelf import server  # local, so the routes are used as the HTTP interface answers
+
+    body = {"id": int_arg(args, 0), "title": " ".join(args[1:])}
+    status, data = server.dispatch("POST", "/books/update", body)
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("renamed book %d" % data["id"], file=out)
 
 
 def isbn_command(args, out):
@@ -353,8 +409,13 @@ COMMANDS = {
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD and today by default"),
     "renew": (renew_command, "renew a loan for LOAN_DAYS more days: renew BOOK_ID"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]..."),
+    "remove-book": (remove_book_command, "remove a book that is not out: remove-book BOOK_ID"),
+    "rename-book": (rename_book_command, "change the title of a book: rename-book BOOK_ID TITLE..."),
     "isbn": (isbn_command, "find a book by isbn: isbn NUMBER"),
-    "add-member": (add_member_command, "add a member: add-member NAME [--email ADDRESS]"),
+    "add-member": (add_member_command, "add a member: add-member NAME"),
+    "reference": (reference_command, "make a book reference-only: reference ID"),
+    "unreference": (unreference_command, "make a book lendable: unreference ID"),
+    "references": (references_command, "list the reference books"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "damaged": (damaged_command, "list damaged books"),
     "repair": (repair_command, "repair a book: repair ID"),
