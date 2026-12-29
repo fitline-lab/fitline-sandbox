@@ -20,6 +20,20 @@ def rate_book(body, query):
     return 200, book_json(book)
 
 
+def set_reference(body, query):
+    body = body or {}
+    book_id = body.get("id")
+    if book_id is None:
+        return 400, {"error": "id is needed"}
+    try:
+        book = models.reference_book(book_id, body.get("reference", True))
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, book_json(book)
+
+
 def top_books(body, query):
     rated = [b for b in models.BOOKS if models.average_rating(b.id) is not None]
     rated.sort(key=lambda b: (-models.average_rating(b.id), b.id))
@@ -35,6 +49,7 @@ def book_json(book):
         "title": book.title,
         "author": book.author,
         "isbn": book.isbn,
+        "reference": book.reference,
         "tags": list(book.tags),
     }
 
@@ -84,6 +99,12 @@ def list_books(body, query):
         books = models.find_books(query.get("q"), query.get("sort"), query.get("available"))
     except ValueError as err:
         return 400, {"error": str(err)}
+    reference = query.get("reference")
+    if reference is not None:
+        if reference not in ("yes", "no"):
+            return 400, {"error": "reference must be yes or no"}
+        wanted = reference == "yes"
+        books = [book for book in books if book.reference == wanted]
     if "tag" in query:
         wanted = {b.id for b in models.books_with_tag(query["tag"])}
         books = [b for b in books if b.id in wanted]
@@ -193,6 +214,9 @@ def create_loan(body, query):
         return 400, {"error": "book_id and member_id are needed"}
     if models.find_book(book_id) is None:
         return 404, {"error": "no such book"}
+    book = models.find_book(book_id)
+    if book.reference:
+        return 409, {"error": "the book stays in the library"}
     if models.find_member(member_id) is None:
         return 404, {"error": "no such member"}
     try:
@@ -364,6 +388,7 @@ ROUTES = [
     ("POST", "/loans/renew", create_renewal),
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
+    ("POST", "/books/reference", set_reference),
     ("GET", "/authors", list_authors),
     ("POST", "/members/suspend", suspend_member),
     ("POST", "/payments", create_payment),

@@ -8,6 +8,10 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
+- `GET /books`: the books, a page at a time.
+- `POST /books`: add a book.
+- `POST /books/reference`: make a book reference-only or lendable.
+- `GET /books`: the books, a page at a time. Query values: `q` (text in the title or author), `sort` (`title` or `author`), `available` (`yes` or `no`), `per_page` (1 to 50).
 - `GET /books`: the books, a page at a time. Query values: `q` (text in the title or author), `sort` (`title` or `author`), `available` (`yes` or `no`), `per_page` (1 to 50), `tag` (only the books with that tag).
 - `POST /books`: add a book, optionally with an ISBN and `"tags"` (a list of words).
 - `GET /tags`: each tag in use and how many books have it, most used first.
@@ -51,6 +55,9 @@ Run `python3 -m shelf.cli <command>`.
 - `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]...`: add a book, with an ISBN and any number of tags.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
+- `reference ID`: make a book stay in the library.
+- `unreference ID`: make a book lendable.
+- `references`: list the reference books.
 - `email MEMBER_ID ADDRESS`: set a member email address.
 - `fines`: list the members who owe money, the most first.
 - `pay MEMBER_ID AMOUNT`: take AMOUNT cents off a member's fine, printing what is left.
