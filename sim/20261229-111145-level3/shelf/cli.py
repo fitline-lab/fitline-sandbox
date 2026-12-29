@@ -193,6 +193,39 @@ def email_command(args, out):
         print(str(err), file=out)
         return 1
     print("member %d has email %s" % (member.id, member.email), file=out)
+def overdue_command(args, out):
+    on = None
+    if args:
+        try:
+            on = models.parse_date(args[0])
+        except ValueError as err:
+            print(str(err), file=out)
+            return 1
+    late = models.overdue_loans(on)
+    if not late:
+        print("nothing is overdue", file=out)
+        return 0
+    for loan, days_late in late:
+        print("book %d  member %d  due %s  %d days late"
+              % (loan.book_id, loan.member_id, loan.due.isoformat(), days_late), file=out)
+    return 0
+
+
+def renew_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("book id must be a number", file=out)
+        return 1
+    try:
+        loan = models.renew(book_id)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("due %s" % loan.due.isoformat(), file=out)
+    return 0
+
+
 def reference_command(args, out):
     return change_reference(args, out, True)
 
@@ -222,6 +255,40 @@ def change_reference(args, out, reference):
         print("book %d can be lent" % book.id, file=out)
 
 
+def find_by_id(args):
+    """The book whose id is the first argument, or None."""
+    try:
+        return models.find_book(int(args[0]))
+    except (IndexError, ValueError):
+        return None
+
+
+def remove_book_command(args, out):
+    book = find_by_id(args)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    try:
+        models.remove_book(book)
+    except ValueError as err:
+        print(err, file=out)
+        return 1
+    print("removed book %d" % book.id, file=out)
+
+
+def rename_book_command(args, out):
+    book = find_by_id(args)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    try:
+        models.update_book(book, title=" ".join(args[1:]))
+    except ValueError as err:
+        print(err, file=out)
+        return 1
+    print("renamed book %d" % book.id, file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (
@@ -238,6 +305,8 @@ COMMANDS = {
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
     "loans": (loans_command, "list the books that are out"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
+    "renew": (renew_command, "renew a loan: renew BOOK_ID"),
     "tags": (tags_command, "list the tags with the number of books: tags"),
     "add-book": (
         add_book_command,
@@ -248,6 +317,11 @@ COMMANDS = {
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "reference": (reference_command, "make a book reference: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
+    "remove-book": (remove_book_command, "remove a book from the library: remove-book ID"),
+    "rename-book": (
+        rename_book_command,
+        "change the title of a book: rename-book ID TITLE...",
+    ),
 }
 
 
