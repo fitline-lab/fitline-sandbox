@@ -26,5 +26,7 @@ MAX_EMAIL_LENGTH = 100
 LOAN_DAYS = 14
 MAX_RENEWALS = 2
 MAX_LOANS = 3  # books one member may have out at once
+FINE_PER_DAY = 25  # cents owed for each day a book is returned late
+MAX_FINE = 1000  # cents, the most one late return costs
 HISTORY_LIMIT = 50  # loans GET /history and history MEMBER_ID show, latest first
 POPULAR_COUNT = 3  # books listed as popular in GET /stats
