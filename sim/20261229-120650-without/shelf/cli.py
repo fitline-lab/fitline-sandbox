@@ -99,6 +99,8 @@ def members_command(args, out):
             line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
+        if member.owes > 0:
+            line += " owes %d" % member.owes
         print(line, file=out)
 
 
@@ -275,6 +277,35 @@ def renew_command(args, out):
     print("due %s" % loan.due, file=out)
 
 
+def fines_command(args, out):
+    owing = models.fines()
+    if not owing:
+        print("no fines", file=out)
+        return
+    for member in owing:
+        print("%d  %s  %d" % (member.id, member.name, member.owes), file=out)
+
+
+def _number(text):
+    """The whole number in text, or text itself when it is not one, or None."""
+    if text is None:
+        return None
+    try:
+        return int(text)
+    except ValueError:
+        return text
+
+
+def pay_command(args, out):
+    member_id = _number(args[0] if args else None)
+    amount = _number(args[1] if len(args) > 1 else None)
+    status, data = routes.create_payment({"member_id": member_id, "amount": amount}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("member %d owes %d" % (data["id"], data["owes"]), file=out)
+
+
 def email_command(args, out):
     member_id = int(args[0]) if args and args[0].isdigit() else None
     member = models.find_member(member_id)
@@ -318,6 +349,8 @@ COMMANDS = {
     "suspended": (suspended_command, "list the suspended members"),
     "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
     "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
+    "fines": (fines_command, "list the members who owe fines, the most first"),
+    "pay": (pay_command, "pay part of a member's fines: pay MEMBER_ID AMOUNT"),
 }
 
 

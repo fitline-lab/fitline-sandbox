@@ -160,6 +160,7 @@ class Member:
     name: str
     email: str = None
     suspended: bool = False
+    owes: int = 0  # cents of late fines not yet paid
 
 
 MEMBERS = []
@@ -213,6 +214,46 @@ def set_suspended(member_id, suspended=True):
     if member is not None:
         member.suspended = bool(suspended)
     return member
+
+
+AMOUNT_MESSAGE = "amount must be a whole number above 0"
+
+
+def fine_for(due, on):
+    """The fine in cents for a book due on the day due and returned on the day on.
+
+    FINE_PER_DAY for each day after the due day, at most MAX_FINE; 0 when not late.
+    """
+    late = (date.fromisoformat(on) - date.fromisoformat(due)).days
+    if late <= 0:
+        return 0
+    return min(late * config.FINE_PER_DAY, config.MAX_FINE)
+
+
+def add_fine(member, amount):
+    """The member owes amount more cents. Returns the member."""
+    member.owes += amount
+    return member
+
+
+def pay(member, amount):
+    """Take amount cents off what the member owes and return the member.
+
+    Raises ValueError when amount is not a whole number above 0, or when it is
+    more than the member owes. Nothing changes then.
+    """
+    if type(amount) is not int or amount < 1:
+        raise ValueError(AMOUNT_MESSAGE)
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= amount
+    return member
+
+
+def fines():
+    """The members who owe more than 0, the most first, equal ones by id."""
+    owing = [m for m in MEMBERS if m.owes > 0]
+    return sorted(owing, key=lambda m: (-m.owes, m.id))
 
 
 @dataclass
