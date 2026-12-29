@@ -3,11 +3,14 @@
 import sys
 
 from shelf import models
+from shelf import routes
 
 
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.reference:
+            line += " (reference)"
         print(line, file=out)
 
 
@@ -20,6 +23,14 @@ def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
         print(line, file=out)
+
+
+def references_command(args, out):
+    books = [book for book in models.BOOKS if book.reference]
+    if not books:
+        print("no reference books", file=out)
+    else:
+        print_books(books, out)
 
 
 def loans_command(args, out):
@@ -47,6 +58,29 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def reference_command(args, out):
+    return _change_reference(args, out, True)
+
+
+def unreference_command(args, out):
+    return _change_reference(args, out, False)
+
+
+def _change_reference(args, out, reference):
+    try:
+        book_id = int(args[0]) if args else None
+    except ValueError:
+        book_id = None
+    status, data = routes.set_reference({"id": book_id, "reference": reference}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    if reference:
+        print("book %d stays in the library" % book_id, file=out)
+    else:
+        print("book %d can be lent" % book_id, file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
@@ -54,6 +88,9 @@ COMMANDS = {
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "reference": (reference_command, "make a book reference-only: reference ID"),
+    "unreference": (unreference_command, "make a book lendable: unreference ID"),
+    "references": (references_command, "list the reference books"),
 }
 
 
