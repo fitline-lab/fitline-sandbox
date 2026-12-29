@@ -75,6 +75,7 @@ class Book:
     id: int
     title: str
     author: str
+    reference: bool = False
     isbn: str = None
 
 
@@ -94,7 +95,7 @@ def add_book(title, author, isbn=None):
             raise ValueError("that is not an isbn")
         if any(b.isbn == isbn for b in BOOKS):
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn)
     BOOKS.append(book)
     record("books", "added book %d" % book.id)
     return book
@@ -112,6 +113,26 @@ def find_book_by_isbn(isbn):
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
+
+
+REFERENCE_BOOKS = []
+STORES.append(REFERENCE_BOOKS)
+
+
+def set_reference(book, reference=True):
+    """Make a book a reference book, or make it lendable again."""
+    if reference:
+        if find_loan(book.id) is not None:
+            raise ValueError("the book is out")
+        if not book.reference and len(REFERENCE_BOOKS) >= config.MAX_REFERENCE_BOOKS:
+            raise ValueError("too many reference books")
+        if not book.reference:
+            book.reference = True
+            REFERENCE_BOOKS.append(book)
+    elif book.reference:
+        book.reference = False
+        REFERENCE_BOOKS.remove(book)
+    return book
 
 
 def is_out(book_id):
