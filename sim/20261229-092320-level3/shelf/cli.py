@@ -5,25 +5,18 @@ import sys
 from shelf import models
 
 
-def reference_label(book, line):
-    if models.is_out(book.id):
-        if " [" in line:
-            line = line.replace(" [", " (out) [", 1)
-        else:
-            line += " (out)"
-    if book.reference:
-        line += " (reference)"
-    return line
-
-
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
         if book.damage is not None:
             line += " (damaged)"
+        if models.is_out(book.id):
+            line += " (out)"
         if book.tags:
             line += " [%s]" % ", ".join(book.tags)
-        print(reference_label(book, line), file=out)
+        if book.reference:
+            line += " (reference)"
+        print(line, file=out)
 
 
 def books_command(args, out):
