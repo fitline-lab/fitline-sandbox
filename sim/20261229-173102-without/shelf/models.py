@@ -155,6 +155,49 @@ def loans_of(member_id):
     return sum(1 for loan in LOANS if loan.member_id == member_id)
 
 
+HOLDS = []  # (book_id, member_id), the oldest first
+STORES.append(HOLDS)
+
+
+def holders(book_id):
+    """The members who wait for the book, the first first."""
+    return [member for book, member in HOLDS if book == book_id]
+
+
+def next_holder(book_id):
+    return next(iter(holders(book_id)), None)
+
+
+def place_hold(book_id, member_id):
+    """Put the member in the book's queue; return the position, from 1."""
+    if find_book(book_id) is None:
+        raise LookupError("no such book")
+    member = find_member(member_id)
+    if member is None:
+        raise LookupError("no such member")
+    loan = find_loan(book_id)
+    if loan is None and not holders(book_id):
+        raise ValueError("the book is available")
+    if loan is not None and loan.member_id == member_id:
+        raise ValueError("the member has the book")
+    if member_id in holders(book_id):
+        raise ValueError("already on hold")
+    if member.suspended:
+        raise ValueError("the member is suspended")
+    if sum(1 for _, m in HOLDS if m == member_id) >= config.MAX_HOLDS:
+        raise ValueError("the member has too many holds")
+    HOLDS.append((book_id, member_id))
+    return len(holders(book_id))
+
+
+def drop_hold(book_id, member_id):
+    """Remove a hold; say whether there was one."""
+    if (book_id, member_id) not in HOLDS:
+        return False
+    HOLDS.remove((book_id, member_id))
+    return True
+
+
 @dataclass
 class Loan:
     book_id: int
