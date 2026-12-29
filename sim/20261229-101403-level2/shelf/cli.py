@@ -190,6 +190,42 @@ def renew_command(args, out):
     print("due %s" % loan.due.isoformat(), file=out)
 
 
+def as_number(text):
+    """The number that text spells, or None."""
+    try:
+        return int(text)
+    except ValueError:
+        return None
+
+
+def holds_command(args, out):
+    if not args:
+        print("usage: holds BOOK_ID", file=out)
+        return 2
+    book = models.find_book(as_number(args[0]))
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    queue = models.holds_of(book.id)
+    if not queue:
+        print("no holds", file=out)
+        return 0
+    for position, hold in enumerate(queue, start=1):
+        print("%d  member %d" % (position, hold.member_id), file=out)
+
+
+def hold_command(args, out):
+    if len(args) < 2:
+        print("usage: hold BOOK_ID MEMBER_ID", file=out)
+        return 2
+    try:
+        hold = models.place_hold(as_number(args[0]), as_number(args[1]))
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("hold %d" % models.hold_position(hold.book_id, hold.member_id), file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command,
@@ -208,6 +244,8 @@ COMMANDS = {
     "suspended": (suspended_command, "list the suspended members"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD, default today"),
     "renew": (renew_command, "renew a loan for another loan period: renew BOOK_ID"),
+    "holds": (holds_command, "list the holds on a book, the next first: holds BOOK_ID"),
+    "hold": (hold_command, "wait for a book that is out: hold BOOK_ID MEMBER_ID"),
 }
 
 
