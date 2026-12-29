@@ -17,6 +17,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans`: lend a book (optional `on`, YYYY-MM-DD, the day lent; today by default).
 - `POST /loans/renew`: renew a loan, moving its due day `LOAN_DAYS` later.
 - `GET /loans/overdue`: the loans past their due day (`?on=DATE`, today by default).
+- `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to `MAX_STARS`.
+- `GET /books/top`: the `TOP_COUNT` best rated books.
 - `POST /returns`: take a book back.
 - `POST /members/suspend`: suspend a member (`{"id", "suspended"}`; `suspended` defaults to true, false lifts it).
 - `GET /members?suspended=yes`: only the suspended members.
@@ -29,6 +31,8 @@ Run `python3 -m shelf.cli <command>`.
 - `members`: list the members.
 - `overdue [DATE]`: list the loans past their due day, for DATE (YYYY-MM-DD, today by default).
 - `renew BOOK_ID`: renew a loan, printing its new due day.
+- `rate BOOK_ID STARS`: rate a book, from 1 to `MAX_STARS` stars.
+- `top`: list the best rated books.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
 - `isbn NUMBER`: find a book by ISBN.
