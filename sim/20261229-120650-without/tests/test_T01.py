@@ -17,7 +17,7 @@ class TestTagsModel(unittest.TestCase):
         models.reset()
 
     def test_tags_are_stripped_lower_cased_and_kept_once(self):
-        book = models.add_book("Dune", "Herbert", [" SF ", "classic", "sf"])
+        book = models.add_book("Dune", "Herbert", tags=[" SF ", "classic", "sf"])
         self.assertEqual(book.tags, ["sf", "classic"])
 
     def test_no_tags_gives_an_empty_list(self):
@@ -35,29 +35,29 @@ class TestTagsModel(unittest.TestCase):
         for tags in bad:
             with self.subTest(tags=tags):
                 with self.assertRaisesRegex(ValueError, "^tags must be a list of words$"):
-                    models.add_book("Dune", "Herbert", tags)
+                    models.add_book("Dune", "Herbert", tags=tags)
         self.assertEqual(models.BOOKS, [])
 
     def test_a_tag_of_max_length_is_fine(self):
         tag = "x" * config.MAX_TAG_LENGTH
-        self.assertEqual(models.add_book("Dune", "Herbert", [tag]).tags, [tag])
+        self.assertEqual(models.add_book("Dune", "Herbert", tags=[tag]).tags, [tag])
 
     def test_too_many_tags_are_refused(self):
         tags = ["t%d" % i for i in range(config.MAX_TAGS + 1)]
         with self.assertRaisesRegex(ValueError, "^too many tags$"):
-            models.add_book("Dune", "Herbert", tags)
+            models.add_book("Dune", "Herbert", tags=tags)
         self.assertEqual(models.BOOKS, [])
 
     def test_repeats_do_not_count_towards_the_limit(self):
         tags = ["t%d" % i for i in range(config.MAX_TAGS)] + ["T0", "t1"]
-        self.assertEqual(len(models.add_book("Dune", "Herbert", tags).tags), config.MAX_TAGS)
+        self.assertEqual(len(models.add_book("Dune", "Herbert", tags=tags).tags), config.MAX_TAGS)
 
     def test_settings_are_read_when_used(self):
         old = config.MAX_TAGS
         config.MAX_TAGS = 1
         try:
             with self.assertRaisesRegex(ValueError, "^too many tags$"):
-                models.add_book("Dune", "Herbert", ["a", "b"])
+                models.add_book("Dune", "Herbert", tags=["a", "b"])
         finally:
             config.MAX_TAGS = old
 
