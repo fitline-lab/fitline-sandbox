@@ -3,6 +3,7 @@
 A handler takes the request body (a dict, or None) and the query (a dict),
 and returns (status, data).
 """
+import datetime
 
 from shelf import config, models
 
@@ -20,6 +21,8 @@ def member_json(member):
     return {
         "id": member.id,
         "name": member.name,
+        "suspended": member.suspended,
+        "loans": models.loans_of(member.id),
     }
 
 
@@ -27,7 +30,25 @@ def loan_json(loan):
     return {
         "book_id": loan.book_id,
         "member_id": loan.member_id,
+        "lent": loan.lent.isoformat(),
+        "due": loan.due.isoformat(),
+        "renewals": loan.renewals,
     }
+
+
+BAD_DAY = "on must be a date, YYYY-MM-DD"
+
+
+def parse_day(text):
+    """The day text names, today when there is none, None when it is no date."""
+    if text is None:
+        return datetime.date.today()
+    try:
+        if len(text) != 10:
+            return None
+        return datetime.date.fromisoformat(text)
+    except (TypeError, ValueError):
+        return None
 
 
 def list_books(body, query):
@@ -60,8 +81,21 @@ def create_book(body, query):
     return 201, book_json(book)
 
 
+def suspend_member(body, query):
+    body = body or {}
+    if body.get("id") is None:
+        return 400, {"error": "id is needed"}
+    member = models.find_member(body["id"])
+    if member is None:
+        return 404, {"error": "no such member"}
+    member.suspended = bool(body.get("suspended", True))
+    return 200, member_json(member)
+
+
 def list_members(body, query):
     members = list(models.MEMBERS)
+    if query.get("suspended") == "yes":
+        members = [m for m in members if m.suspended]
     return 200, [member_json(m) for m in members]
 
 
@@ -78,11 +112,33 @@ def create_member(body, query):
     return 201, member_json(member)
 
 
+def renew_loan(body, query):
+    body = body or {}
+    loan = models.find_loan(body.get("book_id"))
+    if loan is None:
+        return 404, {"error": "the book is not out"}
+    if loan.renewals >= config.MAX_RENEWALS:
+        return 409, {"error": "no renewals left"}
+    loan.renewals += 1
+    loan.due += datetime.timedelta(days=config.LOAN_DAYS)
+    return 200, loan_json(loan)
+
+
+def list_overdue(body, query):
+    day = parse_day(query.get("on"))
+    if day is None:
+        return 400, {"error": BAD_DAY}
+    return 200, [dict(loan_json(l), days_late=(day - l.due).days) for l in models.overdue(day)]
+
+
 def list_loans(body, query):
     return 200, [loan_json(l) for l in models.LOANS]
 
 
 def create_loan(body, query):
+    day = parse_day((body or {}).get("on"))
+    if day is None:
+        return 400, {"error": BAD_DAY}
     body = body or {}
     book_id, member_id = body.get("book_id"), body.get("member_id")
     if book_id is None or member_id is None:
@@ -93,7 +149,13 @@ def create_loan(body, query):
         return 404, {"error": "no such member"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
+    borrower = models.find_member(member_id)
+    if borrower.suspended:
+        return 409, {"error": "the member is suspended"}
+    if models.loans_of(member_id) >= config.MAX_LOANS:
+        return 409, {"error": "the member has too many loans"}
     loan = models.lend(book_id, member_id)
+    models.date_loan(loan, day)
     return 201, loan_json(loan)
 
 
@@ -119,4 +181,7 @@ ROUTES = [
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
     ("GET", "/authors", list_authors),
+    ("POST", "/members/suspend", suspend_member),
+    ("POST", "/loans/renew", renew_loan),
+    ("GET", "/loans/overdue", list_overdue),
 ]
