@@ -136,6 +136,9 @@ def create_loan(body, query):
         return 404, {"error": "no such member"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
+    first = models.next_holder(book_id)
+    if first is not None and first != member_id:
+        return 409, {"error": "the book is on hold for another member"}
     if member.suspended:
         return 409, {"error": "the member is suspended"}
     if len(models.loans_of(member_id)) >= config.MAX_LOANS:
@@ -165,7 +168,50 @@ def create_return(body, query):
         return 404, {"error": "the book is not out"}
     loan = models.give_back(book_id)
     answer = loan_json(loan)
+    answer["next_member"] = models.next_holder(book_id)
     return 200, answer
+
+
+def hold_json(hold):
+    return {
+        "book_id": hold.book_id,
+        "member_id": hold.member_id,
+        "position": models.hold_position(hold.book_id, hold.member_id),
+    }
+
+
+def list_holds(body, query):
+    book_id = query.get("book_id")
+    book = models.find_book(int(book_id)) if book_id and book_id.isdigit() else None
+    if book is None:
+        return 404, {"error": "no such book"}
+    return 200, [hold_json(h) for h in models.holds_of(book.id)]
+
+
+def create_hold(body, query):
+    body = body or {}
+    book_id, member_id = body.get("book_id"), body.get("member_id")
+    if book_id is None or member_id is None:
+        return 400, {"error": "book_id and member_id are needed"}
+    try:
+        hold = models.place_hold(book_id, member_id)
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 201, hold_json(hold)
+
+
+def cancel_hold_route(body, query):
+    body = body or {}
+    book_id, member_id = body.get("book_id"), body.get("member_id")
+    if book_id is None or member_id is None:
+        return 400, {"error": "book_id and member_id are needed"}
+    try:
+        models.cancel_hold(book_id, member_id)
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    return 200, {"book_id": book_id, "member_id": member_id}
 
 
 def renew_loan(body, query):
@@ -210,4 +256,7 @@ ROUTES = [
     ("POST", "/returns", create_return),
     ("POST", "/loans/renew", renew_loan),
     ("GET", "/loans/overdue", list_overdue),
+    ("GET", "/holds", list_holds),
+    ("POST", "/holds", create_hold),
+    ("POST", "/holds/cancel", cancel_hold_route),
 ]
