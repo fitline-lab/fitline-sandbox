@@ -45,18 +45,21 @@ def member_json(member):
 
 
 def loan_json(loan):
-    return {
+    answer = {
         "book_id": loan.book_id,
         "member_id": loan.member_id,
     }
+    if hasattr(loan, "lent"):
+        answer.update(lent=loan.lent.isoformat(), due=loan.due.isoformat(), renewals=loan.renewals)
+    return answer
 
 
 def list_books(body, query):
     try:
         size = page_size(query)
         books = models.search_books(query.get("q"), query.get("sort"), query.get("available"))
-    if query.get("tag") is not None:
-        books = models.filter_tag(books, query["tag"])
+        if query.get("tag") is not None:
+            books = models.filter_tag(books, query["tag"])
     except ValueError as err:
         return 400, {"error": str(err)}
     page = max(int(query.get("page", "1")), 1)

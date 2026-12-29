@@ -1,6 +1,8 @@
 """Data classes and the in-memory stores."""
 
+import re
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 
 from shelf import config
 
@@ -198,6 +200,18 @@ def find_member(member_id):
     return next((m for m in MEMBERS if m.id == member_id), None)
 
 
+DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def parse_date(text):
+    if not isinstance(text, str) or not DATE_RE.fullmatch(text):
+        raise ValueError("on must be a date, YYYY-MM-DD")
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        raise ValueError("on must be a date, YYYY-MM-DD") from None
+
+
 def set_suspended(member_id, suspended):
     """Suspend or unsuspend a member and return the member, or None when there is none."""
     member = find_member(member_id)
@@ -210,6 +224,9 @@ def set_suspended(member_id, suspended):
 class Loan:
     book_id: int
     member_id: int
+    lent: date = None
+    due: date = None
+    renewals: int = 0
 
 
 LOANS = []
@@ -297,11 +314,29 @@ def count_loans(member_id):
     return sum(1 for l in LOANS if l.member_id == member_id)
 
 
-def lend(book_id, member_id):
+def lend(book_id, member_id, lent=None):
     """Lend a book and return the loan."""
-    loan = Loan(book_id, member_id)
+    lent = lent or date.today()
+    loan = Loan(book_id, member_id, lent, lent + timedelta(days=config.LOAN_DAYS))
     LOANS.append(loan)
     return loan
+
+
+def renew(book_id):
+    loan = find_loan(book_id)
+    if loan is None:
+        raise LookupError("the book is not out")
+    if loan.renewals >= config.MAX_RENEWALS:
+        raise ValueError("no renewals left")
+    loan.due += timedelta(days=config.LOAN_DAYS)
+    loan.renewals += 1
+    return loan
+
+
+def overdue_loans(on=None):
+    on = on or date.today()
+    late = sorted((l for l in LOANS if l.due < on), key=lambda l: l.due)
+    return [(l, (on - l.due).days) for l in late]
 
 
 def give_back(book_id):
