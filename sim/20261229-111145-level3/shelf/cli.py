@@ -66,7 +66,6 @@ def search_command(args, out):
 def authors_command(args, out):
     for author, count in models.authors():
         print("%s  %d" % (author, count), file=out)
->>>>>>> pr2110
 
 
 def members_command(args, out):
