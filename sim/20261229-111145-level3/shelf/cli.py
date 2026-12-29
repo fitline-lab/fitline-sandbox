@@ -3,7 +3,7 @@
 import sys
 from urllib.parse import urlencode
 
-from shelf import models, server
+from shelf import models, routes, server
 
 
 def book_line(book):
@@ -14,6 +14,9 @@ def book_line(book):
         line += " (reference)"
     if book.tags:
         line += " [%s]" % ", ".join(book.tags)
+    rating, _ = models.rating_of(book.id)
+    if rating is not None:
+        line += " *%.1f" % rating
     return line
 
 
@@ -197,7 +200,7 @@ def holds_command(args, out):
 
 
 def hold_command(args, out):
-    ids = [_number(text) for text in args[:2]] + [None, None]
+    ids = [whole_or_text(text) for text in args[:2]] + [None, None]
     status, data = server.dispatch("POST", "/holds", {"book_id": ids[0], "member_id": ids[1]})
     if status != 201:
         print(data["error"], file=out)
@@ -206,12 +209,32 @@ def hold_command(args, out):
     return 0
 
 
-def _number(text):
-    """The number in text, or the text itself when it is not one."""
+def whole_or_text(text):
+    """The text as a whole number, or the text itself when it is not one."""
     try:
         return int(text)
     except ValueError:
         return text
+
+
+def rate_command(args, out):
+    if len(args) != 2:
+        print("usage: rate BOOK_ID STARS", file=out)
+        return 2
+    book_id, stars = whole_or_text(args[0]), whole_or_text(args[1])
+    status, data = routes.rate_book({"id": book_id, "stars": stars}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("book %d rated %.1f" % (data["id"], data["rating"]), file=out)
+
+
+def top_command(args, out):
+    books = models.top_books()
+    if not books:
+        print("no rated books", file=out)
+        return 0
+    print_books(books, out)
 
 
 def email_command(args, out):
@@ -388,6 +411,8 @@ COMMANDS = {
     "clear-log": (clear_log_command, "empty the log"),
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
+    "rate": (rate_command, "rate a book from 1 to 5 stars: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
     "references": (references_command, "list the reference books"),
     "members": (members_command, "list the members"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
