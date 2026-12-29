@@ -21,20 +21,61 @@ class Book:
     id: int
     title: str
     author: str
+    reference: bool = False
+    isbn: str = None
 
 
 BOOKS = []
 STORES.append(BOOKS)
 
+REFERENCE_BOOKS = []
+STORES.append(REFERENCE_BOOKS)
 
-def add_book(title, author):
+
+def normalize_isbn(isbn):
+    if isbn is None:
+        return None
+    isbn = "".join(str(isbn).split()).replace("-", "")
+    if not isbn.isdigit() or len(isbn) not in config.ISBN_LENGTHS:
+        raise ValueError("that is not an isbn")
+    return isbn
+
+
+def find_isbn(isbn):
+    try:
+        isbn = normalize_isbn(isbn)
+    except ValueError:
+        return None
+    return next((b for b in BOOKS if b.isbn == isbn), None)
+
+
+def add_book(title, author, isbn=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
-    book = Book(len(BOOKS) + 1, title, author)
+    isbn = normalize_isbn(isbn)
+    if isbn is not None and find_isbn(isbn) is not None:
+        raise ValueError("the isbn is taken")
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn)
     BOOKS.append(book)
+    return book
+
+
+def set_reference(book, reference=True):
+    """Make a book reference-only, or make it lendable again."""
+    if reference:
+        if find_loan(book.id) is not None:
+            raise ValueError("the book is out")
+        if not book.reference and len(REFERENCE_BOOKS) >= config.MAX_REFERENCE_BOOKS:
+            raise ValueError("too many reference books")
+        if not book.reference:
+            book.reference = True
+            REFERENCE_BOOKS.append(book)
+    elif book.reference:
+        book.reference = False
+        REFERENCE_BOOKS.remove(book)
     return book
 
 

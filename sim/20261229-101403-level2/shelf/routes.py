@@ -13,6 +13,8 @@ def book_json(book):
         "available": not models.book_is_out(book),
         "title": book.title,
         "author": book.author,
+        "reference": book.reference,
+        "isbn": book.isbn,
     }
 
 
@@ -52,12 +54,19 @@ def list_books(body, query):
             per_page = 0
         if not 1 <= per_page <= config.MAX_PAGE_SIZE:
             return 400, {"error": "per_page must be a number from 1 to %d"
-                                  % config.MAX_PAGE_SIZE}
+                          % config.MAX_PAGE_SIZE}
     books = models.select_books(
         text=query.get("q"),
         sort=sort,
         available=None if available is None else available == "yes",
     )
+    reference = query.get("reference")
+    if reference == "yes":
+        books = [book for book in books if book.reference]
+    elif reference == "no":
+        books = [book for book in books if not book.reference]
+    elif reference is not None:
+        return 400, {"error": "reference must be yes or no"}
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * per_page
     return 200, [book_json(b) for b in books[start:start + per_page]]
@@ -71,10 +80,32 @@ def list_authors(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"))
+        book = models.add_book(body.get("title"), body.get("author"),
+                               body.get("isbn"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
+
+
+def set_book_reference(body, query):
+    body = body or {}
+    book_id = body.get("id")
+    if book_id is None:
+        return 400, {"error": "id is needed"}
+    book = models.find_book(book_id)
+    if book is None:
+        return 404, {"error": "no such book"}
+    try:
+        models.set_reference(book, body.get("reference", True))
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, book_json(book)
+
+def find_book_by_isbn(body, query):
+    book = models.find_isbn(query.get("isbn"))
+    if book is None:
+        return 404, {"error": "no such book"}
+    return 200, book_json(book)
 
 
 def list_members(body, query):
@@ -127,6 +158,8 @@ def create_loan(body, query):
     member = models.find_member(member_id)
     if member is None:
         return 404, {"error": "no such member"}
+    if models.find_book(book_id).reference:
+        return 409, {"error": "the book stays in the library"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
     first = models.next_holder(book_id)
@@ -295,6 +328,8 @@ def show_stats(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("POST", "/books/reference", set_book_reference),
+    ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
     ("POST", "/members/email", set_member_email),
