@@ -58,6 +58,53 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+def is_out(book_id):
+    """True when the book is lent out now."""
+    return find_loan(book_id) is not None
+
+
+def search_books(q=None, sort=None, available=None):
+    """The books that match, in order.
+
+    q: the text to find in the title or author, ignoring case.
+    sort: "title" or "author", ignoring case, equal ones by id; None keeps id order.
+    available: "yes" for books not lent, "no" for lent ones; None for all.
+    Raise ValueError for a bad sort or available.
+    """
+    if sort is not None and sort not in ("title", "author"):
+        raise ValueError("sort must be title or author")
+    if available is not None and available not in ("yes", "no"):
+        raise ValueError("available must be yes or no")
+    books = list(BOOKS)
+    if q is not None:
+        needle = q.casefold()
+        books = [b for b in books
+                 if needle in b.title.casefold() or needle in b.author.casefold()]
+    if available is not None:
+        lent = {loan.book_id for loan in LOANS}
+        want_lent = available == "no"
+        books = [b for b in books if (b.id in lent) == want_lent]
+    if sort is None:
+        return sorted(books, key=lambda b: b.id)
+    return sorted(books, key=lambda b: (getattr(b, sort).casefold(), b.id))
+
+
+def authors():
+    """(author, number of books) for each author, by name ignoring case.
+
+    Authors that differ only in case are one author; the name is the one
+    of the earliest book.
+    """
+    groups = {}
+    for book in sorted(BOOKS, key=lambda b: b.id):
+        key = book.author.casefold()
+        if key not in groups:
+            groups[key] = [book.author, 0]
+        groups[key][1] += 1
+    return [(name, count) for name, count in
+            sorted(groups.values(), key=lambda g: g[0].casefold())]
+
+
 @dataclass
 class Member:
     id: int
