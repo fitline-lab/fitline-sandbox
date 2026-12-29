@@ -283,6 +283,7 @@ class Member:
     name: str
     email: str | None = None
     suspended: bool = False
+    owes: int = 0  # cents
 
 
 MEMBERS = []
@@ -367,6 +368,19 @@ LOANS = []
 STORES.append(LOANS)
 
 
+@dataclass
+class HistoryEntry:
+    book_id: int
+    member_id: int
+    lent: date
+    returned: date = None
+
+
+# Every loan made, oldest first. An entry stays here after its book comes back.
+HISTORY = []
+STORES.append(HISTORY)
+
+
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
@@ -383,14 +397,19 @@ def lend(book_id, member_id, lent=None):
     due = lent + timedelta(days=config.LOAN_DAYS)
     loan = Loan(book_id, member_id, lent, due)
     LOANS.append(loan)
+    HISTORY.append(HistoryEntry(book_id, member_id, lent))
     record("loans", "lent book %d to member %d" % (book_id, member_id))
     return loan
 
 
-def give_back(book_id):
-    """End the book's loan and return it."""
+def give_back(book_id, on=None):
+    """End the book's loan and return it. on is the day returned; today by default."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    returned = on or date.today()
+    entry = next((e for e in reversed(HISTORY) if e.book_id == book_id and e.returned is None), None)
+    if entry is not None:
+        entry.returned = returned
     record("loans", "book %d came back" % book_id)
     return loan
 
@@ -436,6 +455,47 @@ def top_books():
     return [book for _, book in rated[:config.TOP_COUNT]]
 
 
+def history(member_id=None, book_id=None):
+    """The loans made, the latest first, only those of the member and the book given.
+
+    At most config.HISTORY_LIMIT of them.
+    """
+    entries = [
+        e for e in reversed(HISTORY)
+        if (member_id is None or e.member_id == member_id)
+        and (book_id is None or e.book_id == book_id)
+    ]
+    return entries[:config.HISTORY_LIMIT]
+
+
+def book_title(book_id):
+    """The title of a book in the library or among the removed ones, or None."""
+    book = find_book(book_id) or next((b for b in REMOVED_BOOKS if b.id == book_id), None)
+    return book.title if book is not None else None
+
+
+def popular_books():
+    """(book_id, loans) for the config.POPULAR_COUNT books lent most often.
+
+    Only books lent at least once; most first, equal ones by book id.
+    """
+    counts = {}
+    for entry in HISTORY:
+        counts[entry.book_id] = counts.get(entry.book_id, 0) + 1
+    ranked = sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))
+    return ranked[:config.POPULAR_COUNT]
+
+
+def library_counts():
+    """The numbers of books, members, books out now and returns so far."""
+    return {
+        "books": len(BOOKS),
+        "members": len(MEMBERS),
+        "loans": len(LOANS),
+        "returns": sum(1 for e in HISTORY if e.returned is not None),
+    }
+
+
 def renew(book_id):
     """Move the due day of the book's loan LOAN_DAYS later and return the loan.
 
@@ -450,6 +510,52 @@ def renew(book_id):
     loan.due = loan.due + timedelta(days=config.LOAN_DAYS)
     loan.renewals += 1
     return loan
+
+
+def fine_for(loan, on):
+    """The fine in cents for returning the loan on the day on: FINE_PER_DAY for each
+    day after the due day, at most MAX_FINE; 0 when not late."""
+    days = (on - loan.due).days
+    if days <= 0:
+        return 0
+    return min(days * config.FINE_PER_DAY, config.MAX_FINE)
+
+
+def return_book(book_id, on=None):
+    """End the book's loan on the day on (today by default) and charge the member the fine.
+
+    Return (loan, fine). Raise LookupError when the book is not out.
+    """
+    on = on or date.today()
+    loan = find_loan(book_id)
+    if loan is None:
+        raise LookupError("the book is not out")
+    fine = fine_for(loan, on)
+    give_back(book_id, on)
+    find_member(loan.member_id).owes += fine  # members are never removed
+    return loan, fine
+
+
+def pay(member_id, amount):
+    """Take amount cents off what the member owes and return the member.
+
+    Raise LookupError for no such member, and ValueError for an amount that is not
+    a whole number above 0 or more than the member owes.
+    """
+    member = find_member(member_id)
+    if member is None:
+        raise LookupError("no such member")
+    if isinstance(amount, bool) or not isinstance(amount, int) or amount < 1:
+        raise ValueError("amount must be a whole number above 0")
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= amount
+    return member
+
+
+def fines():
+    """The members who owe more than 0, the most first, equal ones by id."""
+    return sorted((m for m in MEMBERS if m.owes > 0), key=lambda m: (-m.owes, m.id))
 
 
 def overdue_loans(on=None):

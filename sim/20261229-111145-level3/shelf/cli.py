@@ -99,6 +99,8 @@ def members_command(args, out):
             line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
+        if member.owes > 0:
+            line += " owes %d" % member.owes
         print(line, file=out)
 
 
@@ -259,6 +261,34 @@ def renew_command(args, out):
     return 0
 
 
+def fines_command(args, out):
+    owing = models.fines()
+    if not owing:
+        print("no fines", file=out)
+        return 0
+    for member in owing:
+        print("%d  %s  %d" % (member.id, member.name, member.owes), file=out)
+    return 0
+
+
+def pay_command(args, out):
+    try:
+        member_id = int(args[0])
+    except (IndexError, ValueError):
+        member_id = None
+    try:
+        amount = int(args[1])
+    except (IndexError, ValueError):
+        amount = None
+    try:
+        member = models.pay(member_id, amount)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("member %d owes %d" % (member.id, member.owes), file=out)
+    return 0
+
+
 def reference_command(args, out):
     return change_reference(args, out, True)
 
@@ -323,6 +353,32 @@ def rename_book_command(args, out):
 
 
 # The command table: name -> (function, help).
+def history_command(args, out):
+    if not args:
+        print("not shown: member id is needed", file=out)
+        return 1
+    try:
+        member_id = int(args[0])
+    except ValueError:
+        member_id = None
+    if models.find_member(member_id) is None:
+        print("no such member", file=out)
+        return 1
+    for entry in models.history(member_id=member_id):
+        if entry.returned is None:
+            end = "still out"
+        else:
+            end = "returned %s" % entry.returned.isoformat()
+        print("%s  book %d  %s" % (entry.lent.isoformat(), entry.book_id, end), file=out)
+    return 0
+
+
+def stats_command(args, out):
+    counts = models.library_counts()
+    print("books %d  members %d  loans %d  returns %d"
+          % (counts["books"], counts["members"], counts["loans"], counts["returns"]), file=out)
+
+
 COMMANDS = {
     "books": (
         books_command,
@@ -343,6 +399,8 @@ COMMANDS = {
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
     "renew": (renew_command, "renew a loan: renew BOOK_ID"),
     "tags": (tags_command, "list the tags with the number of books: tags"),
+    "fines": (fines_command, "list the members who owe money, the most first: fines"),
+    "pay": (pay_command, "take money off what a member owes: pay MEMBER_ID AMOUNT"),
     "add-book": (
         add_book_command,
         "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]",
@@ -356,6 +414,14 @@ COMMANDS = {
     "rename-book": (
         rename_book_command,
         "change the title of a book: rename-book ID TITLE...",
+    ),
+    "history": (
+        history_command,
+        "list the loans of a member, latest first: history MEMBER_ID",
+    ),
+    "stats": (
+        stats_command,
+        "show the numbers of books, members, loans and returns: stats",
     ),
 }
 
