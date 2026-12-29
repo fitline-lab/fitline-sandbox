@@ -33,6 +33,14 @@ class Book:
 BOOKS = []
 STORES.append(BOOKS)
 
+# Every id ever given to a book, so an id is never given twice, even after a removal.
+ISSUED_BOOK_IDS = []
+STORES.append(ISSUED_BOOK_IDS)
+
+# The removed books, the latest removed first. Only config.KEEP_REMOVED are kept.
+REMOVED_BOOKS = []
+STORES.append(REMOVED_BOOKS)
+
 
 def normalize_isbn(isbn):
     if isbn is None:
@@ -63,21 +71,55 @@ def clean_tags(tags):
     return words
 
 
-def add_book(title, author, isbn=None, tags=None):
-    """Add a book and return it. tags is a list of words, or None for no tags."""
-    if not title or not author:
+def check_title_and_author(title, author):
+    """Raise ValueError when a title or author is not usable."""
+    if not isinstance(title, str) or not isinstance(author, str) or not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
+
+
+def add_book(title, author, isbn=None, tags=None):
+    """Add a book and return it. tags is a list of words, or None for no tags."""
+    check_title_and_author(title, author)
     isbn = normalize_isbn(isbn)
     if isbn is not None and (not isbn.isdigit() or len(isbn) not in config.ISBN_LENGTHS):
         raise ValueError("that is not an isbn")
     if isbn is not None and any(book.isbn == isbn for book in BOOKS):
         raise ValueError("the isbn is taken")
     words = clean_tags([] if tags is None else tags)
-    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=words)
+    book_id = len(ISSUED_BOOK_IDS) + 1
+    ISSUED_BOOK_IDS.append(book_id)
+    book = Book(book_id, title, author, isbn=isbn, tags=words)
     BOOKS.append(book)
     record("books", "added book %d" % book.id)
+    return book
+
+
+def update_book(book, changes):
+    """Change the fields in changes ("title", "author", "tags") and return the book.
+
+    Nothing changes when any of them is refused, so the check comes first.
+    """
+    title = changes.get("title", book.title)
+    author = changes.get("author", book.author)
+    check_title_and_author(title, author)
+    words = clean_tags(changes["tags"]) if "tags" in changes else None
+    book.title, book.author = title, author
+    if words is not None:
+        book.tags = words
+    return book
+
+
+def remove_book(book_id):
+    """Take a book off the shelf, keep it as the latest removed, and return it.
+
+    The caller checks first that the book exists and is not out.
+    """
+    book = find_book(book_id)
+    BOOKS.remove(book)
+    REMOVED_BOOKS.insert(0, book)
+    del REMOVED_BOOKS[config.KEEP_REMOVED:]
     return book
 
 
@@ -236,6 +278,47 @@ def set_suspended(member_id, suspended=True):
     if member is not None:
         member.suspended = bool(suspended)
     return member
+
+
+@dataclass
+class Hold:
+    book_id: int
+    member_id: int
+
+
+# Holds in the order they were placed, so each book's holds are its queue, oldest first.
+HOLDS = []
+STORES.append(HOLDS)
+
+
+def holds_on(book_id):
+    """The queue of holds on this book, the oldest first."""
+    return [h for h in HOLDS if h.book_id == book_id]
+
+
+def holds_of(member_id):
+    """How many holds the member has now."""
+    return sum(1 for h in HOLDS if h.member_id == member_id)
+
+
+def find_hold(book_id, member_id):
+    """The hold of this member on this book, or None."""
+    return next((h for h in HOLDS if h.book_id == book_id and h.member_id == member_id), None)
+
+
+def add_hold(book_id, member_id):
+    """Put the member in the queue for the book and return the hold."""
+    hold = Hold(book_id, member_id)
+    HOLDS.append(hold)
+    return hold
+
+
+def cancel_hold(book_id, member_id):
+    """Remove the hold and return it, or None when there is no such hold."""
+    hold = find_hold(book_id, member_id)
+    if hold is not None:
+        HOLDS.remove(hold)
+    return hold
 
 
 @dataclass
