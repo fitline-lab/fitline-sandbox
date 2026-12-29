@@ -139,11 +139,11 @@ COMMANDS = {
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD, default today"),
+    "renew": (renew_command, "renew a loan for another loan period: renew BOOK_ID"),
     "reference": (reference_command, "keep a book in the library: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "references": (references_command, "list the reference books"),
-    "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD, default today"),
-    "renew": (renew_command, "renew a loan for another loan period: renew BOOK_ID"),
 }
 
 
