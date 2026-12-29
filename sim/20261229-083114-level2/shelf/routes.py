@@ -7,8 +7,27 @@ and returns (status, data).
 from shelf import config, models
 
 
+def rate_book(body, query):
+    body = body or {}
+    try:
+        book = models.rate_book(body.get("id"), body.get("stars"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def top_books(body, query):
+    rated = [b for b in models.BOOKS if models.average_rating(b.id) is not None]
+    rated.sort(key=lambda b: (-models.average_rating(b.id), b.id))
+    return 200, [book_json(b) for b in rated[:config.TOP_COUNT]]
+
+
 def book_json(book):
     return {
+        "rating": models.average_rating(book.id),
+        "ratings": models.rating_count(book.id),
         "id": book.id,
         "title": book.title,
         "author": book.author,
@@ -32,8 +51,24 @@ def loan_json(loan):
     }
 
 
+def parse_stars(text):
+    """A whole number from 1 to MAX_STARS, or None."""
+    try:
+        stars = int(text)
+    except (TypeError, ValueError):
+        return None
+    return stars if 1 <= stars <= config.MAX_STARS else None
+
+
 def list_books(body, query):
     books = list(models.BOOKS)
+    if "min_rating" in query:
+        min_rating = parse_stars(query["min_rating"])
+        if min_rating is None:
+            return 400, {"error": "min_rating must be a number from 1 to %d" % config.MAX_STARS}
+        books = [b for b in books
+                 if models.average_rating(b.id) is not None
+                 and models.average_rating(b.id) >= min_rating]
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * config.PAGE_SIZE
     return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
@@ -185,6 +220,8 @@ def cancel_hold(body, query):
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
+    ("GET", "/books/top", top_books),
+    ("POST", "/books/rate", rate_book),
     ("POST", "/books", create_book),
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
