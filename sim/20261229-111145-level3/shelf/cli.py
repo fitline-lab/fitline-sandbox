@@ -1,20 +1,52 @@
 """The command line: python3 -m shelf.cli <command>."""
 
 import sys
-from urllib.parse import urlencode
 
-from shelf import models, server
+from shelf import models, routes
 
 
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if models.is_out(book.id):
+            line += " (out)"
+        rating, _ = models.rating_of(book.id)
+        if rating is not None:
+            line += " *%.1f" % rating
         print(line, file=out)
 
 
 def books_command(args, out):
-    books = list(models.BOOKS)
+    sort, available = None, None
+    args = list(args)
+    while args:
+        word = args.pop(0)
+        if word == "--available":
+            available = "yes"
+        elif word == "--sort":
+            sort = args.pop(0) if args else ""
+        else:
+            print("unknown option: %s" % word, file=out)
+            return 2
+    try:
+        books = models.search_books(None, sort, available)
+    except ValueError as err:
+        print(err, file=out)
+        return 1
     print_books(books, out)
+
+
+def search_command(args, out):
+    books = models.search_books(" ".join(args))
+    if not books:
+        print("no books found", file=out)
+        return
+    print_books(books, out)
+
+
+def authors_command(args, out):
+    for author, count in models.authors():
+        print("%s  %d" % (author, count), file=out)
 
 
 def members_command(args, out):
@@ -95,39 +127,41 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
-def holds_command(args, out):
-    status, data = server.dispatch("GET", "/holds?" + urlencode({"book_id": args[0] if args else ""}))
-    if status != 200:
-        print(data["error"], file=out)
-        return 1
-    if not data:
-        print("no holds", file=out)
-    for hold in data:
-        print("%d  member %d" % (hold["position"], hold["member_id"]), file=out)
-    return 0
-
-
-def hold_command(args, out):
-    ids = [_number(text) for text in args[:2]] + [None, None]
-    status, data = server.dispatch("POST", "/holds", {"book_id": ids[0], "member_id": ids[1]})
-    if status != 201:
-        print(data["error"], file=out)
-        return 1
-    print("hold %d" % data["position"], file=out)
-    return 0
-
-
-def _number(text):
-    """The number in text, or the text itself when it is not one."""
+def whole_or_text(text):
+    """The text as a whole number, or the text itself when it is not one."""
     try:
         return int(text)
     except ValueError:
         return text
 
 
+def rate_command(args, out):
+    if len(args) != 2:
+        print("usage: rate BOOK_ID STARS", file=out)
+        return 2
+    book_id, stars = whole_or_text(args[0]), whole_or_text(args[1])
+    status, data = routes.rate_book({"id": book_id, "stars": stars}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("book %d rated %.1f" % (data["id"], data["rating"]), file=out)
+
+
+def top_command(args, out):
+    books = models.top_books()
+    if not books:
+        print("no rated books", file=out)
+        return 0
+    print_books(books, out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books"),
+    "books": (books_command, "list the books: books [--sort title|author] [--available]"),
+    "search": (search_command, "find books by title or author: search WORDS..."),
+    "authors": (authors_command, "list the authors and their number of books"),
+    "rate": (rate_command, "rate a book from 1 to 5 stars: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
     "members": (members_command, "list the members"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
@@ -136,8 +170,6 @@ COMMANDS = {
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
-    "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
-    "hold": (hold_command, "hold a book that is out for a member: hold BOOK_ID MEMBER_ID"),
 }
 
 
