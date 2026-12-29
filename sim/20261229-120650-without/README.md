@@ -14,6 +14,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /members`: the members.
 - `GET /tags`: the tags in use, each with the number of books that have it.
 - `POST /members`: add a member.
+- `POST /members/email`: set a member email address.
 - `POST /members/suspend`: suspend a member, or end the suspension with `"suspended": false`.
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book (optional `on`, the day lent, YYYY-MM-DD; today by default).
@@ -34,6 +35,7 @@ Run `python3 -m shelf.cli <command>`.
 - `add-member NAME`: add a member.
 - `overdue [DATE]`: list the loans overdue on DATE (default today).
 - `renew BOOK_ID`: renew a loan, moving its due day later.
+- `email MEMBER_ID ADDRESS`: set a member email address.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
