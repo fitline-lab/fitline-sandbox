@@ -14,6 +14,7 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "isbn": book.isbn,
     }
 
 
@@ -44,10 +45,17 @@ def list_books(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"))
+        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
+
+
+def find_book_by_isbn(body, query):
+    book = models.find_isbn(query.get("isbn", ""))
+    if book is None:
+        return 404, {"error": "no such book"}
+    return 200, book_json(book)
 
 
 def list_members(body, query):
@@ -128,6 +136,7 @@ def list_overdue(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
     ("GET", "/loans", list_loans),
