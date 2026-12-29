@@ -15,6 +15,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
+- `GET /loans/overdue`: the late loans.
+- `POST /loans/renew`: give a loan more time.
 
 ## Commands
 
@@ -25,6 +27,8 @@ Run `python3 -m shelf.cli <command>`.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR`: add a book.
 - `add-member NAME`: add a member.
+- `overdue [DATE]`: list the late loans.
+- `renew BOOK_ID`: give a loan more time.
 
 ## Tests
 
