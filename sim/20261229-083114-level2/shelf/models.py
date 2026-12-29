@@ -111,6 +111,7 @@ class Member:
     name: str
     email: str = None
     suspended: bool = False
+    owes: int = 0  # cents
 
 
 MEMBERS = []
@@ -242,6 +243,37 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+def fine_for(loan, on):
+    """The fine in cents for returning the loan on the day on: FINE_PER_DAY for each day after
+    the due day, at most MAX_FINE, and 0 when not late."""
+    days_late = max((on - loan.due).days, 0)
+    return min(days_late * config.FINE_PER_DAY, config.MAX_FINE)
+
+
+def pay(member_id, amount):
+    """Take amount cents off the member's debt and return the member.
+
+    Raise LookupError for no such member, ValueError for an amount that is not a whole
+    number above 0 or more than the member owes.
+    """
+    if type(amount) is not int or amount < 1:
+        raise ValueError("amount must be a whole number above 0")
+    member = find_member(member_id)
+    if member is None:
+        raise LookupError("no such member")
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= amount
+    return member
+
+
+def members_who_owe():
+    """The members who owe more than 0, the most first, equal ones by id."""
+    owing = [m for m in MEMBERS if m.owes > 0]
+    owing.sort(key=lambda m: (-m.owes, m.id))
+    return owing
 
 
 @dataclass

@@ -45,6 +45,7 @@ def member_json(member):
         "email": member.email,
         "suspended": member.suspended,
         "loans": models.count_loans(member.id),
+        "owes": member.owes,
     }
 
 
@@ -191,11 +192,34 @@ def create_return(body, query):
     book_id = body.get("book_id")
     if book_id is None:
         return 400, {"error": "book_id is needed"}
+    try:
+        on = models.parse_date(body["on"]) if body.get("on") is not None else date.today()
+    except ValueError as err:
+        return 400, {"error": str(err)}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
     loan = models.give_back(book_id)
-    answer = loan_json(loan)
+    fine = models.fine_for(loan, on)
+    if fine:
+        models.find_member(loan.member_id).owes += fine
+    answer = dict(loan_json(loan), fine=fine)
     return 200, answer
+
+
+def create_payment(body, query):
+    body = body or {}
+    try:
+        member = models.pay(body.get("member_id"), body.get("amount"))
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
+
+
+def list_fines(body, query):
+    return 200, [{"member_id": m.id, "name": m.name, "owes": m.owes}
+                 for m in models.members_who_owe()]
 
 
 def create_renewal(body, query):
@@ -240,4 +264,6 @@ ROUTES = [
     ("POST", "/returns", create_return),
     ("GET", "/authors", list_authors),
     ("POST", "/members/suspend", suspend_member),
+    ("POST", "/payments", create_payment),
+    ("GET", "/fines", list_fines),
 ]
