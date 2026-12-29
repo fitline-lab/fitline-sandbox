@@ -17,6 +17,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /returns`: take a book back.
 - `GET /isbn`: the book with an ISBN.
 - `GET /authors`: the authors; `GET /books` takes `q`, `sort`, `available` and `per_page`.
+- `GET /log`, `POST /log/clear`: the library's log.
 
 ## Commands
 
@@ -30,6 +31,8 @@ Run `python3 -m shelf.cli <command>`.
 - `isbn NUMBER`: find a book by its ISBN.
 - `search WORDS`: find books.
 - `authors`: list the authors.
+- `log [KIND]`: what happened.
+- `clear-log`: empty the log.
 
 ## Tests
 
