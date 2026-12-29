@@ -11,14 +11,23 @@ STORES = []
 
 
 _last_number = 0  # the number of the newest log entry written
+_last_book_id = 0  # the largest book id ever given; ids are never given twice
 
 
 def reset():
-    """Empty every store and start the log numbers again. Tests call this first."""
-    global _last_number
+    """Empty every store and start the log numbers and book ids again. Tests call this first."""
+    global _last_number, _last_book_id
     for store in STORES:
         store.clear()
     _last_number = 0
+    _last_book_id = 0
+
+
+def new_book_id():
+    """A book id that no book has had before."""
+    global _last_book_id
+    _last_book_id = max(_last_book_id, max((b.id for b in BOOKS), default=0)) + 1
+    return _last_book_id
 
 
 @dataclass
@@ -36,6 +45,9 @@ STORES.append(BOOKS)
 
 REFERENCE_BOOKS = []
 STORES.append(REFERENCE_BOOKS)
+
+REMOVED = []  # removed books, the latest removed first
+STORES.append(REMOVED)
 
 def normalize_tags(tags):
     """Check a list of tags and return it stripped, lower case, without repeats."""
@@ -85,7 +97,7 @@ def add_book(title, author, isbn=None, tags=[]):
     isbn = normalize_isbn(isbn)
     if isbn is not None and find_isbn(isbn) is not None:
         raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=tags)
+    book = Book(new_book_id(), title, author, isbn=isbn, tags=tags)
     BOOKS.append(book)
     write_log("books", "added book %d" % book.id)
     return book
@@ -110,6 +122,42 @@ def set_reference(book, reference=True):
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
+
+
+def change_book(book, changes):
+    """Change the title, author and/or tags of a book and return it.
+
+    changes is a dict holding only the keys to change. Raise ValueError, with
+    the messages of POST /books, when a change is not allowed; then nothing changes.
+    """
+    if not changes:
+        raise ValueError("nothing to change")
+    title = changes.get("title", book.title)
+    author = changes.get("author", book.author)
+    if not title or not author:
+        raise ValueError("title and author are needed")
+    if len(title) > config.MAX_TITLE_LENGTH:
+        raise ValueError("the title is too long")
+    tags = normalize_tags(changes["tags"]) if "tags" in changes else book.tags
+    book.title, book.author, book.tags = title, author, tags
+    return book
+
+
+def remove_book(book):
+    """Take a book off the shelf and keep it in REMOVED. Raise ValueError when it is out."""
+    if find_loan(book.id) is not None:
+        raise ValueError("the book is out")
+    BOOKS.remove(book)
+    if book.reference:
+        REFERENCE_BOOKS.remove(book)
+    REMOVED.insert(0, book)
+    del REMOVED[config.KEEP_REMOVED:]
+    return book
+
+
+def removed_books():
+    """The removed books, the latest removed first, at most KEEP_REMOVED of them."""
+    return REMOVED[:config.KEEP_REMOVED]
 
 
 def books_with_tag(tag):

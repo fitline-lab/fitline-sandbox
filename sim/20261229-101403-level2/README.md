@@ -15,6 +15,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /books`: add a book. `tags` is an optional list of words.
 - `GET /tags`: the tags in use, with how many books have each.
 - `POST /books/reference`: make a book reference-only or lendable again.
+- `POST /books/update`: change a book with `{"id"}` and any of `title`, `author`, `tags`. Answers the book.
+- `POST /books/remove`: take a book off the shelf with `{"id"}`. A book that is out cannot be removed (409).
+- `GET /books/removed`: the removed books, the latest removed first, at most `KEEP_REMOVED`.
 - `GET /isbn?isbn=NUMBER`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
@@ -51,6 +54,8 @@ Run `python3 -m shelf.cli <command>`.
 - `tags`: list the tags and how many books have each.
 - `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]...`: add a book, with an ISBN and tags.
 - `isbn NUMBER`: find a book by ISBN.
+- `remove-book ID`: take a book off the shelf. A book that is out cannot be removed.
+- `rename-book ID TITLE...`: change a book's title.
 - `fines`: list the members who owe money, the most first.
 - `pay MEMBER_ID AMOUNT`: pay part of what a member owes, AMOUNT in cents.
 - `add-member NAME`: add a member.
