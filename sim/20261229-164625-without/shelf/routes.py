@@ -13,6 +13,7 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "tags": list(book.tags),
     }
 
 
@@ -52,15 +53,21 @@ def parse_day(text):
 
 def list_books(body, query):
     books = list(models.BOOKS)
+    if "tag" in query:
+        books = [b for b in books if query["tag"].lower() in b.tags]
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * config.PAGE_SIZE
     return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
 
 
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": number} for tag, number in models.tag_counts()]
+
+
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"))
+        book = models.add_book(body.get("title"), body.get("author"), body.get("tags"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
@@ -162,6 +169,7 @@ ROUTES = [
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
     ("POST", "/members/suspend", suspend_member),
+    ("GET", "/tags", list_tags),
     ("POST", "/loans/renew", renew_loan),
     ("GET", "/loans/overdue", list_overdue),
 ]
