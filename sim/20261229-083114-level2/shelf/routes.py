@@ -290,7 +290,7 @@ def create_return(body, query):
         damage = str(damage).strip()
         if not 1 <= len(damage) <= config.MAX_DAMAGE_LENGTH:
             return 400, {"error": "damage must be a short text"}
-    loan = models.give_back(book_id)
+    loan = models.give_back(book_id, on)
     book = models.find_book(book_id)
     book.damage = damage
     fine = models.fine_for(loan, on)
@@ -414,6 +414,38 @@ def list_overdue(body, query):
     return 200, answer
 
 
+def history_json(entry):
+    return {
+        "book_id": entry.book_id,
+        "member_id": entry.member_id,
+        "lent": entry.lent.isoformat(),
+        "returned": entry.returned.isoformat() if entry.returned is not None else None,
+    }
+
+
+def list_history(body, query):
+    filters = {}
+    for key in ("member_id", "book_id"):
+        if key in query:
+            try:
+                filters[key] = int(query[key])
+            except ValueError:
+                return 400, {"error": "%s must be a whole number" % key}
+    return 200, [history_json(e) for e in models.history(**filters)]
+
+
+def stats(body, query):
+    popular = [{"book_id": book.id, "title": book.title, "loans": count}
+               for book, count in models.popular()]
+    return 200, {
+        "books": len(models.BOOKS),
+        "members": len(models.MEMBERS),
+        "loans": len(models.LOANS),
+        "returns": models.returns_count(),
+        "popular": popular,
+    }
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/log", list_log),
@@ -435,6 +467,8 @@ ROUTES = [
     ("POST", "/loans/renew", create_renewal),
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", stats),
     ("GET", "/books/damaged", list_damaged),
     ("POST", "/books/repair", repair_book),
     ("POST", "/books/reference", set_reference),

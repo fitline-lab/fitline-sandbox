@@ -31,6 +31,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /books/removed`: the removed books, the latest removed first (the latest `KEEP_REMOVED` only).
 - `GET /books/top`: the `TOP_COUNT` best rated books.
 - `POST /returns`: take a book back (optional `on`, YYYY-MM-DD, the day returned; today by default), optionally recording damage; the answer has `fine`, the late fine in cents, and `next_member`, the first in the queue on hold, or null.
+- `GET /history`: the loans made, latest first, at most `HISTORY_LIMIT` (`?member_id=N` and `?book_id=N` filter).
+- `GET /stats`: the numbers of books, members, books out now and returns, and the `POPULAR_COUNT` most lent books.
 - `GET /books/damaged`: list damaged books.
 - `POST /books/repair`: repair a book.
 - `GET /authors`: the authors and their number of books.
@@ -58,7 +60,6 @@ Run `python3 -m shelf.cli <command>`.
 - `tags`: list the tags and how many books have each.
 - `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD]...`: add a book, with an ISBN and any number of tags.
 - `isbn NUMBER`: find a book by ISBN.
-<<<<<<< HEAD
 - `add-member NAME [--email ADDRESS]`: add a member.
 - `reference ID`: make a book stay in the library.
 - `unreference ID`: make a book lendable.
@@ -71,6 +72,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspend ID`: suspend a member so they cannot borrow.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
+- `history MEMBER_ID`: list the loans of a member, latest first, with the day returned or `still out`.
+- `stats`: count the books, members, loans (books out now) and returns.
 - `log [KIND]`: show the log, newest first; `KIND` is `books`, `members` or `loans`.
 - `clear-log`: empty the log.
 - `holds BOOK_ID`: list the holds on a book, in queue order.
