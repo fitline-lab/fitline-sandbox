@@ -65,6 +65,17 @@ def loans_command(args, out):
 
 
 def add_book_command(args, out):
+    args, isbn = list(args), None
+    if "--isbn" in args:
+        at = args.index("--isbn")
+        isbn = args[at + 1]
+        del args[at:at + 2]
+    if isbn is not None:
+        try:
+            isbn = models.clean_isbn(isbn)
+        except ValueError as err:
+            print("not added: %s" % err, file=out)
+            return 1
     words = list(args)
     title, author = (words + ["", ""])[:2]
     try:
@@ -72,6 +83,7 @@ def add_book_command(args, out):
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
+    book.isbn = isbn
     print("added book %d" % book.id, file=out)
 
 
@@ -96,6 +108,12 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def isbn_command(args, out):
+    book = models.find_isbn(models.plain_isbn(" ".join(args)))
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print_books([book], out)
 def rate_command(args, out):
     book_id, stars = [int(a) if a.isdigit() else None for a in (list(args) + ["", ""])[:2]]
     try:
@@ -122,6 +140,7 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "end a suspension: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "isbn": (isbn_command, "find a book by its ISBN: isbn NUMBER"),
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
     "top": (top_command, "list the best rated books"),
     "search": (search_command, "find books: search WORDS"),
