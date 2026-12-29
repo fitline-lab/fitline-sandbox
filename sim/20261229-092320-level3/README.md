@@ -12,6 +12,8 @@ A small home library: books, members and loans. See `SPEC.md`.
   `q=TEXT` (title or author contains TEXT, ignoring case), `sort=title|author`,
   `available=yes|no` (not lent / lent), `per_page=N` (1 to 50), `page=N`.
 - `POST /books`: add a book.
+- `GET /books/damaged`: list damaged books.
+- `POST /books/repair`: repair a book.
 - `GET /authors`: the authors, with the number of books of each.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
@@ -30,6 +32,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 Run `python3 -m shelf.cli <command>`.
 
 - `books`: list the books. `--sort title|author`, `--available` (only books not lent).
+- `damaged`: list damaged books.
+- `repair ID`: repair a book.
 - `search WORDS...`: find the books whose title or author contains the words.
 - `authors`: list the authors and their number of books.
 - `members`: list the members.

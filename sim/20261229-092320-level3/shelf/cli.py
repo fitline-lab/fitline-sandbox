@@ -8,6 +8,8 @@ from shelf import models, routes
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.damage is not None:
+            line += " (damaged)"
         if models.is_out(book.id):
             line += " (out)"
         print(line, file=out)
@@ -33,6 +35,31 @@ def books_command(args, out):
         print(str(err), file=out)
         return 1
     print_books(books, out)
+
+
+def damaged_command(args, out):
+    damaged = [b for b in models.BOOKS if b.damage is not None]
+    if not damaged:
+        print("no damaged books", file=out)
+    else:
+        print_books(damaged, out)
+
+
+def repair_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("no such book", file=out)
+        return 1
+    book = models.find_book(book_id)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    if book.damage is None:
+        print("the book is not damaged", file=out)
+        return 1
+    book.damage = None
+    print("repaired book %d" % book.id, file=out)
 
 
 def search_command(args, out):
@@ -178,6 +205,8 @@ def email_command(args, out):
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books: books [--sort title|author] [--available]"),
+    "damaged": (damaged_command, "list damaged books"),
+    "repair": (repair_command, "repair a book: repair ID"),
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
