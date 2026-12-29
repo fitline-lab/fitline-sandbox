@@ -138,6 +138,36 @@ def add_book_command(args, out):
     print("added book %d" % book.id, file=out)
 
 
+def _book_id(args):
+    """The book id in args[0], or None when it is missing or not a number."""
+    return int(args[0]) if args and args[0].isdigit() else None
+
+
+def remove_book_command(args, out):
+    book = models.find_book(_book_id(args))
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    if models.is_out(book.id):
+        print("the book is out", file=out)
+        return 1
+    models.remove_book(book)
+    print("removed book %d" % book.id, file=out)
+
+
+def rename_book_command(args, out):
+    book = models.find_book(_book_id(args))
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    try:
+        models.update_book(book, {"title": " ".join(args[1:])})
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("renamed book %d" % book.id, file=out)
+
+
 def isbn_command(args, out):
     book = models.find_book_by_isbn(args[0] if args else "")
     if book is None:
@@ -218,6 +248,8 @@ COMMANDS = {
         "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]",
     ),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
+    "remove-book": (remove_book_command, "remove a book: remove-book ID"),
+    "rename-book": (rename_book_command, "change a book's title: rename-book ID TITLE..."),
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
