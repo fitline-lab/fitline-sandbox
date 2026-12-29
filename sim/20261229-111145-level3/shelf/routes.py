@@ -190,6 +190,46 @@ def set_reference(body, query):
     return 200, book_json(book)
 
 
+def book_id_of(body):
+    """The book found by the body's id: (book, None), or (None, error answer)."""
+    book_id = body.get("id")
+    if book_id is None:
+        return None, (400, {"error": "id is needed"})
+    book = models.find_book(book_id)
+    if book is None:
+        return None, (404, {"error": "no such book"})
+    return book, None
+
+
+def update_book(body, query):
+    body = body or {}
+    book, failed = book_id_of(body)
+    if failed:
+        return failed
+    changes = {name: body[name] for name in ("title", "author", "tags") if name in body}
+    try:
+        models.update_book(book, **changes)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def remove_book(body, query):
+    body = body or {}
+    book, failed = book_id_of(body)
+    if failed:
+        return failed
+    try:
+        models.remove_book(book)
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def list_removed(body, query):
+    return 200, [book_json(b) for b in models.removed_books()]
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
@@ -206,4 +246,7 @@ ROUTES = [
     ("POST", "/log/clear", clear_log),
     ("POST", "/returns", create_return),
     ("POST", "/books/reference", set_reference),
+    ("POST", "/books/update", update_book),
+    ("POST", "/books/remove", remove_book),
+    ("GET", "/books/removed", list_removed),
 ]

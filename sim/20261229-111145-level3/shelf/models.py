@@ -83,6 +83,18 @@ class Book:
 BOOKS = []
 STORES.append(BOOKS)
 
+# Every id ever given to a book, in order. Removed books leave BOOKS, but their
+# ids are still here, so an id is never given to a second book.
+ISSUED_BOOK_IDS = []
+STORES.append(ISSUED_BOOK_IDS)
+
+# The removed books, the latest removed first. Only config.KEEP_REMOVED are kept.
+REMOVED_BOOKS = []
+STORES.append(REMOVED_BOOKS)
+
+# Marks a part of a book that update_book should leave as it is.
+KEEP = object()
+
 
 def clean_tags(tags):
     """Check a list of tags and return it cleaned: stripped, lower case, each tag once,
@@ -101,12 +113,17 @@ def clean_tags(tags):
     return cleaned
 
 
-def add_book(title, author, isbn=None, tags=None):
-    """Add a book and return it."""
-    if not title or not author:
+def check_title_author(title, author):
+    """Raise ValueError when the title or the author is not usable."""
+    if not isinstance(title, str) or not isinstance(author, str) or not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
+
+
+def add_book(title, author, isbn=None, tags=None):
+    """Add a book and return it."""
+    check_title_author(title, author)
     if isbn is not None:
         isbn = normalize_isbn(isbn)
         if len(isbn) not in config.ISBN_LENGTHS:
@@ -114,10 +131,47 @@ def add_book(title, author, isbn=None, tags=None):
         if any(b.isbn == isbn for b in BOOKS):
             raise ValueError("the isbn is taken")
     tags = clean_tags([] if tags is None else tags)
-    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=tags)
+    book_id = len(ISSUED_BOOK_IDS) + 1
+    ISSUED_BOOK_IDS.append(book_id)
+    book = Book(book_id, title, author, isbn=isbn, tags=tags)
     BOOKS.append(book)
     record("books", "added book %d" % book.id)
     return book
+
+
+def update_book(book, title=KEEP, author=KEEP, tags=KEEP):
+    """Change the parts of a book that are given and return the book.
+
+    A part left out is kept. Raise ValueError and change nothing when a part is bad.
+    """
+    if title is KEEP and author is KEEP and tags is KEEP:
+        raise ValueError("nothing to change")
+    new_title = book.title if title is KEEP else title
+    new_author = book.author if author is KEEP else author
+    check_title_author(new_title, new_author)
+    new_tags = book.tags if tags is KEEP else clean_tags(tags)
+    book.title, book.author, book.tags = new_title, new_author, new_tags
+    return book
+
+
+def remove_book(book):
+    """Take a book out of the library and keep it in the removed books.
+
+    Raise ValueError and change nothing when the book is out.
+    """
+    if is_out(book.id):
+        raise ValueError("the book is out")
+    BOOKS.remove(book)
+    if book.reference:
+        REFERENCE_BOOKS.remove(book)
+    REMOVED_BOOKS.insert(0, book)
+    del REMOVED_BOOKS[config.KEEP_REMOVED:]
+    return book
+
+
+def removed_books():
+    """The removed books, the latest removed first."""
+    return list(REMOVED_BOOKS)
 
 
 def normalize_isbn(isbn):
