@@ -170,6 +170,7 @@ def create_loan(body, query):
     if len(models.loans_of(member_id)) >= config.MAX_LOANS:
         return 409, {"error": "the member has too many loans"}
     loan = models.lend(book_id, member_id, lent)
+    models.remember_loan(loan)
     return 201, loan_json(loan)
 
 
@@ -199,6 +200,7 @@ def create_return(body, query):
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
     loan, fine = models.give_back(book_id, on)
+    models.remember_return(book_id, on)
     answer = loan_json(loan)
     answer["fine"] = fine
     answer["next_member"] = models.next_holder(book_id)
@@ -293,6 +295,35 @@ def list_overdue(body, query):
     return 200, answer
 
 
+def history_json(entry):
+    return {
+        "book_id": entry.book_id,
+        "member_id": entry.member_id,
+        "lent": entry.lent.isoformat(),
+        "returned": None if entry.returned is None else entry.returned.isoformat(),
+    }
+
+
+def list_history(body, query):
+    ids = {}
+    for key in ("member_id", "book_id"):
+        if key in query:
+            try:
+                ids[key] = int(query[key])
+            except ValueError:
+                return 400, {"error": "%s must be a number" % key}
+    entries = models.history(member_id=ids.get("member_id"),
+                             book_id=ids.get("book_id"))
+    return 200, [history_json(e) for e in entries]
+
+
+def show_stats(body, query):
+    answer = models.counts()
+    answer["popular"] = [{"book_id": book.id, "title": book.title, "loans": count}
+                         for book, count in models.popular()]
+    return 200, answer
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
@@ -309,6 +340,8 @@ ROUTES = [
     ("POST", "/returns", create_return),
     ("POST", "/loans/renew", renew_loan),
     ("GET", "/loans/overdue", list_overdue),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", show_stats),
     ("GET", "/fines", list_fines),
     ("POST", "/payments", create_payment),
     ("GET", "/holds", list_holds),
