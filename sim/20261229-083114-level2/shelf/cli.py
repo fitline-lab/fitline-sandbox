@@ -24,7 +24,42 @@ def members_command(args, out):
         line = "%d  %s" % (member.id, member.name)
         if member.email:
             line += " <%s>" % member.email
+        if member.suspended:
+            line += " (suspended)"
         print(line, file=out)
+
+
+def suspended_command(args, out):
+    for member in models.MEMBERS:
+        if member.suspended:
+            print("%d  %s" % (member.id, member.name), file=out)
+
+
+def set_suspended(args, out, suspended):
+    """Suspend or unsuspend the member whose id is args[0]. Return the exit code."""
+    if not args:
+        print("not changed: id is needed", file=out)
+        return 1
+    try:
+        member_id = int(args[0])
+    except ValueError:
+        member_id = None
+    member = models.suspend_member(member_id, suspended)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    if suspended:
+        print("member %d suspended" % member.id, file=out)
+    else:
+        print("member %d can borrow again" % member.id, file=out)
+
+
+def suspend_command(args, out):
+    return set_suspended(args, out, True)
+
+
+def unsuspend_command(args, out):
+    return set_suspended(args, out, False)
 
 
 def loans_command(args, out):
@@ -95,6 +130,9 @@ COMMANDS = {
     "isbn": (isbn_command, "find a book by isbn: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME [--email ADDRESS]"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
+    "suspend": (suspend_command, "suspend a member so they cannot borrow: suspend ID"),
+    "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
+    "suspended": (suspended_command, "list the suspended members"),
 }
 
 
