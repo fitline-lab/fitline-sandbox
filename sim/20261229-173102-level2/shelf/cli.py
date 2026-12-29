@@ -1,8 +1,9 @@
 """The command line: python3 -m shelf.cli <command>."""
+import datetime
 
 import sys
 
-from shelf import models
+from shelf import config, models
 
 
 def print_books(books, out):
@@ -36,6 +37,28 @@ def books_command(args, out):
 def tags_command(args, out):
     for tag, number in models.tag_counts():
         print("%s  %d" % (tag, number), file=out)
+
+
+def remove_book_command(args, out):
+    try:
+        book = models.remove_book(int(args[0]) if args and args[0].isdigit() else None)
+    except (LookupError, ValueError) as err:
+        print(err.args[0], file=out)
+        return 1
+    print("removed book %d" % book.id, file=out)
+
+
+def rename_book_command(args, out):
+    book = models.find_book(int(args[0]) if args and args[0].isdigit() else None)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    try:
+        models.edit_book(book, {"title": " ".join(args[1:])})
+    except ValueError as err:
+        print(err, file=out)
+        return 1
+    print("renamed book %d" % book.id, file=out)
 
 
 def members_command(args, out):
@@ -74,6 +97,33 @@ def suspended_command(args, out):
 def loans_command(args, out):
     for loan in models.LOANS:
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
+
+
+def overdue_command(args, out):
+    try:
+        day = datetime.date.fromisoformat(args[0]) if args else datetime.date.today()
+    except ValueError:
+        print("on must be a date, YYYY-MM-DD", file=out)
+        return 1
+    late = models.overdue(day)
+    for loan in late:
+        print("book %d  member %d  due %s  %d days late"
+              % (loan.book_id, loan.member_id, loan.due.isoformat(), (day - loan.due).days), file=out)
+    if not late:
+        print("nothing is overdue", file=out)
+
+
+def renew_command(args, out):
+    loan = models.find_loan(int(args[0]) if args and args[0].isdigit() else None)
+    if loan is None:
+        print("the book is not out", file=out)
+        return 1
+    if loan.renewals >= config.MAX_RENEWALS:
+        print("no renewals left", file=out)
+        return 1
+    loan.renewals += 1
+    loan.due += datetime.timedelta(days=config.LOAN_DAYS)
+    print("due %s" % loan.due.isoformat(), file=out)
 
 
 def add_book_command(args, out):
@@ -195,6 +245,8 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "end a suspension: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "overdue": (overdue_command, "list the late loans: overdue [DATE]"),
+    "renew": (renew_command, "give a loan more time: renew BOOK_ID"),
     "email": (email_command, "set a member's address: email MEMBER_ID ADDRESS"),
     "tags": (tags_command, "list the tags"),
     "isbn": (isbn_command, "find a book by its ISBN: isbn NUMBER"),
@@ -204,6 +256,8 @@ COMMANDS = {
     "authors": (authors_command, "list the authors"),
     "log": (log_command, "what happened: log [books|members|loans]"),
     "clear-log": (clear_log_command, "empty the log"),
+    "remove-book": (remove_book_command, "remove a book: remove-book ID"),
+    "rename-book": (rename_book_command, "rename a book: rename-book ID TITLE"),
 }
 
 

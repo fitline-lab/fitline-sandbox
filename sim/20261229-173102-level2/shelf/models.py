@@ -1,4 +1,5 @@
 """Data classes and the in-memory stores."""
+import datetime
 
 from dataclasses import dataclass
 
@@ -34,7 +35,7 @@ def add_book(title, author, tags=None):
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
     tags = clean_tags(tags)
-    book = Book(len(BOOKS) + 1, title, author)
+    book = Book(new_book_id(), title, author)
     book.tags = tags
     BOOKS.append(book)
     note("books", "added book %d" % book.id)
@@ -65,6 +66,46 @@ def tag_counts():
         for tag in book.tags:
             counts[tag] = counts.get(tag, 0) + 1
     return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+
+
+REMOVED = []  # removed books, the latest first
+STORES.append(REMOVED)
+LAST_BOOK = []  # the highest id ever given
+STORES.append(LAST_BOOK)
+
+
+def new_book_id():
+    """An id no book ever had."""
+    number = LAST_BOOK.pop() + 1 if LAST_BOOK else 1
+    LAST_BOOK.append(number)
+    return number
+
+
+def edit_book(book, changes):
+    """Change the title, author or tags of a book: all, or none on an error."""
+    if not any(name in changes for name in ("title", "author", "tags")):
+        raise ValueError("nothing to change")
+    title, author = changes.get("title", book.title), changes.get("author", book.author)
+    if not title or not author:
+        raise ValueError("title and author are needed")
+    if len(title) > config.MAX_TITLE_LENGTH:
+        raise ValueError("the title is too long")
+    if "tags" in changes:
+        book.tags = clean_tags(changes["tags"])
+    book.title, book.author = title, author
+
+
+def remove_book(book_id):
+    """Take a book off the shelf and remember it."""
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    if find_loan(book_id) is not None:
+        raise ValueError("the book is out")
+    BOOKS.remove(book)
+    REMOVED.insert(0, book)
+    del REMOVED[config.KEEP_REMOVED:]
+    return book
 
 
 def find_book(book_id):
@@ -187,10 +228,24 @@ def clean_email(email, member=None):
 class Loan:
     book_id: int
     member_id: int
+    lent: datetime.date = None
+    due: datetime.date = None
+    renewals: int = 0
 
 
 LOANS = []
 STORES.append(LOANS)
+
+
+def date_loan(loan, day):
+    """Say when the loan started and when it is due."""
+    loan.lent = day
+    loan.due = day + datetime.timedelta(days=config.LOAN_DAYS)
+
+
+def overdue(day):
+    """The loans that were due before day, the oldest first."""
+    return sorted((l for l in LOANS if l.due < day), key=lambda l: l.due)
 
 
 def find_loan(book_id):
