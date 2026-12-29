@@ -204,6 +204,38 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def int_arg(args, index):
+    """The argument at index as a number, or None when it is missing or not a number."""
+    try:
+        return int(args[index])
+    except (IndexError, ValueError):
+        return None
+
+
+def holds_command(args, out):
+    book = models.find_book(int_arg(args, 0))
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    queue = models.holds_for(book.id)
+    if not queue:
+        print("no holds", file=out)
+        return 0
+    for position, hold in enumerate(queue, 1):
+        print("%d  member %d" % (position, hold.member_id), file=out)
+
+
+def hold_command(args, out):
+    from shelf import server  # local, so the routes are used as the HTTP interface answers
+
+    body = {"book_id": int_arg(args, 0), "member_id": int_arg(args, 1)}
+    status, data = server.dispatch("POST", "/holds", body)
+    if status != 201:
+        print(data["error"], file=out)
+        return 1
+    print("hold %d" % data["position"], file=out)
+
+
 def email_command(args, out):
     member_id = int(args[0]) if args and args[0].isdigit() else None
     email = args[1] if len(args) > 1 else None
@@ -237,6 +269,8 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member so they cannot borrow: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
+    "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
 }
 
 
