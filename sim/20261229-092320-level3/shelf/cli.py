@@ -8,7 +8,6 @@ from shelf import models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
-<<<<<<< HEAD
         if book.damage is not None:
             line += " (damaged)"
         if models.is_out(book.id):
