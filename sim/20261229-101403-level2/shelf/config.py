@@ -9,6 +9,7 @@ LOG_LIMIT = 100  # newest log entries kept
 PAGE_SIZE = 20
 MAX_PAGE_SIZE = 50
 MAX_TITLE_LENGTH = 200
+MAX_REFERENCE_BOOKS = 20
 MAX_DAMAGE_LENGTH = 100
 ISBN_LENGTHS = (10, 13)
 
@@ -21,6 +22,8 @@ MAX_HOLDS = 3  # books one member may wait for at a time
 MAX_LOANS = 3  # books one member may have out at a time
 LOAN_DAYS = 14
 MAX_RENEWALS = 2
+HISTORY_LIMIT = 50  # loans GET /history answers with, the latest
+POPULAR_COUNT = 3  # books GET /stats and the popular list name
 # Money is a whole number of cents.
 FINE_PER_DAY = 25
 MAX_FINE = 1000

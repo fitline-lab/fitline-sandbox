@@ -26,11 +26,15 @@ class Book:
     id: int
     title: str
     author: str
+    reference: bool = False
     isbn: str = None
 
 
 BOOKS = []
 STORES.append(BOOKS)
+
+REFERENCE_BOOKS = []
+STORES.append(REFERENCE_BOOKS)
 
 
 def normalize_isbn(isbn):
@@ -59,9 +63,25 @@ def add_book(title, author, isbn=None):
     isbn = normalize_isbn(isbn)
     if isbn is not None and find_isbn(isbn) is not None:
         raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn)
     BOOKS.append(book)
     write_log("books", "added book %d" % book.id)
+    return book
+
+
+def set_reference(book, reference=True):
+    """Make a book reference-only, or make it lendable again."""
+    if reference:
+        if find_loan(book.id) is not None:
+            raise ValueError("the book is out")
+        if not book.reference and len(REFERENCE_BOOKS) >= config.MAX_REFERENCE_BOOKS:
+            raise ValueError("too many reference books")
+        if not book.reference:
+            book.reference = True
+            REFERENCE_BOOKS.append(book)
+    elif book.reference:
+        book.reference = False
+        REFERENCE_BOOKS.remove(book)
     return book
 
 
@@ -196,6 +216,66 @@ class Loan:
 
 LOANS = []
 STORES.append(LOANS)
+
+
+@dataclass
+class Entry:
+    """One loan made, kept after it ends. returned is None while the book is out."""
+    book_id: int
+    member_id: int
+    lent: datetime.date
+    returned: datetime.date = None
+
+
+HISTORY = []
+STORES.append(HISTORY)
+
+
+def remember_loan(loan):
+    """Keep a loan made, so that history shows it after it ends."""
+    HISTORY.append(Entry(loan.book_id, loan.member_id, loan.lent))
+
+
+def remember_return(book_id, returned=None):
+    """Set the day the book came back in the history entry of its loan."""
+    returned = today() if returned is None else returned
+    entry = next(e for e in reversed(HISTORY)
+                 if e.book_id == book_id and e.returned is None)
+    entry.returned = returned
+
+
+def history(member_id=None, book_id=None):
+    """The loans made, latest first, at most HISTORY_LIMIT of them.
+
+    member_id and book_id, when given, keep only the loans of that member or book.
+    """
+    entries = [e for e in reversed(HISTORY)
+               if (member_id is None or e.member_id == member_id)
+               and (book_id is None or e.book_id == book_id)]
+    return entries[:config.HISTORY_LIMIT]
+
+
+def popular():
+    """(book, number of loans) for the POPULAR_COUNT books lent most often.
+
+    Only books lent at least once. Most loans first, equal ones by book id.
+    """
+    counts = {}
+    for entry in HISTORY:
+        counts[entry.book_id] = counts.get(entry.book_id, 0) + 1
+    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    return [(find_book(book_id), count)
+            for book_id, count in ranked[:config.POPULAR_COUNT]]
+
+
+def counts():
+    """The numbers of books, members, books out now and returns so far."""
+    return {
+        "books": len(BOOKS),
+        "members": len(MEMBERS),
+        "loans": len(LOANS),
+        "returns": sum(1 for e in HISTORY if e.returned is not None),
+    }
 
 
 def find_loan(book_id):

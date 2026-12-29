@@ -3,6 +3,7 @@
 import sys
 
 from shelf import models
+from shelf import routes
 
 
 def print_books(books, out):
@@ -10,6 +11,8 @@ def print_books(books, out):
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
         if models.book_is_out(book):
             line += " (out)"
+        if book.reference:
+            line += " (reference)"
         print(line, file=out)
 
 
@@ -32,6 +35,30 @@ def books_command(args, out):
             print("unknown option: %s" % word, file=out)
             return 1
     print_books(models.select_books(sort=sort, available=available), out)
+
+
+def history_command(args, out):
+    if not args:
+        print("usage: history MEMBER_ID", file=out)
+        return 2
+    member = find_member_arg(args)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    for entry in models.history(member_id=member.id):
+        line = "%s  book %d  " % (entry.lent.isoformat(), entry.book_id)
+        if entry.returned is None:
+            line += "still out"
+        else:
+            line += "returned %s" % entry.returned.isoformat()
+        print(line, file=out)
+
+
+def stats_command(args, out):
+    numbers = models.counts()
+    print("books %d  members %d  loans %d  returns %d" % (
+        numbers["books"], numbers["members"], numbers["loans"], numbers["returns"],
+    ), file=out)
 
 
 def search_command(args, out):
@@ -62,6 +89,41 @@ def members_command(args, out):
 def loans_command(args, out):
     for loan in models.LOANS:
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
+
+
+def references_command(args, out):
+    if not models.REFERENCE_BOOKS:
+        print("no reference books", file=out)
+    else:
+        print_books(models.REFERENCE_BOOKS, out)
+
+
+def reference_command(args, out):
+    value = args[0] if args else None
+    try:
+        value = int(value) if value is not None else None
+    except ValueError:
+        pass
+    status, data = routes.set_book_reference({"id": value}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("book %d stays in the library" % value, file=out)
+
+
+def unreference_command(args, out):
+    value = args[0] if args else None
+    try:
+        value = int(value) if value is not None else None
+    except ValueError:
+        pass
+    status, data = routes.set_book_reference(
+        {"id": value, "reference": False}, {}
+    )
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("book %d can be lent" % value, file=out)
 
 
 def add_book_command(args, out):
@@ -277,6 +339,8 @@ def hold_command(args, out):
 COMMANDS = {
     "books": (books_command,
               "list the books: books [--sort title|author] [--available]"),
+    "history": (history_command, "list a member's loans, latest first: history MEMBER_ID"),
+    "stats": (stats_command, "count the books, members, loans and returns: stats"),
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
@@ -290,6 +354,9 @@ COMMANDS = {
     "suspended": (suspended_command, "list the suspended members"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE], DATE is YYYY-MM-DD, default today"),
     "renew": (renew_command, "renew a loan for another loan period: renew BOOK_ID"),
+    "reference": (reference_command, "keep a book in the library: reference ID"),
+    "unreference": (unreference_command, "make a book lendable: unreference ID"),
+    "references": (references_command, "list the reference books"),
     "fines": (fines_command, "list the members who owe money, the most first"),
     "pay": (pay_command, "pay part of a fine: pay MEMBER_ID AMOUNT, AMOUNT in cents"),
     "holds": (holds_command, "list the holds on a book, the next first: holds BOOK_ID"),
