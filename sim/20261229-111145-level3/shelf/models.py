@@ -193,6 +193,47 @@ def find_loan(book_id):
     return next((l for l in LOANS if l.book_id == book_id), None)
 
 
+@dataclass
+class Hold:
+    book_id: int
+    member_id: int
+
+
+# Holds of a book form a queue: the list keeps them oldest first.
+HOLDS = []
+STORES.append(HOLDS)
+
+
+def holds_of(book_id):
+    """The holds of this book, the next one first."""
+    return [h for h in HOLDS if h.book_id == book_id]
+
+
+def find_hold(book_id, member_id):
+    """The hold of this member on this book, or None."""
+    return next((h for h in HOLDS if h.book_id == book_id and h.member_id == member_id), None)
+
+
+def count_holds(member_id):
+    """How many holds the member has now."""
+    return sum(1 for h in HOLDS if h.member_id == member_id)
+
+
+def add_hold(book_id, member_id):
+    """Put a member at the end of the queue for a book and return the hold."""
+    hold = Hold(book_id, member_id)
+    HOLDS.append(hold)
+    return hold
+
+
+def remove_hold(book_id, member_id):
+    """Take a member out of the queue and return the hold, or None when there is none."""
+    hold = find_hold(book_id, member_id)
+    if hold is not None:
+        HOLDS.remove(hold)
+    return hold
+
+
 def count_loans(member_id):
     """How many books the member has out now."""
     return sum(1 for l in LOANS if l.member_id == member_id)
