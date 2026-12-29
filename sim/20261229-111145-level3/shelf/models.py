@@ -111,6 +111,7 @@ def set_member_email(member, email):
     if any(other is not member and other.email == email for other in MEMBERS):
         raise ValueError("the email is taken")
     member.email = email
+    return member
 
 def set_suspended(member_id, suspended):
     """Suspend or unsuspend a member and return the member, or None when there is none."""

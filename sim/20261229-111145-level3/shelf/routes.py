@@ -84,6 +84,7 @@ def set_member_email(body, query):
         member = models.set_member_email(member, body.get("email"))
     except ValueError as err:
         return 400, {"error": str(err)}
+    return 200, member_json(member)
 
 def create_suspend(body, query):
     body = body or {}
