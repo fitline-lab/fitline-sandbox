@@ -20,6 +20,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /books/rate`, `GET /books/top`: rate books; `GET /books?min_rating=` filters.
 - `GET /authors`: the authors; `GET /books` takes `q`, `sort`, `available` and `per_page`.
 - `GET /log`, `POST /log/clear`: the library's log.
+- `POST /books/update`, `POST /books/remove`, `GET /books/removed`: change and remove books.
 
 ## Commands
 
@@ -38,6 +39,8 @@ Run `python3 -m shelf.cli <command>`.
 - `authors`: list the authors.
 - `log [KIND]`: what happened.
 - `clear-log`: empty the log.
+- `remove-book ID`: remove a book.
+- `rename-book ID TITLE`: rename a book.
 
 ## Tests
 
