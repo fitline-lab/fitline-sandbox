@@ -1,6 +1,6 @@
 """Data classes and the in-memory stores."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from shelf import config
 
@@ -19,19 +19,42 @@ class Book:
     id: int
     title: str
     author: str
+    tags: list = field(default_factory=list)
 
 
 BOOKS = []
 STORES.append(BOOKS)
 
 
-def add_book(title, author):
-    """Add a book and return it."""
+def normalize_tags(tags):
+    """Check a list of tags and return it stripped, lower case, without repeats."""
+    bad = ValueError("tags must be a list of words")
+    if not isinstance(tags, list):
+        raise bad
+    result = []
+    for tag in tags:
+        if not isinstance(tag, str):
+            raise bad
+        tag = tag.strip().lower()
+        if not tag or any(c.isspace() for c in tag):
+            raise bad
+        if len(tag) > config.MAX_TAG_LENGTH:
+            raise bad
+        if tag not in result:
+            result.append(tag)
+    if len(result) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return result
+
+
+def add_book(title, author, tags=[]):
+    """Add a book and return it. tags is checked by normalize_tags; it is not changed."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
-    book = Book(len(BOOKS) + 1, title, author)
+    tags = normalize_tags(tags)
+    book = Book(len(BOOKS) + 1, title, author, tags)
     BOOKS.append(book)
     return book
 
@@ -39,6 +62,21 @@ def add_book(title, author):
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
+
+
+def books_with_tag(tag):
+    """The books that have this tag, ignoring case."""
+    tag = tag.strip().lower()
+    return [b for b in BOOKS if tag in b.tags]
+
+
+def tag_counts():
+    """(tag, number of books) for every tag in use, most used first, then by name."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
 @dataclass
