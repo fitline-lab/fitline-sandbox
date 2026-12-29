@@ -15,7 +15,11 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /members`: add a member.
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
-- `POST /returns`: take a book back.
+- `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to `MAX_STARS`.
+- `GET /books/top`: the `TOP_COUNT` best rated books.
+- `POST /returns`: take a book back, optionally recording damage.
+- `GET /books/damaged`: list damaged books.
+- `POST /books/repair`: repair a book.
 
 ## Commands
 
@@ -23,10 +27,14 @@ Run `python3 -m shelf.cli <command>`.
 
 - `books`: list the books.
 - `members`: list the members.
+- `rate BOOK_ID STARS`: rate a book, from 1 to `MAX_STARS` stars.
+- `top`: list the best rated books.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
+- `damaged`: list damaged books.
+- `repair ID`: repair a book.
 
 ## Tests
 
