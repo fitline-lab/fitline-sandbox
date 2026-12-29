@@ -15,5 +15,6 @@ ISBN_LENGTHS = (10, 13)
 MAX_NAME_LENGTH = 100
 
 # Loans
+MAX_LOANS = 3  # books one member may have out at a time
 LOAN_DAYS = 14
 MAX_RENEWALS = 2

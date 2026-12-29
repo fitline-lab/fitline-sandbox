@@ -120,6 +120,7 @@ def top_books():
 class Member:
     id: int
     name: str
+    suspended: bool = False
 
 
 MEMBERS = []
@@ -177,6 +178,11 @@ STORES.append(LOANS)
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
+
+
+def loans_of(member_id):
+    """The loans of this member, in the order they were made."""
+    return [l for l in LOANS if l.member_id == member_id]
 
 
 def lend(book_id, member_id, lent=None):
