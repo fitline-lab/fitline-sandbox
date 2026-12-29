@@ -8,8 +8,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, a page at a time.
-- `POST /books`: add a book.
+- `GET /books`: the books, a page at a time. `?tag=WORD` gives only the books with that tag.
+- `POST /books`: add a book. An optional `"tags"` list gives its tags.
+- `GET /tags`: the tags in use, with the number of books that have each.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
@@ -28,7 +29,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books, with `--sort title|author` and `--available`.
+- `books`: list the books, with `--sort title|author`, `--available` and `--tag WORD`.
 - `search WORDS...`: find the books whose title or author contains the words.
 - `authors`: list the authors and their number of books.
 - `rate BOOK_ID STARS`: rate a book from 1 to 5 stars.
@@ -38,7 +39,8 @@ Run `python3 -m shelf.cli <command>`.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
 - `loans`: list the books that are out.
-- `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
+- `tags`: list the tags with the number of books that have each.
+- `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]`: add a book.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
 - `reference ID`: make a book stay in the library.
