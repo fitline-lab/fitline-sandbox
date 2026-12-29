@@ -50,6 +50,8 @@ def authors_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.email:
+            line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
         if member.owes:
@@ -64,24 +66,57 @@ def loans_command(args, out):
 
 def add_book_command(args, out):
     words = list(args)
+    isbn = None
+    if "--isbn" in words:
+        index = words.index("--isbn")
+        isbn = words[index + 1] if index + 1 < len(words) else ""
+        del words[index:index + 2]
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author)
+        book = models.add_book(title, author, isbn)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
     print("added book %d" % book.id, file=out)
 
 
+def isbn_command(args, out):
+    book = models.find_isbn(" ".join(args))
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print_books([book], out)
+
+
 def add_member_command(args, out):
+    args = list(args)
+    email = None
+    if "--email" in args:
+        position = args.index("--email")
+        email = args[position + 1] if position + 1 < len(args) else None
+        args[position:position + 2] = []
     try:
-        member = models.add_member(" ".join(args))
+        member = models.add_member(" ".join(args), email)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
     print("added member %d" % member.id, file=out)
 
 
+def email_command(args, out):
+    if len(args) < 2:
+        print("no such member", file=out)
+        return 1
+    try:
+        member = models.find_member(int(args[0]))
+        if member is None:
+            print("no such member", file=out)
+            return 1
+        models.set_member_email(member, args[1])
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("member %d has email %s" % (member.id, member.email), file=out)
 def find_member_arg(args):
     """The member whose id is the first argument, or None."""
     try:
@@ -120,7 +155,6 @@ def suspended_command(args, out):
     for member in sorted(models.MEMBERS, key=lambda m: m.id):
         if member.suspended:
             print("%d  %s" % (member.id, member.name), file=out)
-
 
 def overdue_command(args, out):
     try:
@@ -230,8 +264,10 @@ COMMANDS = {
     "authors": (authors_command, "list the authors and their number of books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
-    "add-member": (add_member_command, "add a member: add-member NAME"),
+    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
+    "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
+    "add-member": (add_member_command, "add a member: add-member NAME [--email ADDRESS]"),
+    "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "suspend": (suspend_command, "suspend a member so they cannot borrow: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),

@@ -23,6 +23,7 @@ def member_json(member):
         "owes": member.owes,
         "suspended": member.suspended,
         "loans": len(models.loans_of(member.id)),
+        "email": member.email,
     }
 
 
@@ -78,6 +79,8 @@ def create_book(body, query):
 
 def list_members(body, query):
     members = list(models.MEMBERS)
+    if "email" in query:
+        members = [m for m in members if m.email == query["email"].strip().lower()]
     if query.get("suspended") == "yes":
         members = [m for m in members if m.suspended]
     return 200, [member_json(m) for m in members]
@@ -86,10 +89,22 @@ def list_members(body, query):
 def create_member(body, query):
     body = body or {}
     try:
-        member = models.add_member(body.get("name"))
+        member = models.add_member(body.get("name"), body.get("email"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, member_json(member)
+
+
+def set_member_email(body, query):
+    body = body or {}
+    member = models.find_member(body.get("id"))
+    if member is None:
+        return 404, {"error": "no such member"}
+    try:
+        models.set_member_email(member, body.get("email"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
 
 
 def list_loans(body, query):
@@ -251,6 +266,7 @@ ROUTES = [
     ("POST", "/books", create_book),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
+    ("POST", "/members/email", set_member_email),
     ("GET", "/authors", list_authors),
     ("POST", "/members/suspend", suspend_member),
     ("GET", "/loans", list_loans),
