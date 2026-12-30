@@ -25,6 +25,7 @@ def member_json(member):
         "id": member.id,
         "name": member.name,
         "email": member.email,
+        "owes": member.owes,
     }
 
 
@@ -244,9 +245,29 @@ def create_return(body, query):
         return 400, {"error": "book_id is needed"}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
+    fine_day = parse_day(body.get("on"))
+    if fine_day is None:
+        return 400, {"error": BAD_DAY}
     loan = models.give_back(book_id)
     answer = loan_json(loan)
+    answer["fine"] = models.charge_fine(loan, fine_day)
     return 200, answer
+
+
+def create_payment(body, query):
+    body = body or {}
+    member = models.find_member(body.get("member_id"))
+    if member is None:
+        return 404, {"error": "no such member"}
+    try:
+        models.pay(member, body.get("amount"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
+
+
+def list_fines(body, query):
+    return 200, [{"member_id": m.id, "name": m.name, "owes": m.owes} for m in models.debtors()]
 
 
 # The route table: (method, path, handler).
@@ -270,4 +291,6 @@ ROUTES = [
     ("POST", "/books/update", update_book),
     ("POST", "/books/remove", delete_book),
     ("GET", "/books/removed", list_removed),
+    ("POST", "/payments", create_payment),
+    ("GET", "/fines", list_fines),
 ]
