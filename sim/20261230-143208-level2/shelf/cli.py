@@ -1,8 +1,9 @@
 """The command line: python3 -m shelf.cli <command>."""
 
 import sys
+from urllib.parse import urlencode
 
-from shelf import models
+from shelf import models, server
 
 
 def print_books(books, out):
@@ -139,6 +140,28 @@ def isbn_command(args, out):
     print_books([book], out)
 
 
+def holds_command(args, out):
+    book_id = args[0] if args else ""
+    status, data = server.dispatch("GET", "/holds?" + urlencode({"book_id": book_id}))
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    if not data:
+        print("no holds", file=out)
+    for hold in data:
+        print("%d  member %d" % (hold["position"], hold["member_id"]), file=out)
+
+
+def hold_command(args, out):
+    ids = [int(a) if a.isdigit() else a for a in args[:2]]
+    book_id, member_id = (ids + [None, None])[:2]
+    status, data = server.dispatch("POST", "/holds", {"book_id": book_id, "member_id": member_id})
+    if status != 201:
+        print(data["error"], file=out)
+        return 1
+    print("hold %d" % data["position"], file=out)
+
+
 def add_member_command(args, out):
     args = list(args)
     email = None
@@ -152,6 +175,38 @@ def add_member_command(args, out):
         print("not added: %s" % err, file=out)
         return 1
     print("added member %d" % member.id, file=out)
+
+
+def overdue_command(args, out):
+    try:
+        on = models.parse_date(args[0]) if args else models.today()
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    late = models.overdue(on)
+    if not late:
+        print("nothing is overdue", file=out)
+        return 0
+    for loan, days_late in late:
+        print("book %d  member %d  due %s  %d days late"
+              % (loan.book_id, loan.member_id, loan.due, days_late), file=out)
+
+
+def renew_command(args, out):
+    if not args:
+        print("usage: renew BOOK_ID", file=out)
+        return 2
+    try:
+        book_id = int(args[0])
+    except ValueError:
+        print("book id must be a number", file=out)
+        return 1
+    try:
+        loan = models.renew(book_id)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("due %s" % loan.due, file=out)
 
 
 def email_command(args, out):
@@ -222,7 +277,6 @@ def log_command(args, out):
         print("%d  %s" % (entry.number, entry.what), file=out)
 
 
-
 def clear_log_command(args, out):
     print("cleared %d entries" % models.clear_log(), file=out)
 
@@ -247,6 +301,8 @@ COMMANDS = {
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME [--email ADDRESS]"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
+    "renew": (renew_command, "renew a loan: renew BOOK_ID"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
@@ -255,6 +311,8 @@ COMMANDS = {
         rename_book_command,
         "change a book's title: rename-book ID TITLE...",
     ),
+    "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
+    "hold": (hold_command, "put a member on a book's hold queue: hold BOOK_ID MEMBER_ID"),
 }
 
 

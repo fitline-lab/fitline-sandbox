@@ -16,7 +16,10 @@ KEEP_REMOVED = 10  # removed books kept for GET /books/removed
 
 # Members
 MAX_NAME_LENGTH = 100
+MAX_HOLDS = 3  # books one member may wait for at once
 MAX_EMAIL_LENGTH = 100
 
 # Loans
+LOAN_DAYS = 14
+MAX_RENEWALS = 2
 MAX_LOANS = 3  # books one member may have out at once
