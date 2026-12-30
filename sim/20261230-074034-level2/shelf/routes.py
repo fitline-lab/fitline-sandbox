@@ -33,6 +33,20 @@ def loan_json(loan):
     }
 
 
+def list_log(body, query):
+    try:
+        entries = models.log_entries(query.get("kind"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, [{"number": number, "what": what} for number, what in entries]
+
+
+def clear_log(body, query):
+    cleared = len(models.LOG)
+    models.LOG.clear()
+    return 200, {"cleared": cleared}
+
+
 def list_books(body, query):
     books = list(models.BOOKS)
     if query.get("reference", "yes") not in ("yes", "no"):
@@ -183,4 +197,6 @@ ROUTES = [
     ("GET", "/authors", list_authors),
     ("POST", "/books/repair", repair_book),
     ("GET", "/books/damaged", list_damaged),
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
 ]
