@@ -102,6 +102,7 @@ def suspended_command(args, out):
 
 
 def change_suspension(args, flag, out):
+    """Suspend (flag True) or unsuspend (flag False) the member named by args[0]."""
     member = None
     if args and args[0].isdigit():
         member = models.suspend(int(args[0]), flag)
