@@ -106,6 +106,33 @@ LOANS = []
 STORES.append(LOANS)
 
 
+@dataclass
+class LogEntry:
+    number: int
+    what: str
+
+
+LOG = []
+STORES.append(LOG)
+_NEXT_LOG_NUMBER = 1
+
+
+def log(what):
+    """Record an event, retaining only the newest configured entries."""
+    global _NEXT_LOG_NUMBER
+    entry = LogEntry(_NEXT_LOG_NUMBER, what)
+    _NEXT_LOG_NUMBER += 1
+    LOG.append(entry)
+    del LOG[:-config.LOG_LIMIT]
+    return entry
+
+
+def clear_log():
+    count = len(LOG)
+    LOG.clear()
+    return count
+
+
 def count_loans(member_id):
     """How many books the member has out now."""
     return sum(1 for l in LOANS if l.member_id == member_id)

@@ -20,6 +20,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
+- `GET /log`: show the library log, optionally filtered by kind.
+- `POST /log/clear`: clear the library log.
 
 ## Commands
 
@@ -36,6 +38,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
+- `log [KIND]`: show the library log.
+- `clear-log`: clear the library log.
 
 ## Tests
 

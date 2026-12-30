@@ -46,6 +46,7 @@ def create_book(body, query):
         book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
     except ValueError as err:
         return 400, {"error": str(err)}
+    models.log("added book %d" % book.id)
     return 201, book_json(book)
 
 
@@ -85,6 +86,7 @@ def create_member(body, query):
         member = models.add_member(body.get("name"))
     except ValueError as err:
         return 400, {"error": str(err)}
+    models.log("added member %d" % member.id)
     return 201, member_json(member)
 
 
@@ -112,6 +114,7 @@ def create_loan(body, query):
     if models.count_loans(member_id) >= config.MAX_LOANS:
         return 409, {"error": "the member has too many loans"}
     loan = models.lend(book_id, member_id)
+    models.log("lent book %d to member %d" % (book_id, member_id))
     return 201, loan_json(loan)
 
 
@@ -132,11 +135,30 @@ def create_return(body, query):
     loan = models.give_back(book_id)
     models.find_book(book_id).damage = damage
     answer = loan_json(loan)
+    models.log("book %d came back" % book_id)
     return 200, answer
 
 
 def list_damaged(body, query):
     return 200, [book_json(b) for b in models.BOOKS if b.damage is not None]
+
+
+def list_log(body, query):
+    kind = query.get("kind")
+    if kind not in (None, "books", "members", "loans"):
+        return 400, {"error": "kind must be books, members or loans"}
+    entries = list(reversed(models.LOG))
+    if kind == "books":
+        entries = [e for e in entries if e.what.startswith("added book")]
+    elif kind == "members":
+        entries = [e for e in entries if e.what.startswith("added member")]
+    elif kind == "loans":
+        entries = [e for e in entries if e.what.startswith("lent book") or e.what.startswith("book ")]
+    return 200, [{"number": e.number, "what": e.what} for e in entries]
+
+
+def clear_log(body, query):
+    return 200, {"cleared": models.clear_log()}
 
 
 def repair_book(body, query):
@@ -163,4 +185,6 @@ ROUTES = [
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
 ]
