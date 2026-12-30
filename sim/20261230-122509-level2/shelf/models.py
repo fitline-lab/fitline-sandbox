@@ -76,6 +76,7 @@ def find_isbn(isbn):
 class Member:
     id: int
     name: str
+    suspended: bool = False
 
 
 MEMBERS = []
@@ -98,6 +99,14 @@ def find_member(member_id):
     return next((m for m in MEMBERS if m.id == member_id), None)
 
 
+def set_suspended(member_id, suspended):
+    """Suspend or unsuspend a member and return it, or None when there is no such member."""
+    member = find_member(member_id)
+    if member is not None:
+        member.suspended = bool(suspended)
+    return member
+
+
 @dataclass
 class Loan:
     book_id: int
@@ -106,6 +115,11 @@ class Loan:
 
 LOANS = []
 STORES.append(LOANS)
+
+
+def count_loans(member_id):
+    """How many books the member has out now."""
+    return sum(1 for l in LOANS if l.member_id == member_id)
 
 
 def find_loan(book_id):
