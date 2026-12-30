@@ -17,6 +17,7 @@ def book_json(book):
         "isbn": book.isbn,
         "reference": book.reference,
         "available": models.find_loan(book.id) is None,
+        "damage": book.damage,
     }
 
 
@@ -228,6 +229,18 @@ def list_history(body, query):
 def show_stats(body, query):
     top = [{"book_id": b.id, "title": b.title, "loans": n} for b, n in models.popular()]
     return 200, dict(models.stats(), popular=top)
+def repair_book(body, query):
+    try:
+        mended = models.repair((body or {}).get("id"))
+    except LookupError as missing:
+        return 404, {"error": missing.args[0]}
+    except ValueError as whole:
+        return 409, {"error": str(whole)}
+    return 200, book_json(mended)
+
+
+def list_damaged(body, query):
+    return 200, [book_json(b) for b in models.damaged_books()]
 
 
 def create_loan(body, query):
@@ -242,6 +255,8 @@ def create_loan(body, query):
         return 404, {"error": "no such book"}
     if models.find_member(member_id) is None:
         return 404, {"error": "no such member"}
+    if models.find_book(book_id).damage:
+        return 409, {"error": "the book is damaged"}
     if models.find_book(book_id).reference:
         return 409, {"error": "the book stays in the library"}
     if models.find_loan(book_id) is not None:
@@ -258,6 +273,12 @@ def create_return(body, query):
     if came_back is None:
         return 400, {"error": BAD_DAY}
     book_id = body.get("book_id")
+    damage = body.get("damage")
+    if damage is not None:
+        try:
+            damage = models.clean_damage(damage)
+        except ValueError as err:
+            return 400, {"error": str(err)}
     if book_id is None:
         return 400, {"error": "book_id is needed"}
     if models.find_loan(book_id) is None:
@@ -265,6 +286,8 @@ def create_return(body, query):
     loan = models.give_back(book_id)
     answer = loan_json(loan)
     models.note_return(loan, came_back)
+    if damage is not None:
+        models.find_book(book_id).damage = damage
     return 200, answer
 
 
@@ -284,6 +307,8 @@ ROUTES = [
     ("GET", "/isbn", show_isbn),
     ("POST", "/books/reference", mark_reference),
     ("GET", "/authors", list_authors),
+    ("POST", "/books/repair", repair_book),
+    ("GET", "/books/damaged", list_damaged),
     ("GET", "/log", list_log),
     ("POST", "/log/clear", clear_log),
     ("POST", "/books/update", update_book),
