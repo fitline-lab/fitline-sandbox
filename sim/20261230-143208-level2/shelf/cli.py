@@ -278,11 +278,29 @@ def email_command(args, out):
     print("member %d has email %s" % (member.id, member.email), file=out)
 
 
+def log_command(args, out):
+    kind = args[0] if args else None
+    try:
+        entries = models.log_entries(kind)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    if not entries:
+        print("the log is empty", file=out)
+        return 0
+    for entry in entries:
+        print("%d  %s" % (entry.number, entry.what), file=out)
+
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % models.clear_log(), file=out)
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books, or those with a tag: books [--tag WORD]"),
     "tags": (tags_command, "list the tags and how many books have each"),
     "members": (members_command, "list the members"),
+    "log": (log_command, "show the log, newest first: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "empty the log"),
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]"),
     "add-member": (add_member_command, "add a member: add-member NAME [--email ADDRESS]"),
