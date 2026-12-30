@@ -20,11 +20,15 @@ class Book:
     title: str
     author: str
     isbn: str | None = None
+    reference: bool = False
     damage: str | None = None
 
 
 BOOKS = []
 STORES.append(BOOKS)
+
+REFERENCE_BOOKS = []
+STORES.append(REFERENCE_BOOKS)
 
 
 def normalize_isbn(isbn):
@@ -55,6 +59,14 @@ def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
 
+
+def set_reference(book, reference):
+    """Make a book a reference book, or make it lendable."""
+    if reference and book not in REFERENCE_BOOKS:
+        REFERENCE_BOOKS.append(book)
+    elif not reference and book in REFERENCE_BOOKS:
+        REFERENCE_BOOKS.remove(book)
+    book.reference = reference
 
 def find_isbn(isbn):
     """The book with this ISBN, or None."""

@@ -13,6 +13,7 @@ def book_json(book):
         "title": book.title,
         "author": book.author,
         "isbn": book.isbn,
+        "reference": book.reference,
         "damage": book.damage,
     }
 
@@ -35,6 +36,13 @@ def loan_json(loan):
 
 def list_books(body, query):
     books = list(models.BOOKS)
+    reference = query.get("reference")
+    if reference == "yes":
+        books = [book for book in books if book.reference]
+    elif reference == "no":
+        books = [book for book in books if not book.reference]
+    elif reference is not None:
+        return 400, {"error": "reference must be yes or no"}
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * config.PAGE_SIZE
     return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
@@ -102,6 +110,8 @@ def create_loan(body, query):
     if models.find_member(member_id) is None:
         return 404, {"error": "no such member"}
     book = models.find_book(book_id)
+    if book.reference:
+        return 409, {"error": "the book stays in the library"}
     if book.damage is not None:
         return 409, {"error": "the book is damaged"}
     if models.find_loan(book_id) is not None:
@@ -200,6 +210,23 @@ def create_return(body, query):
     return 200, answer
 
 
+def set_book_reference(body, query):
+    body = body or {}
+    book_id = body.get("id")
+    if book_id is None:
+        return 400, {"error": "id is needed"}
+    book = models.find_book(book_id)
+    if book is None:
+        return 404, {"error": "no such book"}
+    reference = body.get("reference", True)
+    if reference and models.find_loan(book_id) is not None:
+        return 409, {"error": "the book is out"}
+    if reference and not book.reference:
+        if len(models.REFERENCE_BOOKS) >= config.MAX_REFERENCE_BOOKS:
+            return 409, {"error": "too many reference books"}
+    models.set_reference(book, bool(reference))
+    return 200, book_json(book)
+
 def list_damaged(body, query):
     return 200, [book_json(b) for b in models.BOOKS if b.damage is not None]
 
@@ -222,6 +249,7 @@ ROUTES = [
     ("POST", "/books", create_book),
     ("POST", "/books/repair", repair_book),
     ("GET", "/isbn", find_by_isbn),
+    ("POST", "/books/reference", set_book_reference),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
     ("POST", "/members/suspend", suspend_member),

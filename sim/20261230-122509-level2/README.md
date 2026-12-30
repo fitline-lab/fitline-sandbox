@@ -11,6 +11,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /books`: the books, a page at a time.
 - `GET /books/damaged`: the damaged books.
 - `POST /books`: add a book.
+- `POST /books/reference`: make a book a reference book or make it lendable.
 - `POST /books/repair`: repair a damaged book.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
@@ -36,6 +37,9 @@ Run `python3 -m shelf.cli <command>`.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
+- `reference ID`: make a book stay in the library.
+- `unreference ID`: make a book lendable.
+- `references`: list the reference books.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.

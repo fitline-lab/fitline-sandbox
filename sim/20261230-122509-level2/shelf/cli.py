@@ -8,6 +8,8 @@ from shelf import models, server
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.reference:
+            line += " (reference)"
         if book.damage is not None:
             line += " (damaged)"
         print(line, file=out)
@@ -89,6 +91,14 @@ def loans_command(args, out):
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
 
 
+def references_command(args, out):
+    books = [book for book in models.BOOKS if book.reference]
+    if not books:
+        print("no reference books", file=out)
+    else:
+        print_books(books, out)
+
+
 def add_book_command(args, out):
     words = list(args)
     isbn = None
@@ -124,6 +134,27 @@ def add_member_command(args, out):
         print("not added: %s" % err, file=out)
         return 1
     print("added member %d" % member.id, file=out)
+
+
+def change_reference_command(args, out, reference):
+    book_id = args[0] if args else None
+    from shelf import routes
+    status, result = routes.set_book_reference({"id": book_id, "reference": reference}, {})
+    if status != 200:
+        print(result["error"], file=out)
+        return 1
+    if reference:
+        print("book %s stays in the library" % book_id, file=out)
+    else:
+        print("book %s can be lent" % book_id, file=out)
+
+
+def reference_command(args, out):
+    return change_reference_command(args, out, True)
+
+
+def unreference_command(args, out):
+    return change_reference_command(args, out, False)
 
 
 def parse_id(text):
@@ -163,6 +194,7 @@ def hold_command(args, out):
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
+    "references": (references_command, "list the reference books"),
     "damaged": (damaged_command, "list damaged books"),
     "repair": (repair_command, "repair a book: repair ID"),
     "members": (members_command, "list the members"),
@@ -170,6 +202,8 @@ COMMANDS = {
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "reference": (reference_command, "make a book stay in the library: reference ID"),
+    "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
