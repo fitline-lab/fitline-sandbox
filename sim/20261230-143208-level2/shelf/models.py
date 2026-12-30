@@ -253,6 +253,45 @@ def suspend(member_id, flag=True):
 
 
 @dataclass
+class Hold:
+    book_id: int
+    member_id: int
+
+
+HOLDS = []
+STORES.append(HOLDS)
+
+
+def holds_for(book_id):
+    """The holds on this book, oldest first."""
+    return [h for h in HOLDS if h.book_id == book_id]
+
+
+def find_hold(book_id, member_id):
+    """The hold of this member on this book, or None."""
+    return next((h for h in HOLDS if h.book_id == book_id and h.member_id == member_id), None)
+
+
+def hold_count(member_id):
+    """How many holds the member has now."""
+    return sum(1 for h in HOLDS if h.member_id == member_id)
+
+
+def place_hold(book_id, member_id):
+    """Add a hold at the end of the queue and return its position (1 is next)."""
+    HOLDS.append(Hold(book_id, member_id))
+    return len(holds_for(book_id))
+
+
+def cancel_hold(book_id, member_id):
+    """Remove a hold and return it, or None when there is none."""
+    hold = find_hold(book_id, member_id)
+    if hold is not None:
+        HOLDS.remove(hold)
+    return hold
+
+
+@dataclass
 class Loan:
     book_id: int
     member_id: int
