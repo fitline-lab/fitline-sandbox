@@ -12,12 +12,39 @@ def print_books(books, out):
             line += " (reference)"
         if book.damage is not None:
             line += " (damaged)"
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
         print(line, file=out)
 
 
+def split_tag_options(args):
+    """Return (words, tags): the words that are not options, and the words given
+    with --tag. tags is None when a --tag has no word after it."""
+    words, tags = [], []
+    rest = iter(args)
+    for arg in rest:
+        if arg == "--tag":
+            value = next(rest, None)
+            if value is None:
+                return words, None
+            tags.append(value)
+        else:
+            words.append(arg)
+    return words, tags
+
+
 def books_command(args, out):
-    books = list(models.BOOKS)
+    words, tags = split_tag_options(args)
+    if words or tags is None or len(tags) > 1:
+        print("usage: books [--tag WORD]", file=out)
+        return 2
+    books = models.books_with_tag(tags[0]) if tags else list(models.BOOKS)
     print_books(books, out)
+
+
+def tags_command(args, out):
+    for tag, number in models.tag_counts():
+        print("%s  %d" % (tag, number), file=out)
 
 
 def damaged_command(args, out):
@@ -102,7 +129,7 @@ def references_command(args, out):
 
 
 def add_book_command(args, out):
-    words = list(args)
+    words, tags = split_tag_options(args)
     isbn = None
     if "--isbn" in words:
         index = words.index("--isbn")
@@ -110,7 +137,9 @@ def add_book_command(args, out):
         words = words[:index]
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, isbn)
+        if tags is None:
+            raise ValueError("tags must be a list of words")
+        book = models.add_book(title, author, isbn, tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -239,13 +268,17 @@ def hold_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books"),
+    "books": (books_command, "list the books, or those with a tag: books [--tag WORD]"),
     "references": (references_command, "list the reference books"),
     "damaged": (damaged_command, "list damaged books"),
     "repair": (repair_command, "repair a book: repair ID"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
+    "tags": (tags_command, "list the tags, each with the number of books that have it"),
+    "add-book": (
+        add_book_command,
+        "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]",
+    ),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),

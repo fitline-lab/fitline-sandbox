@@ -15,6 +15,7 @@ def book_json(book):
         "isbn": book.isbn,
         "reference": book.reference,
         "damage": book.damage,
+        "tags": list(book.tags),
     }
 
 
@@ -44,6 +45,9 @@ def list_books(body, query):
         books = [book for book in books if not book.reference]
     elif reference is not None:
         return 400, {"error": "reference must be yes or no"}
+    if "tag" in query:
+        tag = query["tag"].strip().lower()
+        books = [book for book in books if tag in book.tags]
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * config.PAGE_SIZE
     return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
@@ -51,12 +55,17 @@ def list_books(body, query):
 
 def create_book(body, query):
     body = body or {}
+    tags = body["tags"] if "tags" in body else []
     try:
-        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
+        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"), tags)
     except ValueError as err:
         return 400, {"error": str(err)}
     models.log("added book %d" % book.id)
     return 201, book_json(book)
+
+
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": number} for tag, number in models.tag_counts()]
 
 
 def find_by_isbn(body, query):
@@ -285,6 +294,7 @@ ROUTES = [
     ("GET", "/books", list_books),
     ("GET", "/books/damaged", list_damaged),
     ("POST", "/books", create_book),
+    ("GET", "/tags", list_tags),
     ("POST", "/books/repair", repair_book),
     ("GET", "/isbn", find_by_isbn),
     ("POST", "/books/reference", set_book_reference),
