@@ -16,6 +16,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
 - `POST /books/rate`, `GET /books/top`: rate books; `GET /books?min_rating=` filters.
+- `POST /members/suspend`: suspend a member, or end it; `GET /members?suspended=yes`.
 - `GET /loans/overdue`: the late loans.
 - `POST /loans/renew`: give a loan more time.
 - `POST /members/email`: set a member's email address; `GET /members?email=` finds one.
@@ -38,6 +39,8 @@ Run `python3 -m shelf.cli <command>`.
 - `add-member NAME`: add a member.
 - `rate BOOK_ID STARS`: rate a book.
 - `top`: list the best rated books.
+- `suspend ID`, `unsuspend ID`: stop and allow borrowing.
+- `suspended`: list the suspended members.
 - `overdue [DATE]`: list the late loans.
 - `renew BOOK_ID`: give a loan more time.
 - `email MEMBER_ID ADDRESS`: set a member's email address.

@@ -197,6 +197,7 @@ def author_counts():
 class Member:
     id: int
     name: str
+    suspended: bool = False
     email: str = None
 
 
@@ -221,6 +222,9 @@ def find_member(member_id):
     return next((m for m in MEMBERS if m.id == member_id), None)
 
 
+def loans_of(member_id):
+    """How many books the member has now."""
+    return sum(1 for loan in LOANS if loan.member_id == member_id)
 def clean_email(email, member=None):
     """The address as it is kept: lower case, and of one member only."""
     if not isinstance(email, str):
