@@ -25,3 +25,7 @@ MAX_HOLDS = 3
 MAX_LOANS = 3
 LOAN_DAYS = 14
 MAX_RENEWALS = 2
+# GET /history and the history command show at most this many loans.
+HISTORY_LIMIT = 50
+# GET /stats lists this many of the most lent books.
+POPULAR_COUNT = 3
