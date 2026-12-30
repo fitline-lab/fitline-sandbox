@@ -14,6 +14,7 @@ def book_json(book):
         "author": book.author,
         "isbn": book.isbn,
         "reference": book.reference,
+        "damage": book.damage,
     }
 
 
@@ -111,6 +112,8 @@ def create_loan(body, query):
     book = models.find_book(book_id)
     if book.reference:
         return 409, {"error": "the book stays in the library"}
+    if book.damage is not None:
+        return 409, {"error": "the book is damaged"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
     member = models.find_member(member_id)
@@ -129,7 +132,15 @@ def create_return(body, query):
         return 400, {"error": "book_id is needed"}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
+    damage = body.get("damage")
+    if damage is not None:
+        if not isinstance(damage, str):
+            return 400, {"error": "damage must be a short text"}
+        damage = damage.strip()
+        if not 1 <= len(damage) <= config.MAX_DAMAGE_LENGTH:
+            return 400, {"error": "damage must be a short text"}
     loan = models.give_back(book_id)
+    models.find_book(book_id).damage = damage
     answer = loan_json(loan)
     return 200, answer
 
@@ -151,11 +162,27 @@ def set_book_reference(body, query):
     models.set_reference(book, bool(reference))
     return 200, book_json(book)
 
+def list_damaged(body, query):
+    return 200, [book_json(b) for b in models.BOOKS if b.damage is not None]
+
+
+def repair_book(body, query):
+    book_id = (body or {}).get("id")
+    book = models.find_book(book_id)
+    if book is None:
+        return 404, {"error": "no such book"}
+    if book.damage is None:
+        return 409, {"error": "the book is not damaged"}
+    book.damage = None
+    return 200, book_json(book)
+
 
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
+    ("GET", "/books/damaged", list_damaged),
     ("POST", "/books", create_book),
+    ("POST", "/books/repair", repair_book),
     ("GET", "/isbn", find_by_isbn),
     ("POST", "/books/reference", set_book_reference),
     ("GET", "/members", list_members),

@@ -21,6 +21,7 @@ class Book:
     author: str
     isbn: str | None = None
     reference: bool = False
+    damage: str | None = None
 
 
 BOOKS = []

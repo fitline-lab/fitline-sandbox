@@ -10,12 +10,39 @@ def print_books(books, out):
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
         if book.reference:
             line += " (reference)"
+        if book.damage is not None:
+            line += " (damaged)"
         print(line, file=out)
 
 
 def books_command(args, out):
     books = list(models.BOOKS)
     print_books(books, out)
+
+
+def damaged_command(args, out):
+    damaged = [book for book in models.BOOKS if book.damage is not None]
+    if not damaged:
+        print("no damaged books", file=out)
+    else:
+        print_books(damaged, out)
+
+
+def repair_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("no such book", file=out)
+        return 1
+    book = models.find_book(book_id)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    if book.damage is None:
+        print("the book is not damaged", file=out)
+        return 1
+    book.damage = None
+    print("repaired book %d" % book.id, file=out)
 
 
 def members_command(args, out):
@@ -134,6 +161,8 @@ def unreference_command(args, out):
 COMMANDS = {
     "books": (books_command, "list the books"),
     "references": (references_command, "list the reference books"),
+    "damaged": (damaged_command, "list damaged books"),
+    "repair": (repair_command, "repair a book: repair ID"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
