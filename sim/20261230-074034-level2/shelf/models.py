@@ -115,6 +115,33 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+RATINGS = []  # (book_id, stars)
+STORES.append(RATINGS)
+
+
+def rate(book_id, stars):
+    """Keep one rating of a book."""
+    if find_book(book_id) is None:
+        raise LookupError("no such book")
+    if type(stars) is not int or not 1 <= stars <= config.MAX_STARS:
+        raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+    RATINGS.append((book_id, stars))
+
+
+def stars_of(book_id):
+    return [stars for book, stars in RATINGS if book == book_id]
+
+
+def rating(book_id):
+    """The average of the book's stars, one decimal; None without any."""
+    given = stars_of(book_id)
+    return round(sum(given) / len(given), 1) if given else None
+
+
+def top_books():
+    """The rated books, the best first."""
+    rated = [b for b in BOOKS if rating(b.id) is not None]
+    return sorted(rated, key=lambda b: (-rating(b.id), b.id))[:config.TOP_COUNT]
 def plain_isbn(text):
     """An ISBN without its hyphens and spaces."""
     return text.replace("-", "").replace(" ", "")
@@ -172,6 +199,7 @@ class Member:
     name: str
     suspended: bool = False
     email: str = None
+    owes: int = 0
 
 
 MEMBERS = []
@@ -371,3 +399,23 @@ def log_entries(kind=None):
     if kind not in (None, "books", "members", "loans"):
         raise ValueError("kind must be books, members or loans")
     return [(number, what) for number, of, what in LOG if kind in (None, of)]
+def charge_fine(loan, day):
+    """Add the fine of a loan returned on day to its member; return it."""
+    days = max((day - loan.due).days, 0)
+    fine = min(days * config.FINE_PER_DAY, config.MAX_FINE)
+    find_member(loan.member_id).owes += fine
+    return fine
+
+
+def pay(member, amount):
+    """Take a payment of a member's fines."""
+    if type(amount) is not int or amount <= 0:
+        raise ValueError("amount must be a whole number above 0")
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= amount
+
+
+def debtors():
+    """The members who owe money, the most first."""
+    return sorted((m for m in MEMBERS if m.owes > 0), key=lambda m: (-m.owes, m.id))

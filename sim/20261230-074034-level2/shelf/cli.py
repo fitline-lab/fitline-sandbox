@@ -9,6 +9,8 @@ from shelf import config, models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if models.rating(book.id) is not None:
+            line += " *%.1f" % models.rating(book.id)
         if book.tags:
             line += " [%s]" % ", ".join(book.tags)
         if book.reference:
@@ -70,6 +72,8 @@ def members_command(args, out):
             line += " (suspended)"
         if member.email:
             line += " <%s>" % member.email
+        if member.owes:
+            line += " owes %d" % member.owes
         print(line, file=out)
 
 
@@ -225,6 +229,20 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def rate_command(args, out):
+    book_id, stars = [int(a) if a.isdigit() else None for a in (list(args) + ["", ""])[:2]]
+    try:
+        models.rate(book_id, stars)
+    except (LookupError, ValueError) as err:
+        print(err.args[0], file=out)
+        return 1
+    print("book %d rated %.1f" % (book_id, models.rating(book_id)), file=out)
+
+
+def top_command(args, out):
+    print_books(models.top_books(), out)
+    if not models.top_books():
+        print("no rated books", file=out)
 def damaged_command(args, out):
     print_books(models.damaged_books(), out)
     if not models.damaged_books():
@@ -292,6 +310,24 @@ def log_command(args, out):
 def clear_log_command(args, out):
     print("cleared %d entries" % len(models.LOG), file=out)
     models.LOG.clear()
+def fines_command(args, out):
+    for member in models.debtors():
+        print("%d  %s  %d" % (member.id, member.name, member.owes), file=out)
+    if not models.debtors():
+        print("no fines", file=out)
+
+
+def pay_command(args, out):
+    member = models.find_member(int(args[0]) if args and args[0].isdigit() else None)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    try:
+        models.pay(member, int(args[1]) if len(args) > 1 and args[1].isdigit() else None)
+    except ValueError as err:
+        print(err, file=out)
+        return 1
+    print("member %d owes %d" % (member.id, member.owes), file=out)
 
 
 # The command table: name -> (function, help).
@@ -301,6 +337,8 @@ COMMANDS = {
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "end a suspension: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
@@ -322,6 +360,8 @@ COMMANDS = {
     "rename-book": (rename_book_command, "rename a book: rename-book ID TITLE"),
     "holds": (holds_command, "list who waits: holds BOOK_ID"),
     "hold": (hold_command, "wait for a book: hold BOOK_ID MEMBER_ID"),
+    "fines": (fines_command, "list who owes fines"),
+    "pay": (pay_command, "pay a fine: pay MEMBER_ID AMOUNT"),
     "history": (history_command, "what a member had: history MEMBER_ID"),
     "stats": (stats_command, "count the library"),
 }
