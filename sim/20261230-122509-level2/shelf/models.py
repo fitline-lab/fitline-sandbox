@@ -77,6 +77,7 @@ def find_isbn(isbn):
 class Member:
     id: int
     name: str
+    email: str = None
     suspended: bool = False
 
 
@@ -84,13 +85,28 @@ MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def normalize_email(email):
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    if (len(email) > config.MAX_EMAIL_LENGTH or email.count("@") != 1
+            or any(char.isspace() for char in email)
+            or not all(email.split("@"))):
+        raise ValueError("that is not an email address")
+    return email
+
+
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    if email is not None:
+        email = normalize_email(email)
+        if any(member.email == email for member in MEMBERS):
+            raise ValueError("the email is taken")
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
     return member
 
@@ -99,6 +115,12 @@ def find_member(member_id):
     """The member with this id, or None."""
     return next((m for m in MEMBERS if m.id == member_id), None)
 
+
+def set_member_email(member, email):
+    email = normalize_email(email)
+    if any(other is not member and other.email == email for other in MEMBERS):
+        raise ValueError("the email is taken")
+    member.email = email
 
 def set_suspended(member_id, suspended):
     """Suspend or unsuspend a member and return it, or None when there is no such member."""
