@@ -19,6 +19,7 @@ class Book:
     id: int
     title: str
     author: str
+    reference: bool = False
 
 
 BOOKS = []
@@ -68,6 +69,18 @@ def top_books():
     """The rated books, the best first."""
     rated = [b for b in BOOKS if rating(b.id) is not None]
     return sorted(rated, key=lambda b: (-rating(b.id), b.id))[:config.TOP_COUNT]
+def set_reference(book_id, reference):
+    """Say whether a book stays in the library; return the book."""
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    if reference and not book.reference:
+        if find_loan(book_id) is not None:
+            raise ValueError("the book is out")
+        if sum(1 for b in BOOKS if b.reference) >= config.MAX_REFERENCE_BOOKS:
+            raise ValueError("too many reference books")
+    book.reference = reference
+    return book
 def search_books(books, text):
     """The books whose title or author has text in it, ignoring case."""
     text = text.lower()
