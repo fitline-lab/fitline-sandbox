@@ -10,9 +10,9 @@ on:
 # how many seconds the tests take before the queue and in it, and how many
 # queue runs in a hundred fail for no reason. 0: as fast as they are.
 env:
-  PR_WAIT: "0"
-  QUEUE_WAIT: "0"
-  UNLUCKY_SEED: "0"
+  PR_WAIT: "300"
+  QUEUE_WAIT: "300"
+  UNLUCKY_SEED: "2"
   UNLUCKY_PERCENT: "0"
 
 jobs:
