@@ -1,7 +1,7 @@
 """Data classes and the in-memory stores."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from shelf import config
@@ -41,19 +41,56 @@ class Book:
     id: int
     title: str
     author: str
+    isbn: str | None = None
+    reference: bool = False
+    damage: str | None = None
+    tags: list = field(default_factory=list)
 
 
 BOOKS = []
 STORES.append(BOOKS)
 
+REFERENCE_BOOKS = []
+STORES.append(REFERENCE_BOOKS)
 
-def add_book(title, author):
-    """Add a book and return it."""
+def clean_tags(tags):
+    """The tags as they are kept: stripped, lower case, each once, in the order
+    first given. Raise ValueError when they are not valid."""
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    cleaned = []
+    for given in tags:
+        tag = given.strip().lower()
+        if not tag or any(c.isspace() for c in tag) or len(tag) > config.MAX_TAG_LENGTH:
+            raise ValueError("tags must be a list of words")
+        if tag not in cleaned:
+            cleaned.append(tag)
+    if len(cleaned) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return cleaned
+
+
+def normalize_isbn(isbn):
+    if not isinstance(isbn, str):
+        raise ValueError("that is not an isbn")
+    value = isbn.replace("-", "").replace(" ", "")
+    if not value.isdigit() or len(value) not in config.ISBN_LENGTHS:
+        raise ValueError("that is not an isbn")
+    return value
+
+
+def add_book(title, author, isbn=None, tags=None):
+    """Add a book and return it. tags is a list of words, or None for none."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
-    book = Book(len(BOOKS) + 1, title, author)
+    cleaned = clean_tags([] if tags is None else tags)
+    if isbn is not None:
+        isbn = normalize_isbn(isbn)
+        if find_isbn(isbn) is not None:
+            raise ValueError("the isbn is taken")
+    book = Book(len(BOOKS) + 1, title, author, isbn, tags=cleaned)
     BOOKS.append(book)
     return book
 
@@ -63,23 +100,69 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+def books_with_tag(tag):
+    """The books that have this tag, ignoring case."""
+    tag = tag.strip().lower()
+    return [b for b in BOOKS if tag in b.tags]
+
+
+def tag_counts():
+    """[(tag, number of books with it)], the most used first, equal numbers by name."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+
+
+def set_reference(book, reference):
+    """Make a book a reference book, or make it lendable."""
+    if reference and book not in REFERENCE_BOOKS:
+        REFERENCE_BOOKS.append(book)
+    elif not reference and book in REFERENCE_BOOKS:
+        REFERENCE_BOOKS.remove(book)
+    book.reference = reference
+
+
+def find_isbn(isbn):
+    """The book with this ISBN, or None."""
+    return next((b for b in BOOKS if b.isbn == isbn), None)
+
+
 @dataclass
 class Member:
     id: int
     name: str
+    email: str = None
+    suspended: bool = False
 
 
 MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def normalize_email(email):
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    if (len(email) > config.MAX_EMAIL_LENGTH or email.count("@") != 1
+            or any(char.isspace() for char in email)
+            or not all(email.split("@"))):
+        raise ValueError("that is not an email address")
+    return email
+
+
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    if email is not None:
+        email = normalize_email(email)
+        if any(member.email == email for member in MEMBERS):
+            raise ValueError("the email is taken")
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
     return member
 
@@ -87,6 +170,20 @@ def add_member(name):
 def find_member(member_id):
     """The member with this id, or None."""
     return next((m for m in MEMBERS if m.id == member_id), None)
+
+
+def set_member_email(member, email):
+    email = normalize_email(email)
+    if any(other is not member and other.email == email for other in MEMBERS):
+        raise ValueError("the email is taken")
+    member.email = email
+
+def set_suspended(member_id, suspended):
+    """Suspend or unsuspend a member and return it, or None when there is no such member."""
+    member = find_member(member_id)
+    if member is not None:
+        member.suspended = bool(suspended)
+    return member
 
 
 @dataclass
@@ -100,6 +197,38 @@ class Loan:
 
 LOANS = []
 STORES.append(LOANS)
+
+
+@dataclass
+class LogEntry:
+    number: int
+    what: str
+
+
+LOG = []
+STORES.append(LOG)
+_NEXT_LOG_NUMBER = 1
+
+
+def log(what):
+    """Record an event, retaining only the newest configured entries."""
+    global _NEXT_LOG_NUMBER
+    entry = LogEntry(_NEXT_LOG_NUMBER, what)
+    _NEXT_LOG_NUMBER += 1
+    LOG.append(entry)
+    del LOG[:-config.LOG_LIMIT]
+    return entry
+
+
+def clear_log():
+    count = len(LOG)
+    LOG.clear()
+    return count
+
+
+def count_loans(member_id):
+    """How many books the member has out now."""
+    return sum(1 for l in LOANS if l.member_id == member_id)
 
 
 def find_loan(book_id):
@@ -149,5 +278,45 @@ def overdue(on):
         days = (on - date.fromisoformat(loan.due)).days
         if days > 0:
             late.append((loan, days))
-    late.sort(key=lambda pair: pair[0].due)
+    late.sort(key=lambda pair: date.fromisoformat(pair[0].due))
     return late
+
+
+@dataclass
+class Hold:
+    book_id: int
+    member_id: int
+
+
+HOLDS = []
+STORES.append(HOLDS)
+
+
+def holds_on(book_id):
+    """The queue of holds on a book, the oldest first."""
+    return [h for h in HOLDS if h.book_id == book_id]
+
+
+def count_holds(member_id):
+    """How many holds the member has now."""
+    return sum(1 for h in HOLDS if h.member_id == member_id)
+
+
+def find_hold(book_id, member_id):
+    """The hold of this member on this book, or None."""
+    return next((h for h in HOLDS if h.book_id == book_id and h.member_id == member_id), None)
+
+
+def add_hold(book_id, member_id):
+    """Put the member in the queue for the book and return the hold."""
+    hold = Hold(book_id, member_id)
+    HOLDS.append(hold)
+    return hold
+
+
+def end_hold(book_id, member_id):
+    """Remove the hold of this member on this book and return it, or None when there is none."""
+    hold = find_hold(book_id, member_id)
+    if hold is not None:
+        HOLDS.remove(hold)
+    return hold
