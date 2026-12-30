@@ -112,6 +112,7 @@ def add_book_command(args, out):
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
+    models.log("added book %d" % book.id)
     print("added book %d" % book.id, file=out)
 
 
@@ -127,12 +128,36 @@ def isbn_command(args, out):
     print_books([book], out)
 
 
+def log_command(args, out):
+    kind = args[0] if args else None
+    if kind not in (None, "books", "members", "loans"):
+        print("kind must be books, members or loans", file=out)
+        return 1
+    entries = list(reversed(models.LOG))
+    if kind == "books":
+        entries = [e for e in entries if e.what.startswith("added book")]
+    elif kind == "members":
+        entries = [e for e in entries if e.what.startswith("added member")]
+    elif kind == "loans":
+        entries = [e for e in entries if e.what.startswith("lent book") or e.what.startswith("book ")]
+    if not entries:
+        print("the log is empty", file=out)
+    else:
+        for entry in entries:
+            print("%d  %s" % (entry.number, entry.what), file=out)
+
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % models.clear_log(), file=out)
+
+
 def add_member_command(args, out):
     try:
         member = models.add_member(" ".join(args))
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
+    models.log("added member %d" % member.id)
     print("added member %d" % member.id, file=out)
 
 
@@ -207,6 +232,8 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "log": (log_command, "show the log: log [KIND]"),
+    "clear-log": (clear_log_command, "clear the log"),
     "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
     "hold": (hold_command, "put a hold on a book: hold BOOK_ID MEMBER_ID"),
 }
