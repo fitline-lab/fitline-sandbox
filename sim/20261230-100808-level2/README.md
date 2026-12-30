@@ -15,6 +15,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
+- `GET /isbn`: the book with an ISBN.
 - `POST /books/rate`, `GET /books/top`: rate books; `GET /books?min_rating=` filters.
 - `POST /books/reference`: keep a book in the library; `GET /books?reference=` filters.
 - `GET /authors`: the authors; `GET /books` takes `q`, `sort`, `available` and `per_page`.
@@ -30,6 +31,7 @@ Run `python3 -m shelf.cli <command>`.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR`: add a book.
 - `add-member NAME`: add a member.
+- `isbn NUMBER`: find a book by its ISBN.
 - `rate BOOK_ID STARS`: rate a book.
 - `top`: list the best rated books.
 - `reference ID`, `unreference ID`: keep a book in the library, or not.
