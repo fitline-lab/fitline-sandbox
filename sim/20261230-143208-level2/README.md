@@ -8,7 +8,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, a page at a time.
+- `GET /books`: the books, a page at a time. Query values: `q` (search title and author), `sort` (`title` or `author`), `available` (`yes` or `no`), `per_page` (1 to 50), `page`.
 - `POST /books`: add a book.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
@@ -19,13 +19,16 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /returns`: take a book back.
 - `POST /loans/renew`: renew a loan (`{"book_id"}`), `LOAN_DAYS` more days, at most `MAX_RENEWALS` times.
 - `GET /loans/overdue?on=DATE`: the loans due before DATE (today by default), each with `days_late`.
+- `GET /authors`: the authors, with their number of books.
 
 ## Commands
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books.
+- `books`: list the books. Options: `--sort title|author`, `--available` (only the books not lent).
 - `members`: list the members.
+- `search WORDS...`: find the books whose title or author contains the words.
+- `authors`: list the authors and their number of books.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
 - `isbn NUMBER`: find a book by ISBN.

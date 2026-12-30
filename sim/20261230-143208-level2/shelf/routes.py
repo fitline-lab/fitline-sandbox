@@ -9,6 +9,7 @@ from shelf import config, models
 
 def book_json(book):
     return {
+        "available": models.find_loan(book.id) is None,
         "id": book.id,
         "title": book.title,
         "author": book.author,
@@ -35,11 +36,46 @@ def loan_json(loan):
     }
 
 
+def read_per_page(query):
+    """The per_page query value, or the setting PAGE_SIZE when it is not given."""
+    if "per_page" not in query:
+        return config.PAGE_SIZE
+    try:
+        per_page = int(query["per_page"])
+    except ValueError:
+        per_page = 0
+    if not 1 <= per_page <= config.MAX_PAGE_SIZE:
+        raise ValueError("per_page must be a number from 1 to %d" % config.MAX_PAGE_SIZE)
+    return per_page
+
+
+def read_available(query):
+    """The available query value as True, False, or None when it is not given."""
+    if "available" not in query:
+        return None
+    answers = {"yes": True, "no": False}
+    if query["available"] not in answers:
+        raise ValueError("available must be yes or no")
+    return answers[query["available"]]
+
+
 def list_books(body, query):
-    books = list(models.BOOKS)
+    try:
+        per_page = read_per_page(query)
+        books = models.find_books(
+            text=query.get("q"),
+            sort=query.get("sort"),
+            available=read_available(query),
+        )
+    except ValueError as err:
+        return 400, {"error": str(err)}
     page = max(int(query.get("page", "1")), 1)
-    start = (page - 1) * config.PAGE_SIZE
-    return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+    start = (page - 1) * per_page
+    return 200, [book_json(b) for b in books[start:start + per_page]]
+
+
+def list_authors(body, query):
+    return 200, [{"author": name, "books": count} for name, count in models.authors()]
 
 
 def create_book(body, query):
@@ -174,4 +210,5 @@ ROUTES = [
     ("POST", "/returns", create_return),
     ("POST", "/loans/renew", create_renew),
     ("GET", "/loans/overdue", list_overdue),
+    ("GET", "/authors", list_authors),
 ]
