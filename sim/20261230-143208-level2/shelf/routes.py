@@ -9,17 +9,20 @@ from shelf import config, models
 
 def book_json(book):
     rating, ratings = models.rating_stats(book.id)
-    return {
+    data = {
         "available": models.find_loan(book.id) is None,
         "id": book.id,
         "title": book.title,
         "author": book.author,
         "isbn": book.isbn,
+    }
+    data.update({
         "reference": book.reference,
         "tags": list(book.tags),
         "rating": rating,
         "ratings": ratings,
-    }
+    })
+    return data
 
 
 def member_json(member):
