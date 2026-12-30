@@ -12,6 +12,8 @@ def print_books(books, out):
             line += " (reference)"
         if models.find_loan(book.id) is not None:
             line += " (out)"
+        if book.damage:
+            line += " (damaged)"
         print(line, file=out)
 
 
@@ -93,6 +95,19 @@ def references_command(args, out):
     print_books(found, out)
     if not found:
         print("no reference books", file=out)
+def damaged_command(args, out):
+    print_books(models.damaged_books(), out)
+    if not models.damaged_books():
+        print("no damaged books", file=out)
+
+
+def repair_command(args, out):
+    try:
+        book = models.repair(int(args[0]) if args and args[0].isdigit() else None)
+    except (LookupError, ValueError) as err:
+        print(err.args[0], file=out)
+        return 1
+    print("repaired book %d" % book.id, file=out)
 
 
 # The command table: name -> (function, help).
@@ -107,6 +122,8 @@ COMMANDS = {
     "references": (references_command, "list the books that stay in the library"),
     "search": (search_command, "find books: search WORDS"),
     "authors": (authors_command, "list the authors"),
+    "damaged": (damaged_command, "list the damaged books"),
+    "repair": (repair_command, "mark a book as repaired: repair ID"),
 }
 
 
