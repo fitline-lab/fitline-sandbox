@@ -22,6 +22,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /books/repair`: repair a damaged book.
 - `GET /isbn`: find a book by ISBN.
 - `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to 5.
+- `POST /books/update`: change a book's `title`, `author` and/or `tags` (`{"id"}` and any of them).
+- `POST /books/remove`: remove a book (`{"id"}`); a lent book stays. Its id is never given again.
+- `GET /books/removed`: the removed books, the latest removed first (the latest `config.KEEP_REMOVED` are kept).
 - `GET /books/top`: the best rated books.
 - `GET /members`: the members.
 - `POST /members`: add a member.
@@ -61,6 +64,8 @@ Run `python3 -m shelf.cli <command>`.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
 - `rate BOOK_ID STARS`: rate a book from 1 to 5 stars.
+- `remove-book ID`: remove a book from the library (a lent book stays).
+- `rename-book ID TITLE...`: change the title of a book.
 - `top`: list the best rated books.
 - `email MEMBER_ID ADDRESS`: set a member email address.
 - `reference ID`: make a book stay in the library.
