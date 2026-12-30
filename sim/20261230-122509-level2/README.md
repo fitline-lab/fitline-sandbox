@@ -18,6 +18,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
+- `GET /holds?book_id=N`: the queue of holds on a book.
+- `POST /holds`: put a hold on a book that is out.
+- `POST /holds/cancel`: cancel a hold.
 
 ## Commands
 
@@ -32,6 +35,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
+- `holds BOOK_ID`: list the holds on a book.
+- `hold BOOK_ID MEMBER_ID`: put a hold on a book.
 
 ## Tests
 
