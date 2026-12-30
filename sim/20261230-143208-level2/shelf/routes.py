@@ -14,6 +14,7 @@ def book_json(book):
         "title": book.title,
         "author": book.author,
         "isbn": book.isbn,
+        "tags": list(book.tags),
     }
     rating, count = models.rating_stats(book.id)
     data["rating"] = rating
@@ -90,6 +91,8 @@ def list_books(body, query):
             books = kept
     except ValueError as err:
         return 400, {"error": str(err)}
+    if query.get("tag"):
+        books = [b for b in books if models.has_tag(b, query["tag"])]
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * per_page
     return 200, [book_json(b) for b in books[start:start + per_page]]
@@ -102,7 +105,9 @@ def list_authors(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
+        book = models.add_book(
+            body.get("title"), body.get("author"), body.get("isbn"), body.get("tags", [])
+        )
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
@@ -121,6 +126,10 @@ def rate_book(body, query):
 
 def top_books(body, query):
     return 200, [book_json(b) for b in models.top_books()]
+
+
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": count} for tag, count in models.tag_counts()]
 
 
 def find_book_by_isbn(body, query):
@@ -223,6 +232,7 @@ ROUTES = [
     ("POST", "/books", create_book),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", top_books),
+    ("GET", "/tags", list_tags),
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
