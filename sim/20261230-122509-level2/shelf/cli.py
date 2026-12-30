@@ -360,6 +360,25 @@ def renew_command(args, out):
     print("due %s" % loan.due, file=out)
 
 
+def history_command(args, out):
+    if not args:
+        print("member id is needed", file=out)
+        return 1
+    member_id = parse_id(args[0])
+    if member_id is None or models.find_member(member_id) is None:
+        print("no such member", file=out)
+        return 1
+    for entry in models.history(member_id=member_id):
+        end = "still out" if entry.returned is None else "returned %s" % entry.returned
+        print("%s  book %d  %s" % (entry.lent, entry.book_id, end), file=out)
+
+
+def stats_command(args, out):
+    print("books %d  members %d  loans %d  returns %d"
+          % (len(models.BOOKS), len(models.MEMBERS), len(models.LOANS), models.count_returns()),
+          file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books: books [--sort title|author] [--available] [--tag WORD]"),
@@ -391,6 +410,8 @@ COMMANDS = {
     "hold": (hold_command, "put a hold on a book: hold BOOK_ID MEMBER_ID"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
     "renew": (renew_command, "renew a loan, moving its due day on: renew BOOK_ID"),
+    "history": (history_command, "list the loans of a member, latest first: history MEMBER_ID"),
+    "stats": (stats_command, "show the library numbers: stats"),
 }
 
 
