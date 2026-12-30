@@ -83,6 +83,7 @@ def set_reference(book_id, reference=True):
 class Member:
     id: int
     name: str
+    suspended: bool = False
 
 
 MEMBERS = []
@@ -105,6 +106,14 @@ def find_member(member_id):
     return next((m for m in MEMBERS if m.id == member_id), None)
 
 
+def suspend(member_id, flag=True):
+    """Set a member's suspension and return the member, or None."""
+    member = find_member(member_id)
+    if member is not None:
+        member.suspended = flag
+    return member
+
+
 @dataclass
 class Loan:
     book_id: int
@@ -118,6 +127,11 @@ STORES.append(LOANS)
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
     return next((l for l in LOANS if l.book_id == book_id), None)
+
+
+def loan_count(member_id):
+    """How many books the member has out now."""
+    return sum(1 for l in LOANS if l.member_id == member_id)
 
 
 def lend(book_id, member_id):
