@@ -136,6 +136,7 @@ class Member:
     name: str
     email: str = None
     suspended: bool = False
+    owes: int = 0  # money owed, in cents
 
 
 MEMBERS = []
@@ -348,6 +349,33 @@ def holds_on(book_id):
 def count_holds(member_id):
     """How many holds the member has now."""
     return sum(1 for h in HOLDS if h.member_id == member_id)
+
+
+def fine_for(due, returned):
+    """The fine in cents for a book due on the day due (YYYY-MM-DD) and returned
+    on the day returned (a date): FINE_PER_DAY for each day after the due day,
+    at most MAX_FINE. 0 when it is not late."""
+    days = (returned - date.fromisoformat(due)).days
+    if days <= 0:
+        return 0
+    return min(days * config.FINE_PER_DAY, config.MAX_FINE)
+
+
+def members_owing():
+    """The members who owe more than 0, the most owed first, equal ones by id."""
+    owing = [m for m in MEMBERS if m.owes > 0]
+    return sorted(owing, key=lambda m: (-m.owes, m.id))
+
+
+def take_payment(member, amount):
+    """Take amount cents off what the member owes. Raise ValueError when the
+    amount is not a whole number of 1 or more, or is more than is owed."""
+    if type(amount) is not int or amount < 1:
+        raise ValueError("amount must be a whole number above 0")
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= amount
+    return member
 
 
 def find_hold(book_id, member_id):
