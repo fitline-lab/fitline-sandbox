@@ -273,6 +273,25 @@ def clear_log_command(args, out):
     print("cleared %d entries" % models.clear_log(), file=out)
 
 
+def history_command(args, out):
+    if not args:
+        print("usage: history MEMBER_ID", file=out)
+        return 2
+    member_id = int(args[0]) if args[0].isdigit() else None
+    if models.find_member(member_id) is None:
+        print("no such member", file=out)
+        return 1
+    for loan in models.history(member_id=member_id):
+        state = "returned %s" % loan.returned if loan.returned else "still out"
+        print("%s  book %d  %s" % (loan.lent, loan.book_id, state), file=out)
+
+
+def stats_command(args, out):
+    print("books %d  members %d  loans %d  returns %d"
+          % (len(models.BOOKS), len(models.MEMBERS), len(models.LOANS), models.returns_count()),
+          file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books: books [--sort title|author] [--available]"),
@@ -288,6 +307,8 @@ COMMANDS = {
     "authors": (authors_command, "list the authors and their number of books"),
     "log": (log_command, "show the log, newest first: log [books|members|loans]"),
     "clear-log": (clear_log_command, "empty the log"),
+    "history": (history_command, "show a member's loans, latest first: history MEMBER_ID"),
+    "stats": (stats_command, "show the numbers of books, members, loans and returns"),
     "loans": (loans_command, "list the books that are out"),
     "add-book": (
         add_book_command,
