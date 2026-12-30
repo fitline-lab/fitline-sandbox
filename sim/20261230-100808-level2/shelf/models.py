@@ -20,6 +20,7 @@ class Book:
     id: int
     title: str
     author: str
+    tags: tuple = ()
     isbn: str = None
     reference: bool = False
     damage: str = None
@@ -29,16 +30,44 @@ BOOKS = []
 STORES.append(BOOKS)
 
 
-def add_book(title, author):
+def add_book(title, author, tags=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
+    tags = clean_tags(tags)
     book = Book(len(BOOKS) + 1, title, author)
+    book.tags = tags
     BOOKS.append(book)
     note("books", "added book %d" % book.id)
     return book
+
+
+def clean_tags(tags):
+    """The tags as they are kept: lower case, each one once."""
+    if tags is None:
+        return []
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    kept = []
+    for tag in (t.strip().lower() for t in tags):
+        if len(tag.split()) != 1 or len(tag) > config.MAX_TAG_LENGTH:
+            raise ValueError("tags must be a list of words")
+        if tag not in kept:
+            kept.append(tag)
+    if len(kept) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return kept
+
+
+def tag_counts():
+    """(tag, number of books), the most used first, then by name."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
 def find_book(book_id):
@@ -129,6 +158,8 @@ class Member:
     id: int
     name: str
     owes: int = 0
+    email: str = None
+    suspended: bool = False
 
 
 MEMBERS = []
@@ -150,6 +181,65 @@ def add_member(name):
 def find_member(member_id):
     """The member with this id, or None."""
     return next((m for m in MEMBERS if m.id == member_id), None)
+
+
+def clean_email(email, member=None):
+    """The address as it is kept: lower case, and of one member only."""
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    name, at, host = email.partition("@")
+    if not (name and at and host) or "@" in host or len(email.split()) != 1 or len(email) > config.MAX_EMAIL_LENGTH:
+        raise ValueError("that is not an email address")
+    if any(m.email == email and m is not member for m in MEMBERS):
+        raise ValueError("the email is taken")
+    return email
+def loans_of(member_id):
+    """How many books the member has now."""
+    return sum(1 for loan in LOANS if loan.member_id == member_id)
+
+
+HOLDS = []  # (book_id, member_id), the oldest first
+STORES.append(HOLDS)
+
+
+def holders(book_id):
+    """The members who wait for the book, the first first."""
+    return [member for book, member in HOLDS if book == book_id]
+
+
+def next_holder(book_id):
+    return next(iter(holders(book_id)), None)
+
+
+def place_hold(book_id, member_id):
+    """Put the member in the book's queue; return the position, from 1."""
+    if find_book(book_id) is None:
+        raise LookupError("no such book")
+    member = find_member(member_id)
+    if member is None:
+        raise LookupError("no such member")
+    loan = find_loan(book_id)
+    if loan is None and not holders(book_id):
+        raise ValueError("the book is available")
+    if loan is not None and loan.member_id == member_id:
+        raise ValueError("the member has the book")
+    if member_id in holders(book_id):
+        raise ValueError("already on hold")
+    if member.suspended:
+        raise ValueError("the member is suspended")
+    if sum(1 for _, m in HOLDS if m == member_id) >= config.MAX_HOLDS:
+        raise ValueError("the member has too many holds")
+    HOLDS.append((book_id, member_id))
+    return len(holders(book_id))
+
+
+def drop_hold(book_id, member_id):
+    """Remove a hold; say whether there was one."""
+    if (book_id, member_id) not in HOLDS:
+        return False
+    HOLDS.remove((book_id, member_id))
+    return True
 
 
 @dataclass
@@ -174,6 +264,39 @@ def date_loan(loan, day):
 def overdue(day):
     """The loans that were due before day, the oldest first."""
     return sorted((l for l in LOANS if l.due < day), key=lambda l: l.due)
+
+
+HISTORY = []  # [loan, the day it came back or None], the oldest first
+STORES.append(HISTORY)
+
+
+def note_loan(loan):
+    HISTORY.append([loan, None])
+
+
+def note_return(loan, day):
+    for record in HISTORY:
+        if record[0] is loan:
+            record[1] = day
+
+
+def history(member_id=None, book_id=None):
+    """The records of a member, a book or everybody, the newest first."""
+    found = [r for r in reversed(HISTORY)
+             if member_id in (None, r[0].member_id) and book_id in (None, r[0].book_id)]
+    return found[:config.HISTORY_LIMIT]
+
+
+def popular():
+    """(book, times lent) of the books lent most."""
+    counts = [(b, sum(1 for loan, _ in HISTORY if loan.book_id == b.id)) for b in BOOKS]
+    counts = sorted((c for c in counts if c[1]), key=lambda c: (-c[1], c[0].id))
+    return counts[:config.POPULAR_COUNT]
+
+
+def stats():
+    return {"books": len(BOOKS), "members": len(MEMBERS), "loans": len(LOANS),
+            "returns": sum(1 for _, back in HISTORY if back is not None)}
 
 
 def find_loan(book_id):
