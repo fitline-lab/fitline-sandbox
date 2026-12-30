@@ -43,6 +43,8 @@ def tags_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.email:
+            line += " <%s>" % member.email
         print(line, file=out)
 
 
@@ -92,11 +94,23 @@ def authors_command(args, out):
 
 
 def add_member_command(args, out):
+    args, email = list(args), None
+    if "--email" in args:
+        at = args.index("--email")
+        email = args[at + 1]
+        del args[at:at + 2]
+    if email is not None:
+        try:
+            email = models.clean_email(email)
+        except ValueError as err:
+            print("not added: %s" % err, file=out)
+            return 1
     try:
         member = models.add_member(" ".join(args))
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
+    member.email = email
     print("added member %d" % member.id, file=out)
 
 
@@ -114,6 +128,17 @@ def top_command(args, out):
     print_books(models.top_books(), out)
     if not models.top_books():
         print("no rated books", file=out)
+def email_command(args, out):
+    who = models.find_member(int(args[0]) if args and args[0].isdigit() else None)
+    if who is None:
+        print("no such member", file=out)
+        return 1
+    try:
+        who.email = models.clean_email(args[1] if len(args) > 1 else None, who)
+    except ValueError as err:
+        print(err, file=out)
+        return 1
+    print("member %d has email %s" % (who.id, who.email), file=out)
 def isbn_command(args, out):
     book = models.find_isbn(models.plain_isbn(" ".join(args)))
     if book is None:
@@ -168,6 +193,7 @@ COMMANDS = {
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
     "top": (top_command, "list the best rated books"),
+    "email": (email_command, "set a member's address: email MEMBER_ID ADDRESS"),
     "tags": (tags_command, "list the tags"),
     "isbn": (isbn_command, "find a book by its ISBN: isbn NUMBER"),
     "reference": (reference_command, "keep a book in the library: reference ID"),
