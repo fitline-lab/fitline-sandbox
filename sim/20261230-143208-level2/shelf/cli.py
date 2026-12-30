@@ -5,10 +5,16 @@ import sys
 from shelf import models
 
 
+def book_line(book):
+    line = "%d  %s, by %s" % (book.id, book.title, book.author)
+    if book.reference:
+        line += " (reference)"
+    return line
+
+
 def print_books(books, out):
     for book in books:
-        line = "%d  %s, by %s" % (book.id, book.title, book.author)
-        print(line, file=out)
+        print(book_line(book), file=out)
 
 
 def books_command(args, out):
@@ -27,11 +33,52 @@ def loans_command(args, out):
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
 
 
+def references_command(args, out):
+    books = [book for book in models.BOOKS if book.reference]
+    if not books:
+        print("no reference books", file=out)
+        return
+    print_books(books, out)
+
+
+def reference_command(args, out):
+    try:
+        book_id = int(args[0]) if args else None
+        book = models.set_reference(book_id, True)
+    except ValueError as err:
+        message = "no such book" if args and args[0] else str(err)
+        print(message, file=out)
+        return 1
+    except TypeError as err:
+        print(str(err), file=out)
+        return 1
+    print("book %d stays in the library" % book.id, file=out)
+
+
+def unreference_command(args, out):
+    try:
+        book_id = int(args[0]) if args else None
+        book = models.set_reference(book_id, False)
+    except ValueError as err:
+        message = "no such book" if args and args[0] else str(err)
+        print(message, file=out)
+        return 1
+    except TypeError as err:
+        print(str(err), file=out)
+        return 1
+    print("book %d can be lent" % book.id, file=out)
+
+
 def add_book_command(args, out):
     words = list(args)
+    isbn = None
+    if "--isbn" in words:
+        index = words.index("--isbn")
+        isbn = words[index + 1] if index + 1 < len(words) else None
+        del words[index:index + 2]
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author)
+        book = models.add_book(title, author, isbn)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -52,8 +99,11 @@ COMMANDS = {
     "books": (books_command, "list the books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
+    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "reference": (reference_command, "make a book reference: reference ID"),
+    "unreference": (unreference_command, "make a book lendable: unreference ID"),
+    "references": (references_command, "list the reference books"),
 }
 
 
