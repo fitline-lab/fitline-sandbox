@@ -8,7 +8,12 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, a page at a time. `?min_rating=N` gives only the books rated N or more.
+- `GET /books`: the books, a page at a time. Query values, which combine:
+  `q=TEXT` (title or author contains TEXT), `sort=title|author`,
+  `available=yes|no`, `per_page=N` (1 to 50), `page=N`, `reference=yes|no`,
+  `tag=WORD`, `min_rating=N` (only the books rated N or more). Paging counts
+  only the books left after the filters.
+- `GET /authors`: the authors and their book counts.
 - `GET /books/damaged`: the damaged books.
 - `POST /books`: add a book, with an optional `"tags"` list of words.
 - `GET /books?tag=WORD`: the books with that tag, ignoring case.
@@ -42,7 +47,11 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books. `books --tag WORD` lists only the books with that tag.
+- `books`: list the books. `--sort title|author` sorts them, `--available`
+  lists only the books that are not lent, `--tag WORD` lists only the books
+  with that tag. A lent book ends with ` (out)`.
+- `search WORDS...`: find the books whose title or author contains the words.
+- `authors`: list the authors and their book counts.
 - `damaged`: list damaged books.
 - `repair ID`: repair a book.
 - `members`: list the members.

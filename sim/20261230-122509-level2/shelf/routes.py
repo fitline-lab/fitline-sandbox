@@ -13,6 +13,7 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "available": not models.is_out(book.id),
         "isbn": book.isbn,
         "reference": book.reference,
         "damage": book.damage,
@@ -57,7 +58,22 @@ def loan_json(loan):
 
 
 def list_books(body, query):
-    books = list(models.BOOKS)
+    text = query.get("q", "")
+    sort = query.get("sort")
+    if sort is not None and sort not in ("title", "author"):
+        return 400, {"error": "sort must be title or author"}
+    available = None
+    if "available" in query:
+        if query["available"] not in ("yes", "no"):
+            return 400, {"error": "available must be yes or no"}
+        available = query["available"] == "yes"
+    size = config.PAGE_SIZE
+    if "per_page" in query:
+        value = query["per_page"]
+        if not value.isdigit() or not 1 <= int(value) <= config.MAX_PAGE_SIZE:
+            return 400, {"error": "per_page must be a number from 1 to %d" % config.MAX_PAGE_SIZE}
+        size = int(value)
+    books = models.search_books(text, sort, available)
     reference = query.get("reference")
     if reference == "yes":
         books = [book for book in books if book.reference]
@@ -74,8 +90,12 @@ def list_books(body, query):
             return 400, {"error": stars_message("min_rating")}
         books = [b for rating, b in rated_books() if rating >= minimum and b in books]
     page = max(int(query.get("page", "1")), 1)
-    start = (page - 1) * config.PAGE_SIZE
-    return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+    start = (page - 1) * size
+    return 200, [book_json(b) for b in books[start:start + size]]
+
+
+def list_authors(body, query):
+    return 200, [{"author": name, "books": count} for name, count in models.authors()]
 
 
 def parse_stars(text):
@@ -438,6 +458,7 @@ ROUTES = [
     ("GET", "/books", list_books),
     ("GET", "/books/damaged", list_damaged),
     ("POST", "/books", create_book),
+    ("GET", "/authors", list_authors),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", top_books),
     ("GET", "/tags", list_tags),

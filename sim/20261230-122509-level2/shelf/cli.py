@@ -8,6 +8,8 @@ from shelf import models, routes, server
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if models.is_out(book.id):
+            line += " (out)"
         if book.reference:
             line += " (reference)"
         if book.damage is not None:
@@ -67,11 +69,40 @@ def top_command(args, out):
 
 def books_command(args, out):
     words, tags = split_tag_options(args)
-    if words or tags is None or len(tags) > 1:
-        print("usage: books [--tag WORD]", file=out)
+    if tags is None or len(tags) > 1:
+        print("usage: books [--sort title|author] [--available] [--tag WORD]", file=out)
         return 2
-    books = models.books_with_tag(tags[0]) if tags else list(models.BOOKS)
+    sort, available = None, None
+    words = list(words)
+    while words:
+        word = words.pop(0)
+        if word == "--available":
+            available = True
+        elif word == "--sort" and words:
+            sort = words.pop(0)
+        else:
+            print("unknown option: %s" % word, file=out)
+            return 2
+    if sort is not None and sort not in ("title", "author"):
+        print("sort must be title or author", file=out)
+        return 1
+    books = models.search_books(sort=sort, available=available)
+    if tags:
+        tagged = {b.id for b in models.books_with_tag(tags[0])}
+        books = [b for b in books if b.id in tagged]
     print_books(books, out)
+
+
+def search_command(args, out):
+    books = models.search_books(" ".join(args))
+    if not books:
+        print("no books found", file=out)
+    print_books(books, out)
+
+
+def authors_command(args, out):
+    for name, count in models.authors():
+        print("%s  %d" % (name, count), file=out)
 
 
 def tags_command(args, out):
@@ -372,7 +403,9 @@ def stats_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books, or those with a tag: books [--tag WORD]"),
+    "books": (books_command, "list the books: books [--sort title|author] [--available] [--tag WORD]"),
+    "search": (search_command, "find books by title or author: search WORDS..."),
+    "authors": (authors_command, "list the authors and their book counts"),
     "references": (references_command, "list the reference books"),
     "damaged": (damaged_command, "list damaged books"),
     "repair": (repair_command, "repair a book: repair ID"),

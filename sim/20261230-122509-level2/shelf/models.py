@@ -272,6 +272,48 @@ def give_back(book_id, returned=None):
     return loan
 
 
+def is_out(book_id):
+    """True when the book is lent to a member now."""
+    return find_loan(book_id) is not None
+
+
+def search_books(text="", sort=None, available=None):
+    """The books whose title or author contains text (ignoring case).
+
+    sort is "title", "author" or None (by id). available is True for books
+    that are not lent, False for lent ones, None for both.
+    """
+    needle = text.lower()
+    found = [
+        b for b in BOOKS
+        if needle in b.title.lower() or needle in b.author.lower()
+    ]
+    if available is not None:
+        found = [b for b in found if is_out(b.id) != available]
+    if sort == "title":
+        found.sort(key=lambda b: (b.title.lower(), b.id))
+    elif sort == "author":
+        found.sort(key=lambda b: (b.author.lower(), b.id))
+    else:
+        found.sort(key=lambda b: b.id)
+    return found
+
+
+def authors():
+    """The authors and their book counts, by name ignoring case.
+
+    Returns a list of (author, count). An author's name is the spelling of
+    the first book that has it.
+    """
+    names = {}
+    counts = {}
+    for book in BOOKS:
+        key = book.author.lower()
+        names.setdefault(key, book.author)
+        counts[key] = counts.get(key, 0) + 1
+    return [(names[key], counts[key]) for key in sorted(names)]
+
+
 def history(member_id=None, book_id=None):
     """The loans made, the latest first, at most HISTORY_LIMIT of them.
 
