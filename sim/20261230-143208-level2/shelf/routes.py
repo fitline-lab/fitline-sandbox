@@ -33,6 +33,9 @@ def loan_json(loan):
     return {
         "book_id": loan.book_id,
         "member_id": loan.member_id,
+        "lent": loan.lent,
+        "due": loan.due,
+        "renewals": loan.renewals,
     }
 
 
@@ -78,6 +81,22 @@ def list_books(body, query):
 
 def list_authors(body, query):
     return 200, [{"author": name, "books": count} for name, count in models.authors()]
+
+
+def log_json(entry):
+    return {"number": entry.number, "what": entry.what}
+
+
+def list_log(body, query):
+    try:
+        entries = models.log_entries(query.get("kind"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, [log_json(e) for e in entries]
+
+
+def clear_log(body, query):
+    return 200, {"cleared": models.clear_log()}
 
 
 def create_book(body, query):
@@ -155,6 +174,14 @@ def create_loan(body, query):
     member = models.find_member(member_id)
     if member is None:
         return 404, {"error": "no such member"}
+    on = body.get("on")
+    if on is None:
+        on = models.today()
+    else:
+        try:
+            on = models.parse_date(on)
+        except ValueError as err:
+            return 400, {"error": str(err)}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
     if member.suspended:
@@ -164,7 +191,7 @@ def create_loan(body, query):
     book = models.find_book(book_id)
     if book.damage is not None:
         return 409, {"error": "the book is damaged"}
-    loan = models.lend(book_id, member_id)
+    loan = models.lend(book_id, member_id, on)
     return 201, loan_json(loan)
 
 
@@ -214,6 +241,32 @@ def list_damaged(body, query):
     return 200, [book_json(b) for b in models.BOOKS if b.damage is not None]
 
 
+def create_renew(body, query):
+    body = body or {}
+    book_id = body.get("book_id")
+    if book_id is None:
+        return 400, {"error": "book_id is needed"}
+    if models.find_loan(book_id) is None:
+        return 404, {"error": "the book is not out"}
+    try:
+        loan = models.renew(book_id)
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, loan_json(loan)
+
+
+def list_overdue(body, query):
+    on = query.get("on")
+    try:
+        on = models.today() if on is None else models.parse_date(on)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    answer = []
+    for loan, days_late in models.overdue(on):
+        answer.append(dict(loan_json(loan), days_late=days_late))
+    return 200, answer
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
@@ -222,6 +275,8 @@ ROUTES = [
     ("POST", "/books/repair", repair_book),
     ("GET", "/tags", list_tags),
     ("GET", "/isbn", find_book_by_isbn),
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
     ("POST", "/members/email", set_member_email),
@@ -229,5 +284,7 @@ ROUTES = [
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("POST", "/loans/renew", create_renew),
+    ("GET", "/loans/overdue", list_overdue),
     ("GET", "/authors", list_authors),
 ]

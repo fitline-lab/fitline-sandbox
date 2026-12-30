@@ -3,6 +3,7 @@
 # Server
 HOST = "127.0.0.1"
 PORT = 8080
+LOG_LIMIT = 100  # entries kept in the log, the newest ones
 
 # Books
 PAGE_SIZE = 20
@@ -18,4 +19,6 @@ MAX_NAME_LENGTH = 100
 MAX_EMAIL_LENGTH = 100
 
 # Loans
+LOAN_DAYS = 14
+MAX_RENEWALS = 2
 MAX_LOANS = 3  # books one member may have out at once
