@@ -129,6 +129,7 @@ def author_counts():
 class Member:
     id: int
     name: str
+    email: str = None
 
 
 MEMBERS = []
@@ -150,6 +151,19 @@ def add_member(name):
 def find_member(member_id):
     """The member with this id, or None."""
     return next((m for m in MEMBERS if m.id == member_id), None)
+
+
+def clean_email(email, member=None):
+    """The address as it is kept: lower case, and of one member only."""
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    name, at, host = email.partition("@")
+    if not (name and at and host) or "@" in host or len(email.split()) != 1 or len(email) > config.MAX_EMAIL_LENGTH:
+        raise ValueError("that is not an email address")
+    if any(m.email == email and m is not member for m in MEMBERS):
+        raise ValueError("the email is taken")
+    return email
 
 
 @dataclass
