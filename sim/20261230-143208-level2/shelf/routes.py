@@ -146,6 +146,12 @@ def set_book_reference(body, query):
     return 200, book_json(book)
 def list_members(body, query):
     members = list(models.MEMBERS)
+    if "email" in query:
+        try:
+            member = models.find_member_by_email(query["email"])
+        except ValueError:
+            member = None
+        members = [member] if member is not None else []
     if query.get("suspended") == "yes":
         members = [member for member in members if member.suspended]
     if "email" in query:
@@ -272,6 +278,7 @@ ROUTES = [
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
+    ("POST", "/members/email", set_member_email),
     ("POST", "/members/suspend", suspend_member),
     ("POST", "/members/email", set_member_email),
     ("POST", "/loans/renew", create_renew),

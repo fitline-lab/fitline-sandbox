@@ -88,10 +88,10 @@ def authors_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if getattr(member, "suspended", False):
+            line += " (suspended)"
         if member.email:
             line += " <%s>" % member.email
-        if member.suspended:
-            line += " (suspended)"
         print(line, file=out)
 
 

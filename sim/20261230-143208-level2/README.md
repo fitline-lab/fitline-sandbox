@@ -19,7 +19,6 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
-- `POST /members/suspend`: suspend or unsuspend a member.
 - `POST /members/email`: set a member email address.
 - `POST /members/suspend`: suspend a member (`suspended` false lifts it).
 - `GET /loans`: the books that are out.
