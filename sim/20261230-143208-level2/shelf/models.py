@@ -8,10 +8,16 @@ from shelf import config
 STORES = []
 
 
+# The last id given to a book. It only goes up, so a removed book's id is never given again.
+_last_book_id = 0
+
+
 def reset():
-    """Empty every store. Tests call this first."""
+    """Empty every store and start book ids from 1 again. Tests call this first."""
+    global _last_book_id
     for store in STORES:
         store.clear()
+    _last_book_id = 0
 
 
 @dataclass
@@ -65,9 +71,64 @@ def add_book(title, author, isbn=None, tags=()):
         if any(book.isbn == isbn for book in BOOKS):
             raise ValueError("the isbn is taken")
     kept = normalize_tags(tags)
-    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=kept)
+    global _last_book_id
+    _last_book_id += 1
+    book = Book(_last_book_id, title, author, isbn=isbn, tags=kept)
     BOOKS.append(book)
     return book
+
+
+def update_book(book_id, changes):
+    """Change the given fields of a book and return it.
+
+    changes: a dict with some of "title", "author", "tags"; the others stay as they are.
+    Return None when there is no such book. Raise ValueError, and change nothing,
+    when there is nothing to change or a value is bad.
+    """
+    book = find_book(book_id)
+    if book is None:
+        return None
+    if not changes:
+        raise ValueError("nothing to change")
+    title = changes.get("title", book.title)
+    author = changes.get("author", book.author)
+    if not isinstance(title, str) or not isinstance(author, str) or not title or not author:
+        raise ValueError("title and author are needed")
+    if len(title) > config.MAX_TITLE_LENGTH:
+        raise ValueError("the title is too long")
+    tags = normalize_tags(changes["tags"]) if "tags" in changes else None
+    book.title = title
+    book.author = author
+    if tags is not None:
+        book.tags = tags
+    return book
+
+
+# The books taken off the shelf, oldest first. Only the latest config.KEEP_REMOVED are kept.
+REMOVED_BOOKS = []
+STORES.append(REMOVED_BOOKS)
+
+
+def remove_book(book_id):
+    """Take a book off the shelf, keep it as removed, and return it.
+
+    Return None when there is no such book. Raise ValueError when the book is out.
+    """
+    book = find_book(book_id)
+    if book is None:
+        return None
+    if find_loan(book.id) is not None:
+        raise ValueError("the book is out")
+    BOOKS.remove(book)
+    REMOVED_BOOKS.append(book)
+    del REMOVED_BOOKS[:max(0, len(REMOVED_BOOKS) - config.KEEP_REMOVED)]
+    return book
+
+
+def removed_books():
+    """The removed books that are kept, the latest removed first."""
+    kept = REMOVED_BOOKS[max(0, len(REMOVED_BOOKS) - config.KEEP_REMOVED):]
+    return list(reversed(kept))
 
 
 def has_tag(book, tag):
