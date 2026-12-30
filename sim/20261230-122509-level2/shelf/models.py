@@ -1,6 +1,7 @@
 """Data classes and the in-memory stores."""
 
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
 
 from shelf import config
 
@@ -94,3 +95,31 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+@dataclass
+class Rating:
+    book_id: int
+    stars: int
+
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def add_rating(book_id, stars):
+    """Record one rating of a book and return it."""
+    rating = Rating(book_id, stars)
+    RATINGS.append(rating)
+    return rating
+
+
+def book_rating(book_id):
+    """The average stars of a book rounded to one decimal (None without
+    ratings), and how many ratings the book got."""
+    stars = [r.stars for r in RATINGS if r.book_id == book_id]
+    if not stars:
+        return None, 0
+    average = Decimal(sum(stars)) / Decimal(len(stars))
+    rounded = average.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+    return float(rounded), len(stars)

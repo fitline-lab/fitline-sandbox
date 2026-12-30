@@ -2,17 +2,49 @@
 
 import sys
 
-from shelf import models
+from shelf import models, routes
 
 
 def print_books(books, out):
+    """Print book objects (as routes.book_json gives them), one line each."""
     for book in books:
-        line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        line = "%d  %s, by %s" % (book["id"], book["title"], book["author"])
+        if book["rating"] is not None:
+            line += " *%.1f" % book["rating"]
         print(line, file=out)
 
 
 def books_command(args, out):
-    books = list(models.BOOKS)
+    books = [routes.book_json(b) for b in models.BOOKS]
+    print_books(books, out)
+
+
+def rate_command(args, out):
+    if len(args) != 2:
+        print("usage: rate BOOK_ID STARS", file=out)
+        return 2
+    # Text that is not a number goes on as it is, and the route refuses it.
+    book_id, stars = args
+    try:
+        book_id = int(book_id)
+    except ValueError:
+        pass
+    try:
+        stars = int(stars)
+    except ValueError:
+        pass
+    status, data = routes.rate_book({"id": book_id, "stars": stars}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("book %d rated %.1f" % (data["id"], data["rating"]), file=out)
+
+
+def top_command(args, out):
+    _, books = routes.top_books(None, {})
+    if not books:
+        print("no rated books", file=out)
+        return
     print_books(books, out)
 
 
@@ -54,6 +86,8 @@ COMMANDS = {
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "rate": (rate_command, "rate a book from 1 to 5 stars: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
 }
 
 
