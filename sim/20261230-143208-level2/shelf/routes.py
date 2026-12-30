@@ -208,11 +208,52 @@ def create_return(body, query):
     book_id = body.get("book_id")
     if book_id is None:
         return 400, {"error": "book_id is needed"}
+    on = body.get("on")
+    if on is not None:
+        try:
+            on = models.parse_date(on)
+        except ValueError as err:
+            return 400, {"error": str(err)}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
-    loan = models.give_back(book_id)
+    loan = models.give_back(book_id, on)
     answer = loan_json(loan)
     return 200, answer
+
+
+def history_json(loan):
+    return {
+        "book_id": loan.book_id,
+        "member_id": loan.member_id,
+        "lent": loan.lent,
+        "returned": loan.returned or None,
+    }
+
+
+def list_history(body, query):
+    filters = {}
+    for name in ("member_id", "book_id"):
+        if name in query:
+            try:
+                filters[name] = int(query[name])
+            except ValueError:
+                return 200, []  # no id is not a number, so no loan has it
+    loans = models.history(**filters)
+    return 200, [history_json(l) for l in loans]
+
+
+def stats(body, query):
+    popular = [
+        {"book_id": book.id, "title": book.title, "loans": count}
+        for book, count in models.popular_books()
+    ]
+    return 200, {
+        "books": len(models.BOOKS),
+        "members": len(models.MEMBERS),
+        "loans": len(models.LOANS),
+        "returns": models.returns_count(),
+        "popular": popular,
+    }
 
 
 def create_renew(body, query):
@@ -259,4 +300,6 @@ ROUTES = [
     ("POST", "/loans/renew", create_renew),
     ("GET", "/loans/overdue", list_overdue),
     ("GET", "/authors", list_authors),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", stats),
 ]

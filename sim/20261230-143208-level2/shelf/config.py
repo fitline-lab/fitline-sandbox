@@ -21,3 +21,5 @@ MAX_EMAIL_LENGTH = 100
 LOAN_DAYS = 14
 MAX_RENEWALS = 2
 MAX_LOANS = 3  # books one member may have out at once
+HISTORY_LIMIT = 50  # loans the history shows, the latest ones
+POPULAR_COUNT = 3  # books the stats list as popular
