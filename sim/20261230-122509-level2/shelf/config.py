@@ -13,3 +13,5 @@ ISBN_LENGTHS = (10, 13)
 MAX_NAME_LENGTH = 100
 
 # Loans
+# A member may have this many books out at once.
+MAX_LOANS = 3
