@@ -19,7 +19,7 @@ def books_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
-        if member.suspended:
+        if getattr(member, "suspended", False):
             line += " (suspended)"
         if member.email:
             line += " <%s>" % member.email
