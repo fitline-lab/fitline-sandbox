@@ -35,6 +35,7 @@ def add_book(title, author):
         raise ValueError("the title is too long")
     book = Book(len(BOOKS) + 1, title, author)
     BOOKS.append(book)
+    note("books", "added book %d" % book.id)
     return book
 
 
@@ -92,6 +93,7 @@ def add_member(name):
         raise ValueError("the name is too long")
     member = Member(len(MEMBERS) + 1, name)
     MEMBERS.append(member)
+    note("members", "added member %d" % member.id)
     return member
 
 
@@ -119,6 +121,7 @@ def lend(book_id, member_id):
     """Lend a book and return the loan."""
     loan = Loan(book_id, member_id)
     LOANS.append(loan)
+    note("loans", "lent book %d to member %d" % (book_id, member_id))
     return loan
 
 
@@ -126,6 +129,7 @@ def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    note("loans", "book %d came back" % book_id)
     return loan
 
 
@@ -149,3 +153,22 @@ def repair(book_id):
         raise ValueError("the book is not damaged")
     broken.damage = None
     return broken
+LOG = []  # (number, kind, what), the newest first
+STORES.append(LOG)
+LOG_NUMBER = []  # the highest number given
+STORES.append(LOG_NUMBER)
+
+
+def note(kind, what):
+    """Write one line in the library's log."""
+    number = LOG_NUMBER.pop() + 1 if LOG_NUMBER else 1
+    LOG_NUMBER.append(number)
+    LOG.insert(0, (number, kind, what))
+    del LOG[config.LOG_LIMIT:]
+
+
+def log_entries(kind=None):
+    """(number, what) of one kind, or of all, the newest first."""
+    if kind not in (None, "books", "members", "loans"):
+        raise ValueError("kind must be books, members or loans")
+    return [(number, what) for number, of, what in LOG if kind in (None, of)]

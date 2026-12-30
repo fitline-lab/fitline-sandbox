@@ -18,6 +18,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /books/reference`: keep a book in the library; `GET /books?reference=` filters.
 - `GET /authors`: the authors; `GET /books` takes `q`, `sort`, `available` and `per_page`.
 - `GET /books/damaged`, `POST /books/repair`: the damaged books, and their repair.
+- `GET /log`, `POST /log/clear`: the library's log.
 
 ## Commands
 
@@ -34,6 +35,8 @@ Run `python3 -m shelf.cli <command>`.
 - `authors`: list the authors.
 - `damaged`: list the damaged books.
 - `repair ID`: mark a book as repaired.
+- `log [KIND]`: what happened.
+- `clear-log`: empty the log.
 
 ## Tests
 
