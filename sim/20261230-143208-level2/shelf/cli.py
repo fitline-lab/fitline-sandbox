@@ -301,6 +301,33 @@ def email_command(args, out):
     print("member %d has email %s" % (member.id, member.email), file=out)
 
 
+def remove_book_command(args, out):
+    book_id = int(args[0]) if args and args[0].isdigit() else None
+    try:
+        book = models.remove_book(book_id)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print("removed book %d" % book.id, file=out)
+
+
+def rename_book_command(args, out):
+    book_id = int(args[0]) if args and args[0].isdigit() else None
+    title = " ".join(args[1:])
+    try:
+        book = models.update_book(book_id, {"title": title})
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print("renamed book %d" % book.id, file=out)
+
+
 def log_command(args, out):
     kind = args[0] if args else None
     try:
@@ -364,6 +391,11 @@ COMMANDS = {
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
+    "remove-book": (remove_book_command, "remove a book from the shelf: remove-book ID"),
+    "rename-book": (
+        rename_book_command,
+        "change a book's title: rename-book ID TITLE...",
+    ),
     "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
     "hold": (hold_command, "put a member on a book's hold queue: hold BOOK_ID MEMBER_ID"),
 }

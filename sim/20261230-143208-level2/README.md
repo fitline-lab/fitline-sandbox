@@ -18,6 +18,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /books/reference`: make a book reference-only or lendable.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
+- `POST /books/update`: change a book's `title`, `author` or `tags` (give the book `id` and at least one of them).
+- `POST /books/remove`: remove a book (not while it is out).
+- `GET /books/removed`: the removed books, the latest removed first.
 - `POST /members`: add a member.
 - `POST /members/email`: set a member email address.
 - `POST /members/suspend`: suspend a member (`suspended` false lifts it).
@@ -45,8 +48,10 @@ Run `python3 -m shelf.cli <command>`.
 - `tags`: list tags and counts.
 - `members`: list the members.
 - `loans`: list the books that are out.
-- `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
- - `isbn NUMBER`: find a book by ISBN.
+- `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]`: add a book.
+- `isbn NUMBER`: find a book by ISBN.
+- `remove-book ID`: remove a book (not while it is out).
+- `rename-book ID TITLE...`: change a book's title.
 - `add-member NAME`: add a member.
 - `reference ID`: make a book reference-only.
 - `unreference ID`: make a reference book lendable.

@@ -15,6 +15,7 @@ MAX_REFERENCE_BOOKS = 20
 ISBN_LENGTHS = (10, 13)
 MAX_TAG_LENGTH = 20
 MAX_TAGS = 5
+KEEP_REMOVED = 10  # removed books kept for GET /books/removed
 
 # Members
 MAX_NAME_LENGTH = 100
