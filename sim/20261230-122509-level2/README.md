@@ -22,6 +22,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /returns`: take a book back.
 - `GET /log`: show the library log, optionally filtered by kind.
 - `POST /log/clear`: clear the library log.
+- `GET /holds?book_id=N`: the queue of holds on a book.
+- `POST /holds`: put a hold on a book that is out.
+- `POST /holds/cancel`: cancel a hold.
 
 ## Commands
 
@@ -40,6 +43,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspended`: list the suspended members.
 - `log [KIND]`: show the library log.
 - `clear-log`: clear the library log.
+- `holds BOOK_ID`: list the holds on a book.
+- `hold BOOK_ID MEMBER_ID`: put a hold on a book.
 
 ## Tests
 
