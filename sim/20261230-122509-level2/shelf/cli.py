@@ -79,6 +79,8 @@ def members_command(args, out):
             line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
+        if member.owes > 0:
+            line += " owes %d" % member.owes
         print(line, file=out)
 
 
@@ -297,6 +299,26 @@ def renew_command(args, out):
     print("due %s" % loan.due, file=out)
 
 
+def fines_command(args, out):
+    owing = models.members_owing()
+    if not owing:
+        print("no fines", file=out)
+    for member in owing:
+        print("%d  %s  %d" % (member.id, member.name, member.owes), file=out)
+
+
+def pay_command(args, out):
+    if len(args) < 2:
+        print("member id and amount are needed", file=out)
+        return 1
+    body = {"member_id": parse_id(args[0]), "amount": parse_id(args[1])}
+    status, data = server.dispatch("POST", "/payments", body)
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("member %d owes %d" % (data["id"], data["owes"]), file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books, or those with a tag: books [--tag WORD]"),
@@ -324,6 +346,8 @@ COMMANDS = {
     "hold": (hold_command, "put a hold on a book: hold BOOK_ID MEMBER_ID"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
     "renew": (renew_command, "renew a loan, moving its due day on: renew BOOK_ID"),
+    "fines": (fines_command, "list the members who owe money, the most first"),
+    "pay": (pay_command, "take money off what a member owes: pay MEMBER_ID AMOUNT"),
 }
 
 
