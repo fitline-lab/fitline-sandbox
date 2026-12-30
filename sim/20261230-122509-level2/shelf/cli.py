@@ -8,6 +8,8 @@ from shelf import models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.reference:
+            line += " (reference)"
         print(line, file=out)
 
 
@@ -20,6 +22,14 @@ def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
         print(line, file=out)
+
+
+def references_command(args, out):
+    books = [book for book in models.BOOKS if book.reference]
+    if not books:
+        print("no reference books", file=out)
+    else:
+        print_books(books, out)
 
 
 def loans_command(args, out):
@@ -47,13 +57,37 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def change_reference_command(args, out, reference):
+    book_id = args[0] if args else None
+    from shelf import routes
+    status, result = routes.set_book_reference({"id": book_id, "reference": reference}, {})
+    if status != 200:
+        print(result["error"], file=out)
+        return 1
+    if reference:
+        print("book %s stays in the library" % book_id, file=out)
+    else:
+        print("book %s can be lent" % book_id, file=out)
+
+
+def reference_command(args, out):
+    return change_reference_command(args, out, True)
+
+
+def unreference_command(args, out):
+    return change_reference_command(args, out, False)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
+    "references": (references_command, "list the reference books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "reference": (reference_command, "make a book stay in the library: reference ID"),
+    "unreference": (unreference_command, "make a book lendable: unreference ID"),
 }
 
 
