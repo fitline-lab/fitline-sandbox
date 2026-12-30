@@ -23,3 +23,5 @@ MAX_HOLDS = 3
 # Loans
 # A member may have this many books out at once.
 MAX_LOANS = 3
+LOAN_DAYS = 14
+MAX_RENEWALS = 2
