@@ -9,26 +9,55 @@ A small home library: books, members and loans. See `SPEC.md`.
 ## HTTP
 
 - `GET /books`: the books, a page at a time. `?min_rating=N` gives only the books rated N or more.
-- `POST /books`: add a book.
+- `GET /books/damaged`: the damaged books.
+- `POST /books`: add a book, with an optional `"tags"` list of words.
+- `GET /books?tag=WORD`: the books with that tag, ignoring case.
+- `GET /tags`: the tags in use, each with the number of books that have it.
+- `POST /books/reference`: make a book a reference book or make it lendable.
+- `POST /books/repair`: repair a damaged book.
+- `GET /isbn`: find a book by ISBN.
 - `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to 5.
 - `GET /books/top`: the best rated books.
 - `GET /members`: the members.
 - `POST /members`: add a member.
+- `POST /members/email`: set a member email address.
+- `GET /members?suspended=yes`: only the suspended members.
+- `POST /members/suspend`: suspend a member (`{"id", "suspended"}`; `suspended` is true by default, false ends the suspension).
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
+- `GET /log`: show the library log, optionally filtered by kind.
+- `POST /log/clear`: clear the library log.
+- `GET /holds?book_id=N`: the queue of holds on a book.
+- `POST /holds`: put a hold on a book that is out.
+- `POST /holds/cancel`: cancel a hold.
 
 ## Commands
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books.
+- `books`: list the books. `books --tag WORD` lists only the books with that tag.
+- `damaged`: list damaged books.
+- `repair ID`: repair a book.
 - `members`: list the members.
 - `loans`: list the books that are out.
-- `add-book TITLE AUTHOR`: add a book.
+- `tags`: list the tags, each with the number of books that have it.
+- `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book. `--tag WORD` (repeatable) gives it a tag.
+- `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
 - `rate BOOK_ID STARS`: rate a book from 1 to 5 stars.
 - `top`: list the best rated books.
+- `email MEMBER_ID ADDRESS`: set a member email address.
+- `reference ID`: make a book stay in the library.
+- `unreference ID`: make a book lendable.
+- `references`: list the reference books.
+- `suspend ID`: suspend a member.
+- `unsuspend ID`: let a suspended member borrow again.
+- `suspended`: list the suspended members.
+- `log [KIND]`: show the library log.
+- `clear-log`: clear the library log.
+- `holds BOOK_ID`: list the holds on a book.
+- `hold BOOK_ID MEMBER_ID`: put a hold on a book.
 
 ## Tests
 
