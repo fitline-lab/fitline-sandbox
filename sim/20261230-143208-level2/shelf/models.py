@@ -56,6 +56,39 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+def find_books(text=None, sort=None, available=None):
+    """The books that fit the search, in order.
+
+    text: only books whose title or author contains it, ignoring case.
+    sort: "title" or "author", ignoring case, equal ones by id; None keeps id order.
+    available: True for the books that are not lent, False for the lent ones.
+    Raise ValueError for a bad sort.
+    """
+    if sort not in (None, "title", "author"):
+        raise ValueError("sort must be title or author")
+    books = list(BOOKS)
+    if text is not None:
+        needle = text.lower()
+        books = [b for b in books if needle in b.title.lower() or needle in b.author.lower()]
+    if available is not None:
+        books = [b for b in books if (find_loan(b.id) is None) == available]
+    if sort is not None:
+        books.sort(key=lambda b: (getattr(b, sort).lower(), b.id))
+    return books
+
+
+def authors():
+    """The authors with their number of books, as (author, count), by name ignoring case.
+
+    Authors are told apart ignoring case; the name shown is the one of the lowest-id book.
+    """
+    found = {}
+    for book in BOOKS:
+        entry = found.setdefault(book.author.lower(), [book.author, 0])
+        entry[1] += 1
+    return sorted(((name, count) for name, count in found.values()), key=lambda row: row[0].lower())
+
+
 @dataclass
 class Member:
     id: int
