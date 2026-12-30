@@ -22,6 +22,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /holds?book_id=N`: the queue of holds on a book, oldest first.
 - `POST /holds`: wait for a book that is out.
 - `POST /holds/cancel`: give up a hold.
+- `POST /loans/renew`: renew a loan (`{"book_id"}`), `LOAN_DAYS` more days, at most `MAX_RENEWALS` times.
+- `GET /loans/overdue?on=DATE`: the loans due before DATE (today by default), each with `days_late`.
 - `GET /authors`: the authors, with their number of books.
 - `GET /log`: the log, newest first. Query value: `kind` (`books`, `members` or `loans`).
 - `POST /log/clear`: empty the log.
@@ -39,6 +41,8 @@ Run `python3 -m shelf.cli <command>`.
 - `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]`: add a book.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
+- `overdue [DATE]`: list the loans due before DATE (today by default).
+- `renew BOOK_ID`: renew a loan, printing its new due day.
 - `email MEMBER_ID ADDRESS`: set a member email address.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.

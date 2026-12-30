@@ -32,6 +32,9 @@ def loan_json(loan):
     return {
         "book_id": loan.book_id,
         "member_id": loan.member_id,
+        "lent": loan.lent,
+        "due": loan.due,
+        "renewals": loan.renewals,
     }
 
 
@@ -170,6 +173,14 @@ def create_loan(body, query):
     member = models.find_member(member_id)
     if member is None:
         return 404, {"error": "no such member"}
+    on = body.get("on")
+    if on is None:
+        on = models.today()
+    else:
+        try:
+            on = models.parse_date(on)
+        except ValueError as err:
+            return 400, {"error": str(err)}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
     queue = models.holds_for(book_id)
@@ -179,7 +190,7 @@ def create_loan(body, query):
         return 409, {"error": "the member is suspended"}
     if models.loan_count(member_id) >= config.MAX_LOANS:
         return 409, {"error": "the member has too many loans"}
-    loan = models.lend(book_id, member_id)
+    loan = models.lend(book_id, member_id, on)
     models.cancel_hold(book_id, member_id)  # a hold ends when its member borrows
     return 201, loan_json(loan)
 
@@ -259,6 +270,32 @@ def create_return(body, query):
     return 200, answer
 
 
+def create_renew(body, query):
+    body = body or {}
+    book_id = body.get("book_id")
+    if book_id is None:
+        return 400, {"error": "book_id is needed"}
+    if models.find_loan(book_id) is None:
+        return 404, {"error": "the book is not out"}
+    try:
+        loan = models.renew(book_id)
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, loan_json(loan)
+
+
+def list_overdue(body, query):
+    on = query.get("on")
+    try:
+        on = models.today() if on is None else models.parse_date(on)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    answer = []
+    for loan, days_late in models.overdue(on):
+        answer.append(dict(loan_json(loan), days_late=days_late))
+    return 200, answer
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
@@ -277,5 +314,7 @@ ROUTES = [
     ("POST", "/holds", create_hold),
     ("POST", "/holds/cancel", cancel_hold),
     ("POST", "/returns", create_return),
+    ("POST", "/loans/renew", create_renew),
+    ("GET", "/loans/overdue", list_overdue),
     ("GET", "/authors", list_authors),
 ]
