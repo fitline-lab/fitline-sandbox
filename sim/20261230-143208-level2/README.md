@@ -8,8 +8,10 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, with search, sorting, availability, tags, ratings, and paging.
+- `GET /books`: the books, with search, sorting, availability, tags, ratings, damage status, and paging.
 - `POST /books`: add a book, with optional ISBN and tags.
+- `GET /books/damaged`: list damaged books.
+- `POST /books/repair`: repair a damaged book.
 - `POST /books/reference`: make a book reference-only or lendable.
 - `GET /isbn`: find a book by ISBN.
 - `GET /tags`: the tags in use.
@@ -43,10 +45,12 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books, with tag, sorting, and availability options.
-- `search WORDS...`: find books by title or author.
-- `authors`: list authors and counts.
-- `tags`: list tags and counts.
+- `books`: list the books. Options: `--sort title|author`, `--available` (only the books not lent).
+- `damaged`: list damaged books.
+- `repair ID`: repair a book.
+- `books`: list the books. Options: `--sort title|author`, `--available` (only the books not lent), `--tag WORD` (only the books with this tag).
+- `tags`: list the tags and how many books have each.
+
 - `members`: list the members.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]`: add a book.

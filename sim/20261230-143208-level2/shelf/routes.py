@@ -15,6 +15,7 @@ def book_json(book):
         "title": book.title,
         "author": book.author,
         "isbn": book.isbn,
+        "damage": book.damage,
     }
     data.update({
         "reference": book.reference,
@@ -278,6 +279,13 @@ def create_loan(body, query):
     queue = models.holds_for(book_id)
     if queue and queue[0].member_id != member_id:
         return 409, {"error": "the book is on hold for another member"}
+    if member.suspended:
+        return 409, {"error": "the member is suspended"}
+    if models.loan_count(member_id) >= config.MAX_LOANS:
+        return 409, {"error": "the member has too many loans"}
+    book = models.find_book(book_id)
+    if book.damage is not None:
+        return 409, {"error": "the book is damaged"}
     loan = models.lend(book_id, member_id, on)
     models.cancel_hold(book_id, member_id)  # a hold ends when its member borrows
     return 201, loan_json(loan)
@@ -357,11 +365,18 @@ def create_return(body, query):
             return 400, {"error": str(err)}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
+    damage = body.get("damage")
+    if damage is not None:
+        if not isinstance(damage, str):
+            return 400, {"error": "damage must be a short text"}
+        damage = damage.strip()
+        if not 1 <= len(damage) <= config.MAX_DAMAGE_LENGTH:
+            return 400, {"error": "damage must be a short text"}
     if on is None:
         on = models.today()
     loan = models.find_loan(book_id)
     fine = models.fine_for(loan, on)
-    models.give_back(book_id, on)
+    models.give_back(book_id, damage, on)
     member = models.find_member(loan.member_id)
     if member is not None:
         member.owes += fine
@@ -369,6 +384,21 @@ def create_return(body, query):
     queue = models.holds_for(book_id)
     answer["next_member"] = queue[0].member_id if queue else None
     return 200, answer
+
+
+def repair_book(body, query):
+    book_id = (body or {}).get("id")
+    try:
+        book = models.repair(book_id)
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def list_damaged(body, query):
+    return 200, [book_json(b) for b in models.BOOKS if b.damage is not None]
 
 
 def create_payment(body, query):
@@ -387,7 +417,6 @@ def list_fines(body, query):
     return 200, [
         {"member_id": m.id, "name": m.name, "owes": m.owes} for m in models.fines()
     ]
-
 
 def history_json(loan):
     return {
@@ -451,6 +480,8 @@ def list_overdue(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("GET", "/books/damaged", list_damaged),
+    ("POST", "/books/repair", repair_book),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", top_books),
     ("POST", "/books/reference", set_book_reference),

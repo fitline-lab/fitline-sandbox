@@ -85,6 +85,7 @@ class Book:
     title: str
     author: str
     isbn: str | None = None
+    damage: str | None = None
     reference: bool = False
     tags: list = field(default_factory=list)
 
@@ -422,13 +423,25 @@ def overdue(on):
     return sorted(late, key=lambda pair: pair[0].due)
 
 
-def give_back(book_id, on=None):
-    """End the book's loan on the date on (a date; today by default) and return the loan."""
+def give_back(book_id, damage=None, on=None):
+    """End the book's loan, optionally recording damage and return date."""
     loan = find_loan(book_id)
     loan.returned = (on if on is not None else today()).isoformat()
     record("loans", "book %d came back" % book_id)
     LOANS.remove(loan)
+    book = find_book(book_id)
+    book.damage = damage
     return loan
+
+
+def repair(book_id):
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    if book.damage is None:
+        raise ValueError("the book is not damaged")
+    book.damage = None
+    return book
 
 
 def fine_for(loan, on):
@@ -504,10 +517,7 @@ def top_books():
 
 
 def history(member_id=None, book_id=None):
-    """The loans made, latest first, at most config.HISTORY_LIMIT of them.
-
-    member_id and book_id keep only the loans of that member or of that book.
-    """
+    """The loans made, latest first, at most config.HISTORY_LIMIT of them."""
     loans = [
         l for l in reversed(HISTORY)
         if (member_id is None or l.member_id == member_id)
@@ -522,10 +532,7 @@ def returns_count():
 
 
 def popular_books():
-    """[(book, number of loans)] for the books lent most often, at most config.POPULAR_COUNT.
-
-    Only books lent at least once. Most loans first, equal ones by book id.
-    """
+    """Return books lent most often, with their loan counts."""
     counts = {}
     for loan in HISTORY:
         counts[loan.book_id] = counts.get(loan.book_id, 0) + 1

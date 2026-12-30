@@ -22,7 +22,10 @@ def book_line(book):
 
 def print_books(books, out):
     for book in books:
-        print(book_line(book), file=out)
+        line = book_line(book)
+        if book.damage is not None:
+            line += " (damaged)"
+        print(line, file=out)
 
 
 def _int_or_none(text):
@@ -201,6 +204,23 @@ def isbn_command(args, out):
         print("no such book", file=out)
         return 1
     print_books([book], out)
+
+
+def damaged_command(args, out):
+    damaged = [b for b in models.BOOKS if b.damage is not None]
+    if not damaged:
+        print("no damaged books", file=out)
+    else:
+        print_books(damaged, out)
+
+
+def repair_command(args, out):
+    try:
+        book = models.repair(int(args[0]))
+    except (IndexError, ValueError, LookupError) as err:
+        print(str(err) if not isinstance(err, ValueError) or str(err) == "the book is not damaged" else "no such book", file=out)
+        return 1
+    print("repaired book %d" % book.id, file=out)
 
 
 def holds_command(args, out):
@@ -398,7 +418,9 @@ def stats_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books, or those with a tag: books [--tag WORD]"),
+    "books": (books_command, "list the books: books [--sort title|author] [--available] [--tag WORD]"),
+    "damaged": (damaged_command, "list damaged books"),
+    "repair": (repair_command, "repair a book: repair ID"),
     "tags": (tags_command, "list the tags and how many books have each"),
     "members": (members_command, "list the members"),
     "log": (log_command, "show the log, newest first: log [books|members|loans]"),
