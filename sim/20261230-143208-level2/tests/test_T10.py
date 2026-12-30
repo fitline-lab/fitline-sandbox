@@ -1,6 +1,5 @@
 import io
 import unittest
-
 from shelf import cli, models, server
 
 
@@ -43,4 +42,3 @@ class TestMemberEmails(unittest.TestCase):
         out = io.StringIO()
         self.assertEqual(cli.main(["email", "1", "new@x"], out), 0)
         self.assertIn("member 1 has email new@x", out.getvalue())
-
