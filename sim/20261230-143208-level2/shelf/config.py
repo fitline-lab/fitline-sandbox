@@ -21,3 +21,5 @@ MAX_EMAIL_LENGTH = 100
 LOAN_DAYS = 14
 MAX_RENEWALS = 2
 MAX_LOANS = 3  # books one member may have out at once
+FINE_PER_DAY = 25  # cents a day a book is returned late
+MAX_FINE = 1000  # cents, the most one late return costs

@@ -24,6 +24,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /authors`: the authors, with their number of books.
 - `GET /log`: the log, newest first. Query value: `kind` (`books`, `members` or `loans`).
 - `POST /log/clear`: empty the log.
+- `POST /payments`: pay off money a member owes (`{"member_id", "amount"}`, in cents).
+- `GET /fines`: the members who owe money, the most first.
 
 ## Commands
 
@@ -46,6 +48,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspended`: list the suspended members.
 - `log [books|members|loans]`: show the log, newest first.
 - `clear-log`: empty the log.
+- `fines`: list the members who owe money, the most first.
+- `pay MEMBER_ID AMOUNT`: record a payment of AMOUNT cents from a member, printing what is left owed.
 
 ## Tests
 

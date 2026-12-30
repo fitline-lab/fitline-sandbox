@@ -191,6 +191,7 @@ class Member:
     name: str
     email: str = None
     suspended: bool = False
+    owes: int = 0  # money owed, in cents
 
 
 MEMBERS = []
@@ -319,3 +320,30 @@ def give_back(book_id):
     record("loans", "book %d came back" % book_id)
     LOANS.remove(loan)
     return loan
+
+
+def fine_for(loan, on):
+    """The fine for returning the loan on the date on: FINE_PER_DAY for each day after
+    the due day, at most MAX_FINE. 0 when not late."""
+    days_late = (on - parse_date(loan.due)).days
+    if days_late <= 0:
+        return 0
+    return min(days_late * config.FINE_PER_DAY, config.MAX_FINE)
+
+
+def take_payment(member, amount):
+    """Take amount (a whole number of cents above 0) off what the member owes, and return the member.
+
+    Raise ValueError when the amount is not that, or when it is more than the member owes.
+    """
+    if not isinstance(amount, int) or isinstance(amount, bool) or amount < 1:
+        raise ValueError("amount must be a whole number above 0")
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= amount
+    return member
+
+
+def fines():
+    """The members who owe more than 0, the most first, equal ones by id."""
+    return sorted((m for m in MEMBERS if m.owes > 0), key=lambda m: (-m.owes, m.id))
