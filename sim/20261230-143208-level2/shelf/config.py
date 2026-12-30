@@ -3,11 +3,14 @@
 # Server
 HOST = "127.0.0.1"
 PORT = 8080
+LOG_LIMIT = 100  # entries kept in the log, the newest ones
 
 # Books
 PAGE_SIZE = 20
 MAX_PAGE_SIZE = 50
 MAX_TITLE_LENGTH = 200
+MAX_TAG_LENGTH = 20
+MAX_TAGS = 5
 ISBN_LENGTHS = (10, 13)
 
 # Members
