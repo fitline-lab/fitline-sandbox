@@ -8,15 +8,11 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
- - `GET /books`: the books, with search, sorting, availability, tags, ratings, and paging.
+- `GET /books`: the books, with search, sorting, availability, tags, ratings, and paging.
 - `POST /books`: add a book, with optional ISBN and tags.
 - `POST /books/reference`: make a book reference-only or lendable.
 - `GET /isbn`: find a book by ISBN.
 - `GET /tags`: the tags in use.
-- `POST /books/rate`: rate a book.
-- `GET /books/top`: the best rated books.
-- `POST /books/reference`: make a book reference-only or lendable.
-- `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /books/update`: change a book's `title`, `author` or `tags` (give the book `id` and at least one of them).
 - `POST /books/remove`: remove a book (not while it is out).
@@ -30,9 +26,12 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /holds?book_id=N`: the queue of holds on a book, oldest first.
 - `POST /holds`: wait for a book that is out.
 - `POST /holds/cancel`: give up a hold.
-- `POST /loans/renew`: renew a loan.
-- `GET /loans/overdue`: list overdue loans.
-- `GET /authors`: the authors and their book counts.
+- `POST /books/rate`: rate a book, `{"id", "stars"}`, stars from 1 to 5.
+- `GET /books/top`: the best rated books.
+- `GET /books?min_rating=N`: only the books rated N stars or more.
+- `POST /loans/renew`: renew a loan (`{"book_id"}`), `LOAN_DAYS` more days, at most `MAX_RENEWALS` times.
+- `GET /loans/overdue?on=DATE`: the loans due before DATE (today by default), each with `days_late`.
+- `GET /authors`: the authors, with their number of books.
 - `GET /log`: the log, newest first. Query value: `kind` (`books`, `members` or `loans`).
 - `POST /log/clear`: empty the log.
 - `POST /payments`: pay off money a member owes (`{"member_id", "amount"}`, in cents).
@@ -55,21 +54,14 @@ Run `python3 -m shelf.cli <command>`.
 - `remove-book ID`: remove a book (not while it is out).
 - `rename-book ID TITLE...`: change a book's title.
 - `add-member NAME`: add a member.
+- `rate BOOK_ID STARS`: rate a book from 1 to 5 stars.
+- `top`: list the best rated books.
+- `overdue [DATE]`: list the loans due before DATE (today by default).
+- `renew BOOK_ID`: renew a loan, printing its new due day.
 - `reference ID`: make a book reference-only.
 - `unreference ID`: make a reference book lendable.
 - `references`: list reference books.
-- `suspend ID`: suspend a member.
-- `unsuspend ID`: let a member borrow again.
-- `suspended`: list suspended members.
 - `email MEMBER_ID ADDRESS`: set a member email address.
-- `overdue [DATE]`: list overdue loans.
-- `renew BOOK_ID`: renew a loan.
-- `rate BOOK_ID STARS`: rate a book.
-- `top`: list the best rated books.
-- `isbn NUMBER`: find a book by ISBN.
-- `reference ID`: make a book reference-only.
-- `unreference ID`: make a reference book lendable.
-- `references`: list the reference books.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.

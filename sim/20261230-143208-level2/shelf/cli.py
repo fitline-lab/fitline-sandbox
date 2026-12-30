@@ -25,6 +25,13 @@ def print_books(books, out):
         print(book_line(book), file=out)
 
 
+def _int_or_none(text):
+    try:
+        return int(text)
+    except (TypeError, ValueError):
+        return None
+
+
 def split_tag_options(args):
     words, tags = [], []
     args = list(args)
@@ -233,6 +240,26 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def rate_command(args, out):
+    words = list(args) + [None, None]
+    book_id, stars = _int_or_none(words[0]), _int_or_none(words[1])
+    try:
+        book = models.rate_book(book_id, stars)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    rating, _ = models.rating_stats(book.id)
+    print("book %d rated %.1f" % (book.id, rating), file=out)
+
+
+def top_command(args, out):
+    books = models.top_books()
+    if not books:
+        print("no rated books", file=out)
+        return 0
+    print_books(books, out)
+
+
 def overdue_command(args, out):
     try:
         on = models.parse_date(args[0]) if args else models.today()
@@ -263,30 +290,6 @@ def renew_command(args, out):
         print(str(err), file=out)
         return 1
     print("due %s" % loan.due, file=out)
-
-
-def rate_command(args, out):
-    try:
-        book_id = int(args[0])
-        stars = int(args[1])
-    except (IndexError, TypeError, ValueError):
-        print("stars must be a number from 1 to %d" % config.MAX_STARS, file=out)
-        return 1
-    try:
-        book = models.rate_book(book_id, stars)
-    except (LookupError, ValueError) as err:
-        print(str(err), file=out)
-        return 1
-    rating, _ = models.rating_stats(book.id)
-    print("book %d rated %.1f" % (book.id, rating), file=out)
-
-
-def top_command(args, out):
-    books = models.top_books()
-    if not books:
-        print("no rated books", file=out)
-        return 0
-    print_books(books, out)
 
 
 def email_command(args, out):
@@ -406,6 +409,10 @@ COMMANDS = {
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]"),
     "add-member": (add_member_command, "add a member: add-member NAME [--email ADDRESS]"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
+    "rate": (rate_command, "rate a book from 1 to 5 stars: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
+    "renew": (renew_command, "renew a loan: renew BOOK_ID"),
     "reference": (reference_command, "make a book reference: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "references": (references_command, "list the reference books"),

@@ -7,6 +7,8 @@ LOG_LIMIT = 100  # entries kept in the log, the newest ones
 
 # Books
 PAGE_SIZE = 20
+MAX_STARS = 5
+TOP_COUNT = 3
 MAX_PAGE_SIZE = 50
 MAX_STARS = 5
 TOP_COUNT = 3

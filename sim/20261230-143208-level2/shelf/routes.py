@@ -46,6 +46,17 @@ def loan_json(loan):
     }
 
 
+def parse_min_rating(text):
+    """The min_rating query value as a whole number, or ValueError."""
+    try:
+        value = int(text)
+    except ValueError:
+        value = None
+    if value is None or not 1 <= value <= config.MAX_STARS:
+        raise ValueError("min_rating must be a number from 1 to %d" % config.MAX_STARS)
+    return value
+
+
 def list_books(body, query):
     try:
         per_page = int(query.get("per_page", config.PAGE_SIZE))
@@ -64,17 +75,16 @@ def list_books(body, query):
             sort=query.get("sort"),
             available=available,
         )
+        if "min_rating" in query:
+            minimum = parse_min_rating(query["min_rating"])
+            kept = []
+            for book in books:
+                rating, _ = models.rating_stats(book.id)
+                if rating is not None and rating >= minimum:
+                    kept.append(book)
+            books = kept
     except ValueError as err:
         return 400, {"error": str(err)}
-    if "min_rating" in query:
-        try:
-            minimum = int(query["min_rating"])
-            if not 1 <= minimum <= config.MAX_STARS:
-                raise ValueError
-        except ValueError:
-            return 400, {"error": "min_rating must be a number from 1 to %d" % config.MAX_STARS}
-        books = [book for book in books
-                 if (models.rating_stats(book.id)[0] or 0) >= minimum]
     if query.get("tag"):
         books = [book for book in books if models.has_tag(book, query["tag"])]
     reference = query.get("reference")
@@ -115,6 +125,21 @@ def create_book(body, query):
     return 201, book_json(book)
 
 
+def rate_book(body, query):
+    body = body or {}
+    try:
+        book = models.rate_book(body.get("id"), body.get("stars"))
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def top_books(body, query):
+    return 200, [book_json(b) for b in models.top_books()]
+
+
 def update_book(body, query):
     body = body or {}
     book_id = body.get("id")
@@ -152,23 +177,10 @@ def list_tags(body, query):
     return 200, [{"tag": tag, "books": count} for tag, count in models.tag_counts()]
 
 
-def rate_book(body, query):
-    body = body or {}
-    try:
-        book = models.rate_book(body.get("id"), body.get("stars"))
-    except LookupError as err:
-        return 404, {"error": str(err)}
-    except ValueError as err:
-        return 400, {"error": str(err)}
-    return 200, book_json(book)
-
-
-def top_books(body, query):
-    return 200, [book_json(book) for book in models.top_books()]
-
-
 def list_authors(body, query):
     return 200, [{"author": name, "books": count} for name, count in models.authors()]
+
+
 def find_book_by_isbn(body, query):
     isbn = query.get("isbn")
     try:
@@ -442,7 +454,6 @@ ROUTES = [
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", top_books),
     ("POST", "/books/reference", set_book_reference),
-    ("GET", "/isbn", find_book_by_isbn),
     ("POST", "/books/update", update_book),
     ("POST", "/books/remove", remove_book),
     ("GET", "/books/removed", list_removed_books),
