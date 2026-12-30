@@ -33,6 +33,7 @@ def member_json(member):
         "email": member.email,
         "suspended": member.suspended,
         "loans": models.loan_count(member.id),
+        "owes": member.owes,
     }
 
 
@@ -359,8 +360,15 @@ def create_return(body, query):
         damage = damage.strip()
         if not 1 <= len(damage) <= config.MAX_DAMAGE_LENGTH:
             return 400, {"error": "damage must be a short text"}
-    loan = models.give_back(book_id, damage, on)
-    answer = loan_json(loan)
+    if on is None:
+        on = models.today()
+    loan = models.find_loan(book_id)
+    fine = models.fine_for(loan, on)
+    models.give_back(book_id, damage, on)
+    member = models.find_member(loan.member_id)
+    if member is not None:
+        member.owes += fine
+    answer = dict(loan_json(loan), fine=fine)
     queue = models.holds_for(book_id)
     answer["next_member"] = queue[0].member_id if queue else None
     return 200, answer
@@ -379,6 +387,25 @@ def repair_book(body, query):
 
 def list_damaged(body, query):
     return 200, [book_json(b) for b in models.BOOKS if b.damage is not None]
+
+
+def create_payment(body, query):
+    body = body or {}
+    member = models.find_member(body.get("member_id"))
+    if member is None:
+        return 404, {"error": "no such member"}
+    try:
+        models.take_payment(member, body.get("amount"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
+
+
+def list_fines(body, query):
+    return 200, [
+        {"member_id": m.id, "name": m.name, "owes": m.owes} for m in models.fines()
+    ]
+
 def history_json(loan):
     return {
         "book_id": loan.book_id,
@@ -466,6 +493,8 @@ ROUTES = [
     ("POST", "/loans/renew", create_renew),
     ("GET", "/loans/overdue", list_overdue),
     ("GET", "/authors", list_authors),
+    ("POST", "/payments", create_payment),
+    ("GET", "/fines", list_fines),
     ("GET", "/history", list_history),
     ("GET", "/stats", stats),
 ]
