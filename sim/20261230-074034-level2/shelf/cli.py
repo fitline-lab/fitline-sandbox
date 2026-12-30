@@ -42,6 +42,17 @@ def loans_command(args, out):
 
 
 def add_book_command(args, out):
+    args, isbn = list(args), None
+    if "--isbn" in args:
+        at = args.index("--isbn")
+        isbn = args[at + 1]
+        del args[at:at + 2]
+    if isbn is not None:
+        try:
+            isbn = models.clean_isbn(isbn)
+        except ValueError as err:
+            print("not added: %s" % err, file=out)
+            return 1
     words = list(args)
     title, author = (words + ["", ""])[:2]
     try:
@@ -49,6 +60,7 @@ def add_book_command(args, out):
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
+    book.isbn = isbn
     print("added book %d" % book.id, file=out)
 
 
@@ -96,6 +108,12 @@ def email_command(args, out):
         print(err, file=out)
         return 1
     print("member %d has email %s" % (who.id, who.email), file=out)
+def isbn_command(args, out):
+    book = models.find_isbn(models.plain_isbn(" ".join(args)))
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print_books([book], out)
 def change_reference(args, out, reference, said):
     try:
         book = models.set_reference(int(args[0]) if args and args[0].isdigit() else None, reference)
@@ -128,6 +146,7 @@ COMMANDS = {
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "email": (email_command, "set a member's address: email MEMBER_ID ADDRESS"),
+    "isbn": (isbn_command, "find a book by its ISBN: isbn NUMBER"),
     "reference": (reference_command, "keep a book in the library: reference ID"),
     "unreference": (unreference_command, "allow a book to be lent: unreference ID"),
     "references": (references_command, "list the books that stay in the library"),
