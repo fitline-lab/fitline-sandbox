@@ -184,6 +184,38 @@ def top_command(args, out):
     print_books(books, out)
 
 
+def overdue_command(args, out):
+    try:
+        on = models.parse_date(args[0]) if args else models.today()
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    late = models.overdue(on)
+    if not late:
+        print("nothing is overdue", file=out)
+        return 0
+    for loan, days_late in late:
+        print("book %d  member %d  due %s  %d days late"
+              % (loan.book_id, loan.member_id, loan.due, days_late), file=out)
+
+
+def renew_command(args, out):
+    if not args:
+        print("usage: renew BOOK_ID", file=out)
+        return 2
+    try:
+        book_id = int(args[0])
+    except ValueError:
+        print("book id must be a number", file=out)
+        return 1
+    try:
+        loan = models.renew(book_id)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("due %s" % loan.due, file=out)
+
+
 def email_command(args, out):
     member_id = int(args[0]) if args and args[0].isdigit() else None
     member = models.find_member(member_id)
@@ -211,6 +243,24 @@ def authors_command(args, out):
         print("%s  %d" % (name, count), file=out)
 
 
+def log_command(args, out):
+    kind = args[0] if args else None
+    try:
+        entries = models.log_entries(kind)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    if not entries:
+        print("the log is empty", file=out)
+        return 0
+    for entry in entries:
+        print("%d  %s" % (entry.number, entry.what), file=out)
+
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % models.clear_log(), file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (
@@ -221,6 +271,8 @@ COMMANDS = {
     "members": (members_command, "list the members"),
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
+    "log": (log_command, "show the log, newest first: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "empty the log"),
     "loans": (loans_command, "list the books that are out"),
     "add-book": (
         add_book_command,
@@ -231,6 +283,8 @@ COMMANDS = {
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "rate": (rate_command, "rate a book from 1 to 5 stars: rate BOOK_ID STARS"),
     "top": (top_command, "list the best rated books"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
+    "renew": (renew_command, "renew a loan: renew BOOK_ID"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
