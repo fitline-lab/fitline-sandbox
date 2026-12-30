@@ -42,6 +42,25 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+def search_books(books, text):
+    """The books whose title or author has text in it, ignoring case."""
+    text = text.lower()
+    return [b for b in books if text in b.title.lower() or text in b.author.lower()]
+
+
+def sort_books(books, key):
+    """Sort by title or author, ignoring case, then by id."""
+    return sorted(books, key=lambda b: (getattr(b, key).lower(), b.id))
+
+
+def author_counts():
+    """(author, number of books), by name."""
+    counts = {}
+    for book in BOOKS:
+        counts[book.author] = counts.get(book.author, 0) + 1
+    return sorted(counts.items(), key=lambda item: item[0].lower())
+
+
 @dataclass
 class Member:
     id: int
