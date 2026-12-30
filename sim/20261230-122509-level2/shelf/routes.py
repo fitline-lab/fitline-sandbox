@@ -12,6 +12,7 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "isbn": book.isbn,
         "reference": book.reference,
     }
 
@@ -47,10 +48,22 @@ def list_books(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"))
+        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
+
+
+def find_by_isbn(body, query):
+    isbn = query.get("isbn")
+    try:
+        isbn = models.normalize_isbn(isbn)
+    except ValueError:
+        return 404, {"error": "no such book"}
+    book = models.find_isbn(isbn)
+    if book is None:
+        return 404, {"error": "no such book"}
+    return 200, book_json(book)
 
 
 def list_members(body, query):
@@ -123,6 +136,7 @@ def set_book_reference(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("GET", "/isbn", find_by_isbn),
     ("POST", "/books/reference", set_book_reference),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
