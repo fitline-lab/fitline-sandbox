@@ -10,6 +10,8 @@ def print_books(books, out):
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
         if models.rating(book.id) is not None:
             line += " *%.1f" % models.rating(book.id)
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
         if book.reference:
             line += " (reference)"
         if models.find_loan(book.id) is not None:
@@ -19,6 +21,9 @@ def print_books(books, out):
 
 def books_command(args, out):
     books = list(models.BOOKS)
+    if "--tag" in args:
+        wanted = args[args.index("--tag") + 1].lower()
+        books = [b for b in books if wanted in b.tags]
     if "--available" in args:
         books = [b for b in books if models.find_loan(b.id) is None]
     if "--sort" in args:
@@ -28,6 +33,11 @@ def books_command(args, out):
             return 1
         books = models.sort_books(books, key)
     print_books(books, out)
+
+
+def tags_command(args, out):
+    for tag, number in models.tag_counts():
+        print("%s  %d" % (tag, number), file=out)
 
 
 def members_command(args, out):
@@ -42,6 +52,11 @@ def loans_command(args, out):
 
 
 def add_book_command(args, out):
+    words, tags = list(args), []
+    while "--tag" in words:
+        at = words.index("--tag")
+        tags.append(words[at + 1])
+        del words[at:at + 2]
     args, isbn = list(args), None
     if "--isbn" in args:
         at = args.index("--isbn")
@@ -56,7 +71,7 @@ def add_book_command(args, out):
     words = list(args)
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author)
+        book = models.add_book(title, author, tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -127,6 +142,21 @@ def references_command(args, out):
     print_books(found, out)
     if not found:
         print("no reference books", file=out)
+def log_command(args, out):
+    try:
+        entries = models.log_entries(args[0] if args else None)
+    except ValueError as err:
+        print(err, file=out)
+        return 1
+    for number, what in entries:
+        print("%d  %s" % (number, what), file=out)
+    if not entries:
+        print("the log is empty", file=out)
+
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % len(models.LOG), file=out)
+    models.LOG.clear()
 
 
 # The command table: name -> (function, help).
@@ -138,12 +168,15 @@ COMMANDS = {
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
     "top": (top_command, "list the best rated books"),
+    "tags": (tags_command, "list the tags"),
     "isbn": (isbn_command, "find a book by its ISBN: isbn NUMBER"),
     "reference": (reference_command, "keep a book in the library: reference ID"),
     "unreference": (unreference_command, "allow a book to be lent: unreference ID"),
     "references": (references_command, "list the books that stay in the library"),
     "search": (search_command, "find books: search WORDS"),
     "authors": (authors_command, "list the authors"),
+    "log": (log_command, "what happened: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "empty the log"),
 }
 
 

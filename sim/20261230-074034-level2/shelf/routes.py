@@ -14,6 +14,7 @@ def book_json(book):
         "author": book.author,
         "rating": models.rating(book.id),
         "ratings": len(models.stars_of(book.id)),
+        "tags": list(book.tags),
         "isbn": book.isbn,
         "reference": book.reference,
         "available": models.find_loan(book.id) is None,
@@ -34,6 +35,20 @@ def loan_json(loan):
     }
 
 
+def list_log(body, query):
+    try:
+        entries = models.log_entries(query.get("kind"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, [{"number": number, "what": what} for number, what in entries]
+
+
+def clear_log(body, query):
+    cleared = len(models.LOG)
+    models.LOG.clear()
+    return 200, {"cleared": cleared}
+
+
 def list_books(body, query):
     books = list(models.BOOKS)
     if "min_rating" in query:
@@ -41,6 +56,8 @@ def list_books(body, query):
         if not (lowest.isdigit() and 1 <= int(lowest) <= config.MAX_STARS):
             return 400, {"error": "min_rating must be a number from 1 to %d" % config.MAX_STARS}
         books = [b for b in books if (models.rating(b.id) or 0) >= int(lowest)]
+    if "tag" in query:
+        books = [b for b in books if query["tag"].lower() in b.tags]
     if query.get("reference", "yes") not in ("yes", "no"):
         return 400, {"error": "reference must be yes or no"}
     if "reference" in query:
@@ -77,6 +94,8 @@ def rate_book(body, query):
 
 def list_top(body, query):
     return 200, [book_json(b) for b in models.top_books()]
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": number} for tag, number in models.tag_counts()]
 def mark_reference(body, query):
     body = body or {}
     if body.get("id") is None:
@@ -99,7 +118,7 @@ def create_book(body, query):
         except ValueError as err:
             return 400, {"error": str(err)}
     try:
-        book = models.add_book(body.get("title"), body.get("author"))
+        book = models.add_book(body.get("title"), body.get("author"), body.get("tags"))
     except ValueError as err:
         return 400, {"error": str(err)}
     book.isbn = isbn
@@ -175,7 +194,10 @@ ROUTES = [
     ("POST", "/returns", create_return),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", list_top),
+    ("GET", "/tags", list_tags),
     ("GET", "/isbn", show_isbn),
     ("POST", "/books/reference", mark_reference),
     ("GET", "/authors", list_authors),
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
 ]
