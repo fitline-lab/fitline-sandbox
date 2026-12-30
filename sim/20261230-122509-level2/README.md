@@ -21,13 +21,13 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /members/email`: set a member email address.
 - `GET /members?suspended=yes`: only the suspended members.
 - `POST /members/suspend`: suspend a member (`{"id", "suspended"}`; `suspended` is true by default, false ends the suspension).
+- `GET /fines`: the members who owe money, the most first. A late return (`POST /returns` with `on`, the day returned) adds its fine to the member's `owes`.
+- `POST /payments`: take money off what a member owes (`{"member_id", "amount"}`, in cents).
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book (`on` is the day lent, default today).
 - `POST /loans/renew`: renew a loan, moving its due day on.
 - `GET /loans/overdue`: the loans past due on a day (`?on=DATE`, default today).
-- `POST /returns`: take a book back (`on` is the day returned, default today; the answer has the `fine` for a late return).
-- `GET /fines`: the members who owe money, the most first.
-- `POST /payments`: take money off what a member owes (`{"member_id", "amount"}`, in cents).
+- `POST /returns`: take a book back.
 - `GET /log`: show the library log, optionally filtered by kind.
 - `POST /log/clear`: clear the library log.
 - `GET /holds?book_id=N`: the queue of holds on a book.
@@ -58,10 +58,10 @@ Run `python3 -m shelf.cli <command>`.
 - `clear-log`: clear the library log.
 - `holds BOOK_ID`: list the holds on a book.
 - `hold BOOK_ID MEMBER_ID`: put a hold on a book.
-- `overdue [DATE]`: list the loans past due on DATE (default today).
-- `renew BOOK_ID`: renew a loan, printing its new due day.
 - `fines`: list the members who owe money, the most first.
 - `pay MEMBER_ID AMOUNT`: take money off what a member owes.
+- `overdue [DATE]`: list the loans past due on DATE (default today).
+- `renew BOOK_ID`: renew a loan, printing its new due day.
 
 ## Tests
 

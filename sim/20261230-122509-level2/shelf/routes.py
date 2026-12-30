@@ -269,9 +269,9 @@ def create_return(body, query):
             return 400, {"error": "damage must be a short text"}
     loan = models.give_back(book_id)
     models.find_book(book_id).damage = damage
+    answer = loan_json(loan)
     fine = models.fine_for(loan.due, returned)
     models.find_member(loan.member_id).owes += fine
-    answer = loan_json(loan)
     answer["fine"] = fine
     models.log("book %d came back" % book_id)
     queue = models.holds_on(book_id)

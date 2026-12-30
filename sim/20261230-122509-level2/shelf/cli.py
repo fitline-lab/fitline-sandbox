@@ -282,23 +282,6 @@ def overdue_command(args, out):
               % (loan.book_id, loan.member_id, loan.due, days), file=out)
 
 
-def renew_command(args, out):
-    if not args:
-        print("not renewed: BOOK_ID is needed", file=out)
-        return 1
-    try:
-        book_id = int(args[0])
-    except ValueError:
-        print("not renewed: BOOK_ID must be a number", file=out)
-        return 1
-    try:
-        loan = models.renew(book_id)
-    except (LookupError, ValueError) as err:
-        print(str(err), file=out)
-        return 1
-    print("due %s" % loan.due, file=out)
-
-
 def fines_command(args, out):
     owing = models.members_owing()
     if not owing:
@@ -317,6 +300,23 @@ def pay_command(args, out):
         print(data["error"], file=out)
         return 1
     print("member %d owes %d" % (data["id"], data["owes"]), file=out)
+
+
+def renew_command(args, out):
+    if not args:
+        print("not renewed: BOOK_ID is needed", file=out)
+        return 1
+    try:
+        book_id = int(args[0])
+    except ValueError:
+        print("not renewed: BOOK_ID must be a number", file=out)
+        return 1
+    try:
+        loan = models.renew(book_id)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("due %s" % loan.due, file=out)
 
 
 # The command table: name -> (function, help).
@@ -344,10 +344,10 @@ COMMANDS = {
     "clear-log": (clear_log_command, "clear the log"),
     "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
     "hold": (hold_command, "put a hold on a book: hold BOOK_ID MEMBER_ID"),
-    "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
-    "renew": (renew_command, "renew a loan, moving its due day on: renew BOOK_ID"),
     "fines": (fines_command, "list the members who owe money, the most first"),
     "pay": (pay_command, "take money off what a member owes: pay MEMBER_ID AMOUNT"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
+    "renew": (renew_command, "renew a loan, moving its due day on: renew BOOK_ID"),
 }
 
 

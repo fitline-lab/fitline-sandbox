@@ -24,7 +24,7 @@ MAX_HOLDS = 3
 # A member may have this many books out at once.
 MAX_LOANS = 3
 LOAN_DAYS = 14
-MAX_RENEWALS = 2
 # A late return costs this much per day late, in cents, and at most MAX_FINE.
 FINE_PER_DAY = 25
 MAX_FINE = 1000
+MAX_RENEWALS = 2
