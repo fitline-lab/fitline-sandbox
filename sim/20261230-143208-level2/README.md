@@ -8,9 +8,14 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, a page at a time. Query values: `q` (search title and author), `sort` (`title` or `author`), `available` (`yes` or `no`), `tag` (only the books with this tag), `per_page` (1 to 50), `page`.
-- `POST /books`: add a book, with an optional `"tags"` list.
-- `GET /tags`: the tags in use, with how many books have each.
+ - `GET /books`: the books, with search, sorting, availability, tags, ratings, and paging.
+- `POST /books`: add a book, with optional ISBN and tags.
+- `POST /books/reference`: make a book reference-only or lendable.
+- `GET /isbn`: find a book by ISBN.
+- `GET /tags`: the tags in use.
+- `POST /books/rate`: rate a book.
+- `GET /books/top`: the best rated books.
+- `POST /books/reference`: make a book reference-only or lendable.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /books/update`: change a book's `title`, `author` or `tags` (give the book `id` and at least one of them).
@@ -21,13 +26,13 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /members/suspend`: suspend a member (`suspended` false lifts it).
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
-- `POST /returns`: take a book back (the answer names the `next_member` in the queue, or null).
+- `POST /returns`: take a book back.
 - `GET /holds?book_id=N`: the queue of holds on a book, oldest first.
 - `POST /holds`: wait for a book that is out.
 - `POST /holds/cancel`: give up a hold.
-- `POST /loans/renew`: renew a loan (`{"book_id"}`), `LOAN_DAYS` more days, at most `MAX_RENEWALS` times.
-- `GET /loans/overdue?on=DATE`: the loans due before DATE (today by default), each with `days_late`.
-- `GET /authors`: the authors, with their number of books.
+- `POST /loans/renew`: renew a loan.
+- `GET /loans/overdue`: list overdue loans.
+- `GET /authors`: the authors and their book counts.
 - `GET /log`: the log, newest first. Query value: `kind` (`books`, `members` or `loans`).
 - `POST /log/clear`: empty the log.
 - `POST /payments`: pay off money a member owes (`{"member_id", "amount"}`, in cents).
@@ -39,20 +44,32 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books. Options: `--sort title|author`, `--available` (only the books not lent), `--tag WORD` (only the books with this tag).
-- `tags`: list the tags and how many books have each.
+- `books`: list the books, with tag, sorting, and availability options.
+- `search WORDS...`: find books by title or author.
+- `authors`: list authors and counts.
+- `tags`: list tags and counts.
 - `members`: list the members.
-- `search WORDS...`: find the books whose title or author contains the words.
-- `authors`: list the authors and their number of books.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]`: add a book.
 - `isbn NUMBER`: find a book by ISBN.
 - `remove-book ID`: remove a book (not while it is out).
 - `rename-book ID TITLE...`: change a book's title.
 - `add-member NAME`: add a member.
-- `overdue [DATE]`: list the loans due before DATE (today by default).
-- `renew BOOK_ID`: renew a loan, printing its new due day.
+- `reference ID`: make a book reference-only.
+- `unreference ID`: make a reference book lendable.
+- `references`: list reference books.
+- `suspend ID`: suspend a member.
+- `unsuspend ID`: let a member borrow again.
+- `suspended`: list suspended members.
 - `email MEMBER_ID ADDRESS`: set a member email address.
+- `overdue [DATE]`: list overdue loans.
+- `renew BOOK_ID`: renew a loan.
+- `rate BOOK_ID STARS`: rate a book.
+- `top`: list the best rated books.
+- `isbn NUMBER`: find a book by ISBN.
+- `reference ID`: make a book reference-only.
+- `unreference ID`: make a reference book lendable.
+- `references`: list the reference books.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
