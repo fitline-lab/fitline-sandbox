@@ -8,26 +8,50 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, a page at a time.
-- `POST /books`: add a book.
+- `GET /books`: the books, with search, sorting, availability, tags, ratings, and paging.
+- `POST /books`: add a book, with optional ISBN and tags.
+- `POST /books/reference`: make a book reference-only or lendable.
+- `GET /isbn`: find a book by ISBN.
+- `GET /tags`: the tags in use.
+- `POST /books/rate`: rate a book.
+- `GET /books/top`: the best rated books.
 - `POST /books/reference`: make a book reference-only or lendable.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
+- `POST /members/suspend`: suspend or unsuspend a member.
+- `POST /members/email`: set a member email address.
 - `POST /members/suspend`: suspend a member (`suspended` false lifts it).
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
+- `POST /loans/renew`: renew a loan.
+- `GET /loans/overdue`: list overdue loans.
+- `GET /authors`: the authors and their book counts.
 
 ## Commands
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books.
+- `books`: list the books, with tag, sorting, and availability options.
+- `search WORDS...`: find books by title or author.
+- `authors`: list authors and counts.
+- `tags`: list tags and counts.
 - `members`: list the members.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
 - `add-member NAME`: add a member.
+- `reference ID`: make a book reference-only.
+- `unreference ID`: make a reference book lendable.
+- `references`: list reference books.
+- `suspend ID`: suspend a member.
+- `unsuspend ID`: let a member borrow again.
+- `suspended`: list suspended members.
+- `email MEMBER_ID ADDRESS`: set a member email address.
+- `overdue [DATE]`: list overdue loans.
+- `renew BOOK_ID`: renew a loan.
+- `rate BOOK_ID STARS`: rate a book.
+- `top`: list the best rated books.
 - `isbn NUMBER`: find a book by ISBN.
 - `reference ID`: make a book reference-only.
 - `unreference ID`: make a reference book lendable.

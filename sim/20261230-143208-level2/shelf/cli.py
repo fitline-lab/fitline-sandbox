@@ -2,13 +2,20 @@
 
 import sys
 
-from shelf import models
+from shelf import config, models
 
 
 def book_line(book):
     line = "%d  %s, by %s" % (book.id, book.title, book.author)
+    if book.tags:
+        line += " [%s]" % ", ".join(book.tags)
+    if models.find_loan(book.id) is not None:
+        line += " (out)"
     if book.reference:
         line += " (reference)"
+    rating, _ = models.rating_stats(book.id)
+    if rating is not None:
+        line += " *%.1f" % rating
     return line
 
 
@@ -17,14 +24,72 @@ def print_books(books, out):
         print(book_line(book), file=out)
 
 
+def split_tag_options(args):
+    words, tags = [], []
+    args = list(args)
+    i = 0
+    while i < len(args):
+        if args[i] == "--tag":
+            tags.append(args[i + 1] if i + 1 < len(args) else "")
+            i += 2
+        else:
+            words.append(args[i])
+            i += 1
+    return words, tags
+
+
 def books_command(args, out):
-    books = list(models.BOOKS)
+    args, wanted = split_tag_options(args)
+    if "" in wanted:
+        print("usage: books [--tag WORD]", file=out)
+        return 2
+    sort = None
+    available = None
+    words = []
+    iterator = iter(args)
+    for arg in iterator:
+        if arg == "--sort":
+            sort = next(iterator, "")
+        elif arg == "--available":
+            available = True
+        else:
+            words.append(arg)
+    if words:
+        print("unknown option: %s" % words[0], file=out)
+        return 1
+    try:
+        books = models.find_books(sort=sort, available=available)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    books = [book for book in books
+             if all(models.has_tag(book, tag) for tag in wanted)]
     print_books(books, out)
+
+
+def tags_command(args, out):
+    for tag, count in models.tag_counts():
+        print("%s  %d" % (tag, count), file=out)
+
+
+def search_command(args, out):
+    books = models.find_books(text=" ".join(args))
+    if not books:
+        print("no books found", file=out)
+        return 0
+    print_books(books, out)
+
+
+def authors_command(args, out):
+    for name, count in models.authors():
+        print("%s  %d" % (name, count), file=out)
 
 
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.email:
+            line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
         print(line, file=out)
@@ -99,7 +164,7 @@ def unreference_command(args, out):
 
 
 def add_book_command(args, out):
-    words = list(args)
+    words, tags = split_tag_options(args)
     isbn = None
     if "--isbn" in words:
         index = words.index("--isbn")
@@ -107,7 +172,7 @@ def add_book_command(args, out):
         del words[index:index + 2]
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, isbn)
+        book = models.add_book(title, author, isbn, tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -115,27 +180,111 @@ def add_book_command(args, out):
 
 
 def add_member_command(args, out):
+    args = list(args)
+    email = None
+    if "--email" in args:
+        option = args.index("--email")
+        email = args[option + 1] if option + 1 < len(args) else None
+        del args[option:option + 2]
     try:
-        member = models.add_member(" ".join(args))
+        member = models.add_member(" ".join(args), email)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
     print("added member %d" % member.id, file=out)
 
 
+def overdue_command(args, out):
+    try:
+        on = models.parse_date(args[0]) if args else models.today()
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    late = models.overdue(on)
+    if not late:
+        print("nothing is overdue", file=out)
+        return 0
+    for loan, days_late in late:
+        print("book %d  member %d  due %s  %d days late" %
+              (loan.book_id, loan.member_id, loan.due, days_late), file=out)
+
+
+def renew_command(args, out):
+    if not args:
+        print("usage: renew BOOK_ID", file=out)
+        return 2
+    try:
+        book_id = int(args[0])
+    except ValueError as err:
+        print("book id must be a number", file=out)
+        return 1
+    try:
+        loan = models.renew(book_id)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("due %s" % loan.due, file=out)
+
+
+def rate_command(args, out):
+    try:
+        book_id = int(args[0])
+        stars = int(args[1])
+    except (IndexError, TypeError, ValueError):
+        print("stars must be a number from 1 to %d" % config.MAX_STARS, file=out)
+        return 1
+    try:
+        book = models.rate_book(book_id, stars)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    rating, _ = models.rating_stats(book.id)
+    print("book %d rated %.1f" % (book.id, rating), file=out)
+
+
+def top_command(args, out):
+    books = models.top_books()
+    if not books:
+        print("no rated books", file=out)
+        return 0
+    print_books(books, out)
+
+
+def email_command(args, out):
+    member_id = int(args[0]) if args and args[0].isdigit() else None
+    member = models.find_member(member_id)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    try:
+        models.set_member_email(member, args[1] if len(args) > 1 else None)
+    except (ValueError, IndexError) as err:
+        print(str(err), file=out)
+        return 1
+    print("member %d has email %s" % (member.id, member.email), file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books"),
+    "books": (books_command, "list the books, or those with a tag: books [--tag WORD]"),
+    "tags": (tags_command, "list the tags and how many books have each"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
-    "add-member": (add_member_command, "add a member: add-member NAME"),
+    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER] [--tag WORD ...]"),
+    "add-member": (add_member_command, "add a member: add-member NAME [--email ADDRESS]"),
+    "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "reference": (reference_command, "make a book reference: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "references": (references_command, "list the reference books"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
+    "renew": (renew_command, "renew a loan: renew BOOK_ID"),
+    "rate": (rate_command, "rate a book from 1 to 5 stars: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
+    "search": (search_command, "find books by title or author: search WORDS..."),
+    "authors": (authors_command, "list the authors and their number of books"),
 }
 
 

@@ -1,11 +1,29 @@
 """Data classes and the in-memory stores."""
 
-from dataclasses import dataclass
+import datetime
+import re
+from dataclasses import dataclass, field
+from decimal import Decimal, ROUND_HALF_UP
 
 from shelf import config
 
 # Every store. reset() empties them all.
 STORES = []
+DATE_ERROR = "on must be a date, YYYY-MM-DD"
+DATE_SHAPE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def today():
+    return datetime.date.today()
+
+
+def parse_date(text):
+    if not isinstance(text, str) or not DATE_SHAPE.fullmatch(text):
+        raise ValueError(DATE_ERROR)
+    try:
+        return datetime.date.fromisoformat(text)
+    except ValueError:
+        raise ValueError(DATE_ERROR) from None
 
 
 def reset():
@@ -21,6 +39,7 @@ class Book:
     author: str
     isbn: str | None = None
     reference: bool = False
+    tags: list = field(default_factory=list)
 
 
 BOOKS = []
@@ -39,17 +58,35 @@ def normalize_isbn(isbn):
     return normalized
 
 
-def add_book(title, author, isbn=None):
+def normalize_tags(tags):
+    if not isinstance(tags, (list, tuple)) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    kept = []
+    for given in tags:
+        tag = given.strip().lower()
+        if not tag or any(c.isspace() for c in tag) or len(tag) > config.MAX_TAG_LENGTH:
+            raise ValueError("tags must be a list of words")
+        if tag not in kept:
+            kept.append(tag)
+    if len(kept) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return kept
+
+
+def add_book(title, author, isbn=None, tags=()):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
+    if isinstance(isbn, (list, tuple)) and tags == ():
+        tags, isbn = isbn, None
+    kept_tags = normalize_tags(tags)
     if isbn is not None:
         isbn = normalize_isbn(isbn)
         if any(book.isbn == isbn for book in BOOKS):
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    book = Book(len(BOOKS) + 1, title, author, isbn, False, kept_tags)
     BOOKS.append(book)
     return book
 
@@ -57,6 +94,42 @@ def add_book(title, author, isbn=None):
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
+
+
+def find_books(text=None, sort=None, available=None):
+    if sort not in (None, "title", "author"):
+        raise ValueError("sort must be title or author")
+    books = list(BOOKS)
+    if text is not None:
+        needle = text.lower()
+        books = [book for book in books
+                 if needle in book.title.lower() or needle in book.author.lower()]
+    if available is not None:
+        books = [book for book in books
+                 if (find_loan(book.id) is None) == available]
+    if sort:
+        books.sort(key=lambda book: (getattr(book, sort).lower(), book.id))
+    return books
+
+
+def authors():
+    found = {}
+    for book in BOOKS:
+        found.setdefault(book.author.lower(), [book.author, 0])[1] += 1
+    return sorted(((name, count) for name, count in found.values()),
+                  key=lambda row: row[0].lower())
+
+
+def has_tag(book, tag):
+    return tag.strip().lower() in book.tags
+
+
+def tag_counts():
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
 def set_reference(book_id, reference=True):
@@ -83,6 +156,7 @@ def set_reference(book_id, reference=True):
 class Member:
     id: int
     name: str
+    email: str = None
     suspended: bool = False
 
 
@@ -90,14 +164,43 @@ MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def normalize_email(email):
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    if (len(email) > config.MAX_EMAIL_LENGTH or email.count("@") != 1
+            or any(ch.isspace() for ch in email)
+            or not all(email.split("@"))):
+        raise ValueError("that is not an email address")
+    return email
+
+
+def find_member_by_email(email):
+    email = normalize_email(email)
+    return next((m for m in MEMBERS if m.email == email), None)
+
+
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    if email is not None:
+        email = normalize_email(email)
+        if find_member_by_email(email) is not None:
+            raise ValueError("the email is taken")
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
+    return member
+
+
+def set_member_email(member, email):
+    email = normalize_email(email)
+    other = find_member_by_email(email)
+    if other is not None and other is not member:
+        raise ValueError("the email is taken")
+    member.email = email
     return member
 
 
@@ -118,6 +221,9 @@ def suspend(member_id, flag=True):
 class Loan:
     book_id: int
     member_id: int
+    lent: str = ""
+    due: str = ""
+    renewals: int = 0
 
 
 LOANS = []
@@ -134,11 +240,34 @@ def loan_count(member_id):
     return sum(1 for l in LOANS if l.member_id == member_id)
 
 
-def lend(book_id, member_id):
+def lend(book_id, member_id, on=None):
     """Lend a book and return the loan."""
-    loan = Loan(book_id, member_id)
+    lent = on if on is not None else today()
+    due = lent + datetime.timedelta(days=config.LOAN_DAYS)
+    loan = Loan(book_id, member_id, lent.isoformat(), due.isoformat())
     LOANS.append(loan)
     return loan
+
+
+def renew(book_id):
+    loan = find_loan(book_id)
+    if loan is None:
+        raise ValueError("the book is not out")
+    if loan.renewals >= config.MAX_RENEWALS:
+        raise ValueError("no renewals left")
+    loan.due = (parse_date(loan.due) +
+                datetime.timedelta(days=config.LOAN_DAYS)).isoformat()
+    loan.renewals += 1
+    return loan
+
+
+def overdue(on):
+    late = []
+    for loan in LOANS:
+        due = parse_date(loan.due)
+        if due < on:
+            late.append((loan, (on - due).days))
+    return sorted(late, key=lambda pair: pair[0].due)
 
 
 def give_back(book_id):
@@ -146,3 +275,42 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+@dataclass
+class Rating:
+    book_id: int
+    stars: int
+
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def rate_book(book_id, stars):
+    if type(stars) is not int or not 1 <= stars <= config.MAX_STARS:
+        raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    RATINGS.append(Rating(book_id, stars))
+    return book
+
+
+def rating_stats(book_id):
+    stars = [rating.stars for rating in RATINGS if rating.book_id == book_id]
+    if not stars:
+        return None, 0
+    average = Decimal(sum(stars)) / Decimal(len(stars))
+    rounded = average.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+    return float(rounded), len(stars)
+
+
+def top_books():
+    rated = []
+    for book in BOOKS:
+        rating, _ = rating_stats(book.id)
+        if rating is not None:
+            rated.append((rating, book))
+    rated.sort(key=lambda pair: (-pair[0], pair[1].id))
+    return [book for _, book in rated[:config.TOP_COUNT]]
