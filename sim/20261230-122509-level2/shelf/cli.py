@@ -2,7 +2,7 @@
 
 import sys
 
-from shelf import models
+from shelf import models, server
 
 
 def print_books(books, out):
@@ -157,6 +157,40 @@ def unreference_command(args, out):
     return change_reference_command(args, out, False)
 
 
+def parse_id(text):
+    try:
+        return int(text)
+    except ValueError:
+        return None
+
+
+def holds_command(args, out):
+    if not args:
+        print("book id is needed", file=out)
+        return 1
+    book_id = parse_id(args[0])
+    if book_id is None or models.find_book(book_id) is None:
+        print("no such book", file=out)
+        return 1
+    queue = models.holds_on(book_id)
+    if not queue:
+        print("no holds", file=out)
+    for position, hold in enumerate(queue, start=1):
+        print("%d  member %d" % (position, hold.member_id), file=out)
+
+
+def hold_command(args, out):
+    if len(args) < 2:
+        print("book id and member id are needed", file=out)
+        return 1
+    body = {"book_id": parse_id(args[0]), "member_id": parse_id(args[1])}
+    status, data = server.dispatch("POST", "/holds", body)
+    if status != 201:
+        print(data["error"], file=out)
+        return 1
+    print("hold %d" % data["position"], file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
@@ -173,6 +207,8 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
+    "hold": (hold_command, "put a hold on a book: hold BOOK_ID MEMBER_ID"),
 }
 
 
