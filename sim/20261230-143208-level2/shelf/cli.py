@@ -1,8 +1,9 @@
 """The command line: python3 -m shelf.cli <command>."""
 
 import sys
+from urllib.parse import urlencode
 
-from shelf import models
+from shelf import models, server
 
 
 def print_books(books, out):
@@ -158,6 +159,28 @@ def repair_command(args, out):
     print("repaired book %d" % book.id, file=out)
 
 
+def holds_command(args, out):
+    book_id = args[0] if args else ""
+    status, data = server.dispatch("GET", "/holds?" + urlencode({"book_id": book_id}))
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    if not data:
+        print("no holds", file=out)
+    for hold in data:
+        print("%d  member %d" % (hold["position"], hold["member_id"]), file=out)
+
+
+def hold_command(args, out):
+    ids = [int(a) if a.isdigit() else a for a in args[:2]]
+    book_id, member_id = (ids + [None, None])[:2]
+    status, data = server.dispatch("POST", "/holds", {"book_id": book_id, "member_id": member_id})
+    if status != 201:
+        print(data["error"], file=out)
+        return 1
+    print("hold %d" % data["position"], file=out)
+
+
 def add_member_command(args, out):
     args = list(args)
     email = None
@@ -278,6 +301,8 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
+    "hold": (hold_command, "put a member on a book's hold queue: hold BOOK_ID MEMBER_ID"),
 }
 
 
