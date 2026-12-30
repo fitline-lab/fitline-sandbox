@@ -118,8 +118,6 @@ def top_books(body, query):
 
 def list_authors(body, query):
     return 200, [{"author": name, "books": count} for name, count in models.authors()]
-
-
 def find_book_by_isbn(body, query):
     isbn = query.get("isbn")
     try:
@@ -143,8 +141,6 @@ def set_book_reference(body, query):
         )
         return status, {"error": message}
     return 200, book_json(book)
-
-
 def list_members(body, query):
     members = list(models.MEMBERS)
     if query.get("suspended") == "yes":
@@ -270,6 +266,7 @@ ROUTES = [
     ("POST", "/books/reference", set_book_reference),
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/tags", list_tags),
+    ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
     ("POST", "/members/suspend", suspend_member),

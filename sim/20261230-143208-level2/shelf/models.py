@@ -48,7 +48,6 @@ STORES.append(BOOKS)
 REFERENCE_BOOKS = []
 STORES.append(REFERENCE_BOOKS)
 
-
 def normalize_isbn(isbn):
     if not isinstance(isbn, str):
         raise ValueError("that is not an isbn")

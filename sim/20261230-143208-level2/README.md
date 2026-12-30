@@ -8,7 +8,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, with search, sorting, availability, tags, ratings, and paging.
+ - `GET /books`: the books, with search, sorting, availability, tags, ratings, and paging.
 - `POST /books`: add a book, with optional ISBN and tags.
 - `POST /books/reference`: make a book reference-only or lendable.
 - `GET /isbn`: find a book by ISBN.
@@ -40,6 +40,7 @@ Run `python3 -m shelf.cli <command>`.
 - `members`: list the members.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.
+ - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
 - `reference ID`: make a book reference-only.
 - `unreference ID`: make a reference book lendable.

@@ -179,6 +179,19 @@ def add_book_command(args, out):
     print("added book %d" % book.id, file=out)
 
 
+def isbn_command(args, out):
+    try:
+        isbn = models.normalize_isbn(args[0])
+    except (IndexError, ValueError):
+        print("no such book", file=out)
+        return 1
+    book = next((b for b in models.BOOKS if b.isbn == isbn), None)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print_books([book], out)
+
+
 def add_member_command(args, out):
     args = list(args)
     email = None
@@ -285,6 +298,8 @@ COMMANDS = {
     "top": (top_command, "list the best rated books"),
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
+    "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
+    "add-member": (add_member_command, "add a member: add-member NAME [--email ADDRESS]"),
 }
 
 
