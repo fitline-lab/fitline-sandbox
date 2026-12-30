@@ -237,19 +237,66 @@ def find_loan(book_id):
     return next((l for l in LOANS if l.book_id == book_id), None)
 
 
+@dataclass
+class HistoryEntry:
+    book_id: int
+    member_id: int
+    lent: str  # the day lent, YYYY-MM-DD
+    returned: str | None = None  # the day returned, YYYY-MM-DD; None while out
+
+
+HISTORY = []
+STORES.append(HISTORY)
+
+
 def lend(book_id, member_id, lent):
     """Lend a book on the day lent (a date) and return the loan."""
     due = lent + timedelta(days=config.LOAN_DAYS)
     loan = Loan(book_id, member_id, lent.isoformat(), due.isoformat())
     LOANS.append(loan)
+    HISTORY.append(HistoryEntry(book_id, member_id, lent.isoformat()))
     return loan
 
 
-def give_back(book_id):
-    """End the book's loan and return it."""
+def give_back(book_id, returned=None):
+    """End the book's loan on the day returned (a date; today when None) and return the loan."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    day = date.today() if returned is None else returned
+    for entry in reversed(HISTORY):
+        if (entry.book_id == book_id and entry.member_id == loan.member_id
+                and entry.returned is None):
+            entry.returned = day.isoformat()
+            break
     return loan
+
+
+def history(member_id=None, book_id=None):
+    """The loans made, the latest first, at most HISTORY_LIMIT of them.
+
+    Only the loans of member_id and of book_id are kept when they are given.
+    """
+    entries = [
+        e for e in reversed(HISTORY)
+        if (member_id is None or e.member_id == member_id)
+        and (book_id is None or e.book_id == book_id)
+    ]
+    return entries[:config.HISTORY_LIMIT]
+
+
+def count_returns():
+    """How many books have been returned so far."""
+    return sum(1 for e in HISTORY if e.returned is not None)
+
+
+def popular_books():
+    """[(book, number of loans)] for the books lent at least once, the most lent first,
+    equal numbers by book id, at most POPULAR_COUNT of them."""
+    counts = {}
+    for entry in HISTORY:
+        counts[entry.book_id] = counts.get(entry.book_id, 0) + 1
+    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    return [(find_book(book_id), number) for book_id, number in ranked[:config.POPULAR_COUNT]]
 
 
 def renew(book_id):
