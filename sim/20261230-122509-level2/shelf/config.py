@@ -12,3 +12,5 @@ MAX_TITLE_LENGTH = 200
 MAX_NAME_LENGTH = 100
 
 # Loans
+# A member may have this many books out at once.
+MAX_LOANS = 3
