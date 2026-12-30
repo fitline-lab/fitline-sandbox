@@ -16,12 +16,15 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
 - `POST /books/rate`, `GET /books/top`: rate books; `GET /books?min_rating=` filters.
+- `GET /loans/overdue`: the late loans.
+- `POST /loans/renew`: give a loan more time.
 - `POST /members/email`: set a member's email address; `GET /members?email=` finds one.
 - `GET /tags`: the tags and how many books have each; `GET /books?tag=` filters.
 - `GET /isbn`: the book with an ISBN.
 - `POST /books/reference`: keep a book in the library; `GET /books?reference=` filters.
 - `GET /authors`: the authors; `GET /books` takes `q`, `sort`, `available` and `per_page`.
 - `GET /log`, `POST /log/clear`: the library's log.
+- `POST /books/update`, `POST /books/remove`, `GET /books/removed`: change and remove books.
 
 ## Commands
 
@@ -34,6 +37,8 @@ Run `python3 -m shelf.cli <command>`.
 - `add-member NAME`: add a member.
 - `rate BOOK_ID STARS`: rate a book.
 - `top`: list the best rated books.
+- `overdue [DATE]`: list the late loans.
+- `renew BOOK_ID`: give a loan more time.
 - `email MEMBER_ID ADDRESS`: set a member's email address.
 - `tags`: list the tags.
 - `isbn NUMBER`: find a book by its ISBN.
@@ -43,6 +48,8 @@ Run `python3 -m shelf.cli <command>`.
 - `authors`: list the authors.
 - `log [KIND]`: what happened.
 - `clear-log`: empty the log.
+- `remove-book ID`: remove a book.
+- `rename-book ID TITLE`: rename a book.
 
 ## Tests
 
