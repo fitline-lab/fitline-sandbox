@@ -8,7 +8,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, a page at a time.
+- `GET /books`: the books, a page at a time. `?min_rating=N` gives only the books rated N or more.
 - `GET /books/damaged`: the damaged books.
 - `POST /books`: add a book, with an optional `"tags"` list of words.
 - `GET /books?tag=WORD`: the books with that tag, ignoring case.
@@ -16,6 +16,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /books/reference`: make a book a reference book or make it lendable.
 - `POST /books/repair`: repair a damaged book.
 - `GET /isbn`: find a book by ISBN.
+- `POST /books/rate`: rate a book, `{"id", "stars"}` with stars from 1 to 5.
+- `GET /books/top`: the best rated books.
 - `GET /members`: the members.
 - `POST /members`: add a member.
 - `POST /members/email`: set a member email address.
@@ -45,6 +47,8 @@ Run `python3 -m shelf.cli <command>`.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book. `--tag WORD` (repeatable) gives it a tag.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
+- `rate BOOK_ID STARS`: rate a book from 1 to 5 stars.
+- `top`: list the best rated books.
 - `email MEMBER_ID ADDRESS`: set a member email address.
 - `reference ID`: make a book stay in the library.
 - `unreference ID`: make a book lendable.

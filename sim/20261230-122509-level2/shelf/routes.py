@@ -8,6 +8,7 @@ from shelf import config, models
 
 
 def book_json(book):
+    rating, count = models.book_rating(book.id)
     return {
         "id": book.id,
         "title": book.title,
@@ -16,7 +17,19 @@ def book_json(book):
         "reference": book.reference,
         "damage": book.damage,
         "tags": list(book.tags),
+        "rating": rating,
+        "ratings": count,
     }
+
+
+def rated_books():
+    """The books that have a rating, as (rating, book) pairs."""
+    pairs = []
+    for book in models.BOOKS:
+        rating, _ = models.book_rating(book.id)
+        if rating is not None:
+            pairs.append((rating, book))
+    return pairs
 
 
 def member_json(member):
@@ -54,9 +67,48 @@ def list_books(body, query):
     if "tag" in query:
         tag = query["tag"].strip().lower()
         books = [book for book in books if tag in book.tags]
+    if "min_rating" in query:
+        minimum = parse_stars(query["min_rating"])
+        if minimum is None:
+            return 400, {"error": stars_message("min_rating")}
+        books = [b for rating, b in rated_books() if rating >= minimum and b in books]
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * config.PAGE_SIZE
     return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+
+
+def parse_stars(text):
+    """The number of stars in a query value, or None when it is not one
+    from 1 to config.MAX_STARS."""
+    try:
+        stars = int(text)
+    except (TypeError, ValueError):
+        return None
+    if 1 <= stars <= config.MAX_STARS:
+        return stars
+    return None
+
+
+def stars_message(name):
+    return "%s must be a number from 1 to %d" % (name, config.MAX_STARS)
+
+
+def rate_book(body, query):
+    body = body or {}
+    stars = body.get("stars")
+    # A JSON number only: a string or a fraction is not a whole number.
+    if type(stars) is not int or not 1 <= stars <= config.MAX_STARS:
+        return 400, {"error": stars_message("stars")}
+    book = models.find_book(body.get("id"))
+    if book is None:
+        return 404, {"error": "no such book"}
+    models.add_rating(book.id, stars)
+    return 200, book_json(book)
+
+
+def top_books(body, query):
+    best = sorted(rated_books(), key=lambda pair: (-pair[0], pair[1].id))
+    return 200, [book_json(b) for _, b in best[:config.TOP_COUNT]]
 
 
 def create_book(body, query):
@@ -327,6 +379,8 @@ ROUTES = [
     ("GET", "/books", list_books),
     ("GET", "/books/damaged", list_damaged),
     ("POST", "/books", create_book),
+    ("POST", "/books/rate", rate_book),
+    ("GET", "/books/top", top_books),
     ("GET", "/tags", list_tags),
     ("POST", "/books/repair", repair_book),
     ("GET", "/isbn", find_by_isbn),
