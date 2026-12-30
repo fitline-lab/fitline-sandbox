@@ -42,10 +42,16 @@ def member_json(member):
     }
 
 
+ON_ERROR = "on must be a date, YYYY-MM-DD"
+
+
 def loan_json(loan):
     return {
         "book_id": loan.book_id,
         "member_id": loan.member_id,
+        "lent": loan.lent,
+        "due": loan.due,
+        "renewals": loan.renewals,
     }
 
 
@@ -184,6 +190,9 @@ def create_loan(body, query):
     book_id, member_id = body.get("book_id"), body.get("member_id")
     if book_id is None or member_id is None:
         return 400, {"error": "book_id and member_id are needed"}
+    lent = models.day_or_today(body.get("on"))
+    if lent is None:
+        return 400, {"error": ON_ERROR}
     if models.find_book(book_id) is None:
         return 404, {"error": "no such book"}
     if models.find_member(member_id) is None:
@@ -203,10 +212,34 @@ def create_loan(body, query):
         return 409, {"error": "the member is suspended"}
     if models.count_loans(member_id) >= config.MAX_LOANS:
         return 409, {"error": "the member has too many loans"}
-    loan = models.lend(book_id, member_id)
+    loan = models.lend(book_id, member_id, lent)
     models.log("lent book %d to member %d" % (book_id, member_id))
     models.end_hold(book_id, member_id)
     return 201, loan_json(loan)
+
+
+def create_renewal(body, query):
+    body = body or {}
+    book_id = body.get("book_id")
+    if book_id is None:
+        return 400, {"error": "book_id is needed"}
+    try:
+        loan = models.renew(book_id)
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, loan_json(loan)
+
+
+def list_overdue(body, query):
+    on = models.day_or_today(query.get("on"))
+    if on is None:
+        return 400, {"error": ON_ERROR}
+    answer = []
+    for loan, days in models.overdue(on):
+        answer.append(dict(loan_json(loan), days_late=days))
+    return 200, answer
 
 
 def hold_json(hold, position):
@@ -358,6 +391,8 @@ ROUTES = [
     ("POST", "/members/suspend", suspend_member),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
+    ("POST", "/loans/renew", create_renewal),
+    ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
     ("GET", "/log", list_log),
     ("POST", "/log/clear", clear_log),

@@ -298,6 +298,37 @@ def hold_command(args, out):
     print("hold %d" % data["position"], file=out)
 
 
+def overdue_command(args, out):
+    on = models.day_or_today(args[0] if args else None)
+    if on is None:
+        print("on must be a date, YYYY-MM-DD", file=out)
+        return 1
+    late = models.overdue(on)
+    if not late:
+        print("nothing is overdue", file=out)
+        return
+    for loan, days in late:
+        print("book %d  member %d  due %s  %d days late"
+              % (loan.book_id, loan.member_id, loan.due, days), file=out)
+
+
+def renew_command(args, out):
+    if not args:
+        print("not renewed: BOOK_ID is needed", file=out)
+        return 1
+    try:
+        book_id = int(args[0])
+    except ValueError:
+        print("not renewed: BOOK_ID must be a number", file=out)
+        return 1
+    try:
+        loan = models.renew(book_id)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("due %s" % loan.due, file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books, or those with a tag: books [--tag WORD]"),
@@ -325,6 +356,8 @@ COMMANDS = {
     "clear-log": (clear_log_command, "clear the log"),
     "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
     "hold": (hold_command, "put a hold on a book: hold BOOK_ID MEMBER_ID"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
+    "renew": (renew_command, "renew a loan, moving its due day on: renew BOOK_ID"),
 }
 
 
