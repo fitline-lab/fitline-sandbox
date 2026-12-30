@@ -66,11 +66,36 @@ def rename_book_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.suspended:
+            line += " (suspended)"
         if member.email:
             line += " <%s>" % member.email
         if member.owes:
             line += " owes %d" % member.owes
         print(line, file=out)
+
+
+def set_suspended(args, out, suspended, said):
+    member = models.find_member(int(args[0]) if args and args[0].isdigit() else None)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    member.suspended = suspended
+    print(said % member.id, file=out)
+
+
+def suspend_command(args, out):
+    return set_suspended(args, out, True, "member %d suspended")
+
+
+def unsuspend_command(args, out):
+    return set_suspended(args, out, False, "member %d can borrow again")
+
+
+def suspended_command(args, out):
+    for member in models.MEMBERS:
+        if member.suspended:
+            print("%d  %s" % (member.id, member.name), file=out)
 
 
 def loans_command(args, out):
@@ -103,6 +128,21 @@ def renew_command(args, out):
     loan.renewals += 1
     loan.due += datetime.timedelta(days=config.LOAN_DAYS)
     print("due %s" % loan.due.isoformat(), file=out)
+
+
+def history_command(args, out):
+    if not args or not args[0].isdigit() or models.find_member(int(args[0])) is None:
+        print("no such member", file=out)
+        return 1
+    for loan, back in models.history(member_id=int(args[0])):
+        state = "returned %s" % back.isoformat() if back else "still out"
+        print("%s  book %d  %s" % (loan.lent.isoformat(), loan.book_id, state), file=out)
+
+
+def stats_command(args, out):
+    s = models.stats()
+    print("books %d  members %d  loans %d  returns %d"
+          % (s["books"], s["members"], s["loans"], s["returns"]), file=out)
 
 
 def add_book_command(args, out):
@@ -260,6 +300,9 @@ COMMANDS = {
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "suspend": (suspend_command, "suspend a member: suspend ID"),
+    "unsuspend": (unsuspend_command, "end a suspension: unsuspend ID"),
+    "suspended": (suspended_command, "list the suspended members"),
     "overdue": (overdue_command, "list the late loans: overdue [DATE]"),
     "renew": (renew_command, "give a loan more time: renew BOOK_ID"),
     "email": (email_command, "set a member's address: email MEMBER_ID ADDRESS"),
@@ -278,6 +321,8 @@ COMMANDS = {
     "rename-book": (rename_book_command, "rename a book: rename-book ID TITLE"),
     "fines": (fines_command, "list who owes fines"),
     "pay": (pay_command, "pay a fine: pay MEMBER_ID AMOUNT"),
+    "history": (history_command, "what a member had: history MEMBER_ID"),
+    "stats": (stats_command, "count the library"),
 }
 
 
