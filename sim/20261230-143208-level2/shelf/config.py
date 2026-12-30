@@ -3,6 +3,7 @@
 # Server
 HOST = "127.0.0.1"
 PORT = 8080
+LOG_LIMIT = 100  # entries kept in the log, the newest ones
 
 # Books
 PAGE_SIZE = 20
