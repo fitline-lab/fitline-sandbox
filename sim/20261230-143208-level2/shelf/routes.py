@@ -12,6 +12,7 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "isbn": book.isbn,
     }
     rating, count = models.rating_stats(book.id)
     data["rating"] = rating
@@ -65,7 +66,7 @@ def list_books(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"))
+        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
@@ -84,6 +85,18 @@ def rate_book(body, query):
 
 def top_books(body, query):
     return 200, [book_json(b) for b in models.top_books()]
+
+
+def find_book_by_isbn(body, query):
+    isbn = query.get("isbn")
+    try:
+        isbn = models.normalize_isbn(isbn)
+    except ValueError:
+        return 404, {"error": "no such book"}
+    book = next((b for b in models.BOOKS if b.isbn == isbn), None)
+    if book is None:
+        return 404, {"error": "no such book"}
+    return 200, book_json(book)
 
 
 def list_members(body, query):
@@ -137,6 +150,7 @@ ROUTES = [
     ("POST", "/books", create_book),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", top_books),
+    ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
     ("GET", "/loans", list_loans),
