@@ -19,6 +19,7 @@ class Book:
     id: int
     title: str
     author: str
+    isbn: str = None
     reference: bool = False
 
 
@@ -69,6 +70,26 @@ def top_books():
     """The rated books, the best first."""
     rated = [b for b in BOOKS if rating(b.id) is not None]
     return sorted(rated, key=lambda b: (-rating(b.id), b.id))[:config.TOP_COUNT]
+def plain_isbn(text):
+    """An ISBN without its hyphens and spaces."""
+    return text.replace("-", "").replace(" ", "")
+
+
+def find_isbn(isbn):
+    """The book with this ISBN, or None."""
+    return next((b for b in BOOKS if b.isbn == isbn), None)
+
+
+def clean_isbn(isbn):
+    """The ISBN as it is kept."""
+    if not isinstance(isbn, str):
+        raise ValueError("that is not an isbn")
+    isbn = plain_isbn(isbn)
+    if not isbn.isdigit() or len(isbn) not in config.ISBN_LENGTHS:
+        raise ValueError("that is not an isbn")
+    if find_isbn(isbn) is not None:
+        raise ValueError("the isbn is taken")
+    return isbn
 def set_reference(book_id, reference):
     """Say whether a book stays in the library; return the book."""
     book = find_book(book_id)
