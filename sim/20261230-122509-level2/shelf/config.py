@@ -16,6 +16,8 @@ MAX_TAGS = 5
 MAX_REFERENCE_BOOKS = 20
 MAX_DAMAGE_LENGTH = 100
 ISBN_LENGTHS = (10, 13)
+# GET /books/removed lists the latest this many removed books.
+KEEP_REMOVED = 10
 
 # Members
 MAX_NAME_LENGTH = 100

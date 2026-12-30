@@ -395,6 +395,25 @@ def history_command(args, out):
         print("%s  book %d  %s" % (entry.lent, entry.book_id, end), file=out)
 
 
+def remove_book_command(args, out):
+    book_id = parse_id(args[0]) if args else None
+    status, data = server.dispatch("POST", "/books/remove", {"id": book_id})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("removed book %d" % data["id"], file=out)
+
+
+def rename_book_command(args, out):
+    book_id = parse_id(args[0]) if args else None
+    title = " ".join(args[1:])
+    status, data = server.dispatch("POST", "/books/update", {"id": book_id, "title": title})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("renamed book %d" % data["id"], file=out)
+
+
 def stats_command(args, out):
     print("books %d  members %d  loans %d  returns %d"
           % (len(models.BOOKS), len(models.MEMBERS), len(models.LOANS), models.count_returns()),
@@ -436,6 +455,8 @@ COMMANDS = {
     "renew": (renew_command, "renew a loan, moving its due day on: renew BOOK_ID"),
     "history": (history_command, "list the loans of a member, latest first: history MEMBER_ID"),
     "stats": (stats_command, "show the library numbers: stats"),
+    "remove-book": (remove_book_command, "remove a book from the library: remove-book ID"),
+    "rename-book": (rename_book_command, "change the title of a book: rename-book ID TITLE..."),
 }
 
 

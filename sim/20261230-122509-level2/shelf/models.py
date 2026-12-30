@@ -54,6 +54,15 @@ STORES.append(BOOKS)
 REFERENCE_BOOKS = []
 STORES.append(REFERENCE_BOOKS)
 
+# Every id ever given to a book, in order. An id is never given twice, so a
+# removed book's id is not reused.
+BOOK_IDS = []
+STORES.append(BOOK_IDS)
+
+# The books removed, the latest last. Only the latest config.KEEP_REMOVED are kept.
+REMOVED_BOOKS = []
+STORES.append(REMOVED_BOOKS)
+
 def clean_tags(tags):
     """The tags as they are kept: stripped, lower case, each once, in the order
     first given. Raise ValueError when they are not valid."""
@@ -91,8 +100,42 @@ def add_book(title, author, isbn=None, tags=None):
         isbn = normalize_isbn(isbn)
         if find_isbn(isbn) is not None:
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn, tags=cleaned)
+    book = Book(BOOK_IDS[-1] + 1 if BOOK_IDS else 1, title, author, isbn, tags=cleaned)
+    BOOK_IDS.append(book.id)
     BOOKS.append(book)
+    return book
+
+
+def update_book(book, changes):
+    """Change the title, author and/or tags of a book from changes, a dict with only the
+    keys to change, and return the book. Raise ValueError, changing nothing, when there
+    is nothing to change or a change is not valid."""
+    if not changes:
+        raise ValueError("nothing to change")
+    title = changes.get("title", book.title)
+    author = changes.get("author", book.author)
+    if not title or not author or not isinstance(title, str) or not isinstance(author, str):
+        raise ValueError("title and author are needed")
+    if len(title) > config.MAX_TITLE_LENGTH:
+        raise ValueError("the title is too long")
+    tags = clean_tags(changes["tags"]) if "tags" in changes else list(book.tags)
+    book.title, book.author, book.tags = title, author, tags
+    return book
+
+
+def remove_book(book):
+    """Take a book out of the library, keep it as a removed book, and return it. Its
+    holds end. Raise ValueError when the book is out."""
+    if is_out(book.id):
+        raise ValueError("the book is out")
+    BOOKS.remove(book)
+    if book in REFERENCE_BOOKS:
+        REFERENCE_BOOKS.remove(book)
+    HOLDS[:] = [h for h in HOLDS if h.book_id != book.id]
+    REMOVED_BOOKS.append(book)
+    excess = len(REMOVED_BOOKS) - config.KEEP_REMOVED
+    if excess > 0:
+        del REMOVED_BOOKS[:excess]
     return book
 
 
@@ -339,7 +382,9 @@ def popular_books():
     for entry in HISTORY:
         counts[entry.book_id] = counts.get(entry.book_id, 0) + 1
     ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
-    return [(find_book(book_id), number) for book_id, number in ranked[:config.POPULAR_COUNT]]
+    pairs = [(find_book(book_id), number) for book_id, number in ranked]
+    # A removed book is no longer in the library, so it is not listed.
+    return [(book, number) for book, number in pairs if book is not None][:config.POPULAR_COUNT]
 
 
 def renew(book_id):

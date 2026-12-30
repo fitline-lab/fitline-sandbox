@@ -368,6 +368,35 @@ def set_book_reference(body, query):
     models.set_reference(book, bool(reference))
     return 200, book_json(book)
 
+def update_book(body, query):
+    body = body or {}
+    book = models.find_book(body.get("id"))
+    if book is None:
+        return 404, {"error": "no such book"}
+    changes = {key: body[key] for key in ("title", "author", "tags") if key in body}
+    try:
+        models.update_book(book, changes)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def remove_book(body, query):
+    body = body or {}
+    book = models.find_book(body.get("id"))
+    if book is None:
+        return 404, {"error": "no such book"}
+    try:
+        models.remove_book(book)
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def list_removed(body, query):
+    return 200, [book_json(b) for b in reversed(models.REMOVED_BOOKS)]
+
+
 def list_damaged(body, query):
     return 200, [book_json(b) for b in models.BOOKS if b.damage is not None]
 
@@ -465,6 +494,9 @@ ROUTES = [
     ("POST", "/books/repair", repair_book),
     ("GET", "/isbn", find_by_isbn),
     ("POST", "/books/reference", set_book_reference),
+    ("POST", "/books/update", update_book),
+    ("POST", "/books/remove", remove_book),
+    ("GET", "/books/removed", list_removed),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
     ("POST", "/members/email", set_member_email),
