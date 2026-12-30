@@ -237,18 +237,6 @@ def authors():
                   key=lambda row: row[0].lower())
 
 
-def has_tag(book, tag):
-    return tag.strip().lower() in book.tags
-
-
-def tag_counts():
-    counts = {}
-    for book in BOOKS:
-        for tag in book.tags:
-            counts[tag] = counts.get(tag, 0) + 1
-    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
-
-
 def set_reference(book_id, reference=True):
     """Make a book a reference book, or make it lendable again."""
     if book_id is None:
@@ -494,6 +482,8 @@ STORES.append(RATINGS)
 
 
 def rate_book(book_id, stars):
+    """Rate a book and return it. Raise LookupError for no such book,
+    ValueError for stars that are not a whole number from 1 to MAX_STARS."""
     if type(stars) is not int or not 1 <= stars <= config.MAX_STARS:
         raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
     book = find_book(book_id)
@@ -504,6 +494,8 @@ def rate_book(book_id, stars):
 
 
 def rating_stats(book_id):
+    """The rating (the average of the stars, rounded half up to one decimal,
+    or None without any) and the number of ratings, as (rating, count)."""
     stars = [rating.stars for rating in RATINGS if rating.book_id == book_id]
     if not stars:
         return None, 0
@@ -513,6 +505,8 @@ def rating_stats(book_id):
 
 
 def top_books():
+    """The config.TOP_COUNT best rated books, the highest rating first,
+    equal ones by id. Books without a rating are left out."""
     rated = []
     for book in BOOKS:
         rating, _ = rating_stats(book.id)
