@@ -2,7 +2,7 @@
 
 import sys
 
-from shelf import models, server
+from shelf import models, routes, server
 
 
 def print_books(books, out):
@@ -16,6 +16,9 @@ def print_books(books, out):
             line += " (damaged)"
         if book.tags:
             line += " [%s]" % ", ".join(book.tags)
+        rating, _ = models.book_rating(book.id)
+        if rating is not None:
+            line += " *%.1f" % rating
         print(line, file=out)
 
 
@@ -33,6 +36,35 @@ def split_tag_options(args):
         else:
             words.append(arg)
     return words, tags
+
+
+def rate_command(args, out):
+    if len(args) != 2:
+        print("usage: rate BOOK_ID STARS", file=out)
+        return 2
+    # Text that is not a number goes on as it is, and the route refuses it.
+    book_id, stars = args
+    try:
+        book_id = int(book_id)
+    except ValueError:
+        pass
+    try:
+        stars = int(stars)
+    except ValueError:
+        pass
+    status, data = routes.rate_book({"id": book_id, "stars": stars}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("book %d rated %.1f" % (data["id"], data["rating"]), file=out)
+
+
+def top_command(args, out):
+    _, data = routes.top_books(None, {})
+    if not data:
+        print("no rated books", file=out)
+        return
+    print_books([models.find_book(item["id"]) for item in data], out)
 
 
 def books_command(args, out):
@@ -345,6 +377,8 @@ COMMANDS = {
     ),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "rate": (rate_command, "rate a book from 1 to 5 stars: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "reference": (reference_command, "make a book stay in the library: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
