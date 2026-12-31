@@ -31,6 +31,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /payments`: pay a fine.
 - `GET /history`: the loans, also ended ones.
 - `GET /stats`: the library's numbers.
+- `POST /books/update`, `POST /books/remove`, `GET /books/removed`: change and remove books.
 
 ## Commands
 
@@ -64,6 +65,8 @@ Run `python3 -m shelf.cli <command>`.
 - `pay MEMBER_ID AMOUNT`: pay a fine.
 - `history MEMBER_ID`: what a member had.
 - `stats`: count the library.
+- `remove-book ID`: remove a book.
+- `rename-book ID TITLE`: rename a book.
 
 ## Tests
 
