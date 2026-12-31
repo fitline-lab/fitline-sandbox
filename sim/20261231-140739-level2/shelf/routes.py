@@ -27,8 +27,10 @@ def member_json(member):
     return {
         "id": member.id,
         "name": member.name,
+        "email": member.email,
         "suspended": member.suspended,
         "loans": models.loans_of(member.id),
+        "owes": member.owes,
     }
 
 
@@ -193,6 +195,8 @@ def list_removed(body, query):
 
 def list_members(body, query):
     members = list(models.MEMBERS)
+    if "email" in query:
+        members = [m for m in members if m.email == query["email"].strip().lower()]
     if query.get("suspended") == "yes":
         members = [m for m in members if m.suspended]
     return 200, [member_json(m) for m in members]
@@ -204,13 +208,30 @@ def list_authors(body, query):
 
 def create_member(body, query):
     body = body or {}
+    email = (body or {}).get("email")
+    if email is not None:
+        try:
+            email = models.clean_email(email)
+        except ValueError as err:
+            return 400, {"error": str(err)}
     try:
         member = models.add_member(body.get("name"))
     except ValueError as err:
         return 400, {"error": str(err)}
+    member.email = email
     return 201, member_json(member)
 
 
+def set_email(body, query):
+    body = body or {}
+    member = models.find_member(body.get("id"))
+    if member is None:
+        return 404, {"error": "no such member"}
+    try:
+        member.email = models.clean_email(body.get("email"), member)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
 def renew_loan(body, query):
     body = body or {}
     loan = models.find_loan(body.get("book_id"))
@@ -338,13 +359,33 @@ def create_return(body, query):
         return 400, {"error": "book_id is needed"}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
+    fine_day = parse_day(body.get("on"))
+    if fine_day is None:
+        return 400, {"error": BAD_DAY}
     loan = models.give_back(book_id)
     answer = loan_json(loan)
     if damage is not None:
         models.find_book(book_id).damage = damage
     answer["next_member"] = models.next_holder(book_id)
     models.note_return(loan, came_back)
+    answer["fine"] = models.charge_fine(loan, fine_day)
     return 200, answer
+
+
+def create_payment(body, query):
+    body = body or {}
+    member = models.find_member(body.get("member_id"))
+    if member is None:
+        return 404, {"error": "no such member"}
+    try:
+        models.pay(member, body.get("amount"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
+
+
+def list_fines(body, query):
+    return 200, [{"member_id": m.id, "name": m.name, "owes": m.owes} for m in models.debtors()]
 
 
 # The route table: (method, path, handler).
@@ -356,6 +397,7 @@ ROUTES = [
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("POST", "/members/email", set_email),
     ("POST", "/loans/renew", renew_loan),
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/books/rate", rate_book),
@@ -377,4 +419,6 @@ ROUTES = [
     ("POST", "/holds/cancel", cancel_hold),
     ("GET", "/history", list_history),
     ("GET", "/stats", show_stats),
+    ("POST", "/payments", create_payment),
+    ("GET", "/fines", list_fines),
 ]

@@ -197,7 +197,9 @@ def author_counts():
 class Member:
     id: int
     name: str
+    email: str = None
     suspended: bool = False
+    owes: int = 0
 
 
 MEMBERS = []
@@ -221,6 +223,17 @@ def find_member(member_id):
     return next((m for m in MEMBERS if m.id == member_id), None)
 
 
+def clean_email(email, member=None):
+    """The address as it is kept: lower case, and of one member only."""
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    name, at, host = email.partition("@")
+    if not (name and at and host) or "@" in host or len(email.split()) != 1 or len(email) > config.MAX_EMAIL_LENGTH:
+        raise ValueError("that is not an email address")
+    if any(m.email == email and m is not member for m in MEMBERS):
+        raise ValueError("the email is taken")
+    return email
 def loans_of(member_id):
     """How many books the member has now."""
     return sum(1 for loan in LOANS if loan.member_id == member_id)
@@ -386,3 +399,23 @@ def repair(book_id):
         raise ValueError("the book is not damaged")
     broken.damage = None
     return broken
+def charge_fine(loan, day):
+    """Add the fine of a loan returned on day to its member; return it."""
+    days = max((day - loan.due).days, 0)
+    fine = min(days * config.FINE_PER_DAY, config.MAX_FINE)
+    find_member(loan.member_id).owes += fine
+    return fine
+
+
+def pay(member, amount):
+    """Take a payment of a member's fines."""
+    if type(amount) is not int or amount <= 0:
+        raise ValueError("amount must be a whole number above 0")
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= amount
+
+
+def debtors():
+    """The members who owe money, the most first."""
+    return sorted((m for m in MEMBERS if m.owes > 0), key=lambda m: (-m.owes, m.id))
