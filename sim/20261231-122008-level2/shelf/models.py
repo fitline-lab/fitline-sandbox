@@ -129,6 +129,8 @@ class Member:
     id: int
     name: str
     owes: int = 0
+    email: str = None
+    suspended: bool = False
 
 
 MEMBERS = []
@@ -150,6 +152,22 @@ def add_member(name):
 def find_member(member_id):
     """The member with this id, or None."""
     return next((m for m in MEMBERS if m.id == member_id), None)
+
+
+def clean_email(email, member=None):
+    """The address as it is kept: lower case, and of one member only."""
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    name, at, host = email.partition("@")
+    if not (name and at and host) or "@" in host or len(email.split()) != 1 or len(email) > config.MAX_EMAIL_LENGTH:
+        raise ValueError("that is not an email address")
+    if any(m.email == email and m is not member for m in MEMBERS):
+        raise ValueError("the email is taken")
+    return email
+def loans_of(member_id):
+    """How many books the member has now."""
+    return sum(1 for loan in LOANS if loan.member_id == member_id)
 
 
 @dataclass
@@ -174,6 +192,39 @@ def date_loan(loan, day):
 def overdue(day):
     """The loans that were due before day, the oldest first."""
     return sorted((l for l in LOANS if l.due < day), key=lambda l: l.due)
+
+
+HISTORY = []  # [loan, the day it came back or None], the oldest first
+STORES.append(HISTORY)
+
+
+def note_loan(loan):
+    HISTORY.append([loan, None])
+
+
+def note_return(loan, day):
+    for record in HISTORY:
+        if record[0] is loan:
+            record[1] = day
+
+
+def history(member_id=None, book_id=None):
+    """The records of a member, a book or everybody, the newest first."""
+    found = [r for r in reversed(HISTORY)
+             if member_id in (None, r[0].member_id) and book_id in (None, r[0].book_id)]
+    return found[:config.HISTORY_LIMIT]
+
+
+def popular():
+    """(book, times lent) of the books lent most."""
+    counts = [(b, sum(1 for loan, _ in HISTORY if loan.book_id == b.id)) for b in BOOKS]
+    counts = sorted((c for c in counts if c[1]), key=lambda c: (-c[1], c[0].id))
+    return counts[:config.POPULAR_COUNT]
+
+
+def stats():
+    return {"books": len(BOOKS), "members": len(MEMBERS), "loans": len(LOANS),
+            "returns": sum(1 for _, back in HISTORY if back is not None)}
 
 
 def find_loan(book_id):
