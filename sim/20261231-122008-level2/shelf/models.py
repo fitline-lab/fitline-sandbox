@@ -20,6 +20,7 @@ class Book:
     title: str
     author: str
     damage: str = None
+    reference: bool = False
 
 
 BOOKS = []
@@ -42,6 +43,45 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+RATINGS = []  # (book_id, stars)
+STORES.append(RATINGS)
+
+
+def rate(book_id, stars):
+    """Keep one rating of a book."""
+    if find_book(book_id) is None:
+        raise LookupError("no such book")
+    if type(stars) is not int or not 1 <= stars <= config.MAX_STARS:
+        raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+    RATINGS.append((book_id, stars))
+
+
+def stars_of(book_id):
+    return [stars for book, stars in RATINGS if book == book_id]
+
+
+def rating(book_id):
+    """The average of the book's stars, one decimal; None without any."""
+    given = stars_of(book_id)
+    return round(sum(given) / len(given), 1) if given else None
+
+
+def top_books():
+    """The rated books, the best first."""
+    rated = [b for b in BOOKS if rating(b.id) is not None]
+    return sorted(rated, key=lambda b: (-rating(b.id), b.id))[:config.TOP_COUNT]
+def set_reference(book_id, reference):
+    """Say whether a book stays in the library; return the book."""
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    if reference and not book.reference:
+        if find_loan(book_id) is not None:
+            raise ValueError("the book is out")
+        if sum(1 for b in BOOKS if b.reference) >= config.MAX_REFERENCE_BOOKS:
+            raise ValueError("too many reference books")
+    book.reference = reference
+    return book
 def search_books(books, text):
     """The books whose title or author has text in it, ignoring case."""
     text = text.lower()

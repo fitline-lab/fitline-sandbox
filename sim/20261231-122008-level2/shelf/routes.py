@@ -12,6 +12,9 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "rating": models.rating(book.id),
+        "ratings": len(models.stars_of(book.id)),
+        "reference": book.reference,
         "available": models.find_loan(book.id) is None,
         "damage": book.damage,
     }
@@ -33,6 +36,15 @@ def loan_json(loan):
 
 def list_books(body, query):
     books = list(models.BOOKS)
+    if "min_rating" in query:
+        lowest = query["min_rating"]
+        if not (lowest.isdigit() and 1 <= int(lowest) <= config.MAX_STARS):
+            return 400, {"error": "min_rating must be a number from 1 to %d" % config.MAX_STARS}
+        books = [b for b in books if (models.rating(b.id) or 0) >= int(lowest)]
+    if query.get("reference", "yes") not in ("yes", "no"):
+        return 400, {"error": "reference must be yes or no"}
+    if "reference" in query:
+        books = [b for b in books if b.reference == (query["reference"] == "yes")]
     size_text = query.get("per_page", str(config.PAGE_SIZE))
     if "per_page" in query and not (size_text.isdigit() and 1 <= int(size_text) <= config.MAX_PAGE_SIZE):
         return 400, {"error": "per_page must be a number from 1 to %d" % config.MAX_PAGE_SIZE}
@@ -50,6 +62,34 @@ def list_books(body, query):
     size = int(size_text)
     start = (page - 1) * size
     return 200, [book_json(b) for b in books[start:start + size]]
+
+
+def mark_reference(body, query):
+    body = body or {}
+    if body.get("id") is None:
+        return 400, {"error": "id is needed"}
+    try:
+        book = models.set_reference(body["id"], bool(body.get("reference", True)))
+    except LookupError as err:
+        return 404, {"error": err.args[0]}
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def rate_book(body, query):
+    body = body or {}
+    try:
+        models.rate(body.get("id"), body.get("stars"))
+    except LookupError as err:
+        return 404, {"error": err.args[0]}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(models.find_book(body["id"]))
+
+
+def list_top(body, query):
+    return 200, [book_json(b) for b in models.top_books()]
 
 
 def create_book(body, query):
@@ -108,6 +148,8 @@ def create_loan(body, query):
         return 404, {"error": "no such member"}
     if models.find_book(book_id).damage:
         return 409, {"error": "the book is damaged"}
+    if models.find_book(book_id).reference:
+        return 409, {"error": "the book stays in the library"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
     loan = models.lend(book_id, member_id)
@@ -143,6 +185,9 @@ ROUTES = [
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("POST", "/books/rate", rate_book),
+    ("GET", "/books/top", list_top),
+    ("POST", "/books/reference", mark_reference),
     ("GET", "/authors", list_authors),
     ("POST", "/books/repair", repair_book),
     ("GET", "/books/damaged", list_damaged),
