@@ -12,6 +12,8 @@ def print_books(books, out):
             line += " (reference)"
         if models.find_loan(book.id) is not None:
             line += " (out)"
+        if book.damage:
+            line += " (damaged)"
         print(line, file=out)
 
 
@@ -71,6 +73,19 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def damaged_command(args, out):
+    print_books(models.damaged_books(), out)
+    if not models.damaged_books():
+        print("no damaged books", file=out)
+
+
+def repair_command(args, out):
+    try:
+        book = models.repair(int(args[0]) if args and args[0].isdigit() else None)
+    except (LookupError, ValueError) as err:
+        print(err.args[0], file=out)
+        return 1
+    print("repaired book %d" % book.id, file=out)
 def change_reference(args, out, reference, said):
     try:
         book = models.set_reference(int(args[0]) if args and args[0].isdigit() else None, reference)
@@ -124,6 +139,8 @@ COMMANDS = {
     "authors": (authors_command, "list the authors"),
     "log": (log_command, "what happened: log [books|members|loans]"),
     "clear-log": (clear_log_command, "empty the log"),
+    "damaged": (damaged_command, "list the damaged books"),
+    "repair": (repair_command, "mark a book as repaired: repair ID"),
 }
 
 
