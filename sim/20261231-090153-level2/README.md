@@ -25,6 +25,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /books/reference`: keep a book in the library; `GET /books?reference=` filters.
 - `GET /authors`: the authors; `GET /books` takes `q`, `sort`, `available` and `per_page`.
 - `GET /log`, `POST /log/clear`: the library's log.
+- `POST /holds`, `GET /holds`, `POST /holds/cancel`: wait for a book that is out.
 - `GET /fines`: who owes money.
 - `POST /payments`: pay a fine.
 
@@ -52,6 +53,8 @@ Run `python3 -m shelf.cli <command>`.
 - `authors`: list the authors.
 - `log [KIND]`: what happened.
 - `clear-log`: empty the log.
+- `holds BOOK_ID`: list who waits.
+- `hold BOOK_ID MEMBER_ID`: wait for a book.
 - `fines`: list who owes fines.
 - `pay MEMBER_ID AMOUNT`: pay a fine.
 
