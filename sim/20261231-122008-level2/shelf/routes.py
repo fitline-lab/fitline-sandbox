@@ -26,6 +26,7 @@ def member_json(member):
     return {
         "id": member.id,
         "name": member.name,
+        "email": member.email,
         "suspended": member.suspended,
         "loans": models.loans_of(member.id),
     }
@@ -160,6 +161,8 @@ def show_isbn(body, query):
 
 def list_members(body, query):
     members = list(models.MEMBERS)
+    if "email" in query:
+        members = [m for m in members if m.email == query["email"].strip().lower()]
     if query.get("suspended") == "yes":
         members = [m for m in members if m.suspended]
     return 200, [member_json(m) for m in members]
@@ -171,13 +174,30 @@ def list_authors(body, query):
 
 def create_member(body, query):
     body = body or {}
+    email = (body or {}).get("email")
+    if email is not None:
+        try:
+            email = models.clean_email(email)
+        except ValueError as err:
+            return 400, {"error": str(err)}
     try:
         member = models.add_member(body.get("name"))
     except ValueError as err:
         return 400, {"error": str(err)}
+    member.email = email
     return 201, member_json(member)
 
 
+def set_email(body, query):
+    body = body or {}
+    member = models.find_member(body.get("id"))
+    if member is None:
+        return 404, {"error": "no such member"}
+    try:
+        member.email = models.clean_email(body.get("email"), member)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
 def renew_loan(body, query):
     body = body or {}
     loan = models.find_loan(body.get("book_id"))
@@ -213,6 +233,18 @@ def repair_book(body, query):
 
 def list_damaged(body, query):
     return 200, [book_json(b) for b in models.damaged_books()]
+def list_history(body, query):
+    wanted = {}
+    for name in ("member_id", "book_id"):
+        if name in query:
+            wanted[name] = int(query[name]) if query[name].isdigit() else 0
+    return 200, [{"book_id": loan.book_id, "member_id": loan.member_id, "lent": loan.lent.isoformat(),
+                  "returned": back and back.isoformat()} for loan, back in models.history(**wanted)]
+
+
+def show_stats(body, query):
+    top = [{"book_id": b.id, "title": b.title, "loans": n} for b, n in models.popular()]
+    return 200, dict(models.stats(), popular=top)
 
 
 def create_loan(body, query):
@@ -243,6 +275,7 @@ def create_loan(body, query):
     loan = models.lend(book_id, member_id)
     models.date_loan(loan, day)
     models.drop_hold(book_id, member_id)
+    models.note_loan(loan)
     return 201, loan_json(loan)
 
 
@@ -278,6 +311,9 @@ def cancel_hold(body, query):
 
 def create_return(body, query):
     body = body or {}
+    came_back = parse_day(body.get("on"))
+    if came_back is None:
+        return 400, {"error": BAD_DAY}
     book_id = body.get("book_id")
     damage = body.get("damage")
     if damage is not None:
@@ -294,6 +330,7 @@ def create_return(body, query):
     if damage is not None:
         models.find_book(book_id).damage = damage
     answer["next_member"] = models.next_holder(book_id)
+    models.note_return(loan, came_back)
     return 200, answer
 
 
@@ -306,6 +343,7 @@ ROUTES = [
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("POST", "/members/email", set_email),
     ("POST", "/members/suspend", suspend_member),
     ("POST", "/loans/renew", renew_loan),
     ("GET", "/loans/overdue", list_overdue),
@@ -321,4 +359,6 @@ ROUTES = [
     ("POST", "/holds", create_hold),
     ("GET", "/holds", list_holds),
     ("POST", "/holds/cancel", cancel_hold),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", show_stats),
 ]

@@ -15,6 +15,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
+- `POST /members/email`: set a member's email address; `GET /members?email=` finds one.
 - `POST /members/suspend`: suspend a member, or end it; `GET /members?suspended=yes`.
 - `GET /loans/overdue`: the late loans.
 - `POST /loans/renew`: give a loan more time.
@@ -25,6 +26,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /books/damaged`, `POST /books/repair`: the damaged books, and their repair.
 - `GET /log`, `POST /log/clear`: the library's log.
 - `POST /holds`, `GET /holds`, `POST /holds/cancel`: wait for a book that is out.
+- `GET /history`: the loans, also ended ones.
+- `GET /stats`: the library's numbers.
 
 ## Commands
 
@@ -35,6 +38,7 @@ Run `python3 -m shelf.cli <command>`.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR`: add a book.
 - `add-member NAME`: add a member.
+- `email MEMBER_ID ADDRESS`: set a member's email address.
 - `suspend ID`, `unsuspend ID`: stop and allow borrowing.
 - `suspended`: list the suspended members.
 - `overdue [DATE]`: list the late loans.
@@ -52,6 +56,8 @@ Run `python3 -m shelf.cli <command>`.
 - `clear-log`: empty the log.
 - `holds BOOK_ID`: list who waits.
 - `hold BOOK_ID MEMBER_ID`: wait for a book.
+- `history MEMBER_ID`: what a member had.
+- `stats`: count the library.
 
 ## Tests
 
