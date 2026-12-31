@@ -27,6 +27,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /log`, `POST /log/clear`: the library's log.
 - `GET /fines`: who owes money.
 - `POST /payments`: pay a fine.
+- `POST /books/update`, `POST /books/remove`, `GET /books/removed`: change and remove books.
 
 ## Commands
 
@@ -54,6 +55,8 @@ Run `python3 -m shelf.cli <command>`.
 - `clear-log`: empty the log.
 - `fines`: list who owes fines.
 - `pay MEMBER_ID AMOUNT`: pay a fine.
+- `remove-book ID`: remove a book.
+- `rename-book ID TITLE`: rename a book.
 
 ## Tests
 
