@@ -35,7 +35,32 @@ def members_command(args, out):
         line = "%d  %s" % (member.id, member.name)
         if member.email:
             line += " <%s>" % member.email
+        if member.suspended:
+            line += " (suspended)"
         print(line, file=out)
+
+
+def set_suspended(args, out, suspended, said):
+    member = models.find_member(int(args[0]) if args and args[0].isdigit() else None)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    member.suspended = suspended
+    print(said % member.id, file=out)
+
+
+def suspend_command(args, out):
+    return set_suspended(args, out, True, "member %d suspended")
+
+
+def unsuspend_command(args, out):
+    return set_suspended(args, out, False, "member %d can borrow again")
+
+
+def suspended_command(args, out):
+    for member in models.MEMBERS:
+        if member.suspended:
+            print("%d  %s" % (member.id, member.name), file=out)
 
 
 def loans_command(args, out):
@@ -177,6 +202,9 @@ COMMANDS = {
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "email": (email_command, "set a member's address: email MEMBER_ID ADDRESS"),
+    "suspend": (suspend_command, "suspend a member: suspend ID"),
+    "unsuspend": (unsuspend_command, "end a suspension: unsuspend ID"),
+    "suspended": (suspended_command, "list the suspended members"),
     "isbn": (isbn_command, "find a book by its ISBN: isbn NUMBER"),
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
     "top": (top_command, "list the best rated books"),
