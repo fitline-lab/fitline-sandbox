@@ -13,6 +13,8 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "rating": models.rating(book.id),
+        "ratings": len(models.stars_of(book.id)),
         "tags": list(book.tags),
         "isbn": book.isbn,
         "reference": book.reference,
@@ -69,6 +71,11 @@ def clear_log(body, query):
 
 def list_books(body, query):
     books = list(models.BOOKS)
+    if "min_rating" in query:
+        lowest = query["min_rating"]
+        if not (lowest.isdigit() and 1 <= int(lowest) <= config.MAX_STARS):
+            return 400, {"error": "min_rating must be a number from 1 to %d" % config.MAX_STARS}
+        books = [b for b in books if (models.rating(b.id) or 0) >= int(lowest)]
     if "tag" in query:
         books = [b for b in books if query["tag"].lower() in b.tags]
     if query.get("reference", "yes") not in ("yes", "no"):
@@ -111,6 +118,21 @@ def list_tags(body, query):
     return 200, [{"tag": tag, "books": number} for tag, number in models.tag_counts()]
 
 
+def rate_book(body, query):
+    body = body or {}
+    try:
+        models.rate(body.get("id"), body.get("stars"))
+    except LookupError as err:
+        return 404, {"error": err.args[0]}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(models.find_book(body["id"]))
+
+
+def list_top(body, query):
+    return 200, [book_json(b) for b in models.top_books()]
+
+
 def create_book(body, query):
     body = body or {}
     isbn = (body or {}).get("isbn")
@@ -141,6 +163,32 @@ def show_isbn(body, query):
     if book is None:
         return 404, {"error": "no such book"}
     return 200, book_json(book)
+
+
+def update_book(body, query):
+    body = body or {}
+    book = models.find_book(body.get("id"))
+    if book is None:
+        return 404, {"error": "no such book"}
+    try:
+        models.edit_book(book, body)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def delete_book(body, query):
+    try:
+        book = models.remove_book((body or {}).get("id"))
+    except LookupError as err:
+        return 404, {"error": err.args[0]}
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def list_removed(body, query):
+    return 200, [book_json(b) for b in models.REMOVED]
 
 
 def list_members(body, query):
@@ -293,6 +341,8 @@ ROUTES = [
     ("POST", "/returns", create_return),
     ("POST", "/loans/renew", renew_loan),
     ("GET", "/loans/overdue", list_overdue),
+    ("POST", "/books/rate", rate_book),
+    ("GET", "/books/top", list_top),
     ("GET", "/tags", list_tags),
     ("POST", "/members/suspend", suspend_member),
     ("GET", "/isbn", show_isbn),
@@ -302,6 +352,9 @@ ROUTES = [
     ("POST", "/log/clear", clear_log),
     ("POST", "/books/repair", repair_book),
     ("GET", "/books/damaged", list_damaged),
+    ("POST", "/books/update", update_book),
+    ("POST", "/books/remove", delete_book),
+    ("GET", "/books/removed", list_removed),
     ("POST", "/holds", create_hold),
     ("GET", "/holds", list_holds),
     ("POST", "/holds/cancel", cancel_hold),

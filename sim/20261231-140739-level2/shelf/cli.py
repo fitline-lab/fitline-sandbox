@@ -9,6 +9,8 @@ from shelf import config, models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if models.rating(book.id) is not None:
+            line += " *%.1f" % models.rating(book.id)
         if book.tags:
             line += " [%s]" % ", ".join(book.tags)
         if book.reference:
@@ -39,6 +41,28 @@ def books_command(args, out):
 def tags_command(args, out):
     for tag, number in models.tag_counts():
         print("%s  %d" % (tag, number), file=out)
+
+
+def remove_book_command(args, out):
+    try:
+        book = models.remove_book(int(args[0]) if args and args[0].isdigit() else None)
+    except (LookupError, ValueError) as err:
+        print(err.args[0], file=out)
+        return 1
+    print("removed book %d" % book.id, file=out)
+
+
+def rename_book_command(args, out):
+    book = models.find_book(int(args[0]) if args and args[0].isdigit() else None)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    try:
+        models.edit_book(book, {"title": " ".join(args[1:])})
+    except ValueError as err:
+        print(err, file=out)
+        return 1
+    print("renamed book %d" % book.id, file=out)
 
 
 def members_command(args, out):
@@ -174,6 +198,20 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def rate_command(args, out):
+    book_id, stars = [int(a) if a.isdigit() else None for a in (list(args) + ["", ""])[:2]]
+    try:
+        models.rate(book_id, stars)
+    except (LookupError, ValueError) as err:
+        print(err.args[0], file=out)
+        return 1
+    print("book %d rated %.1f" % (book_id, models.rating(book_id)), file=out)
+
+
+def top_command(args, out):
+    print_books(models.top_books(), out)
+    if not models.top_books():
+        print("no rated books", file=out)
 def isbn_command(args, out):
     book = models.find_isbn(models.plain_isbn(" ".join(args)))
     if book is None:
@@ -241,6 +279,8 @@ COMMANDS = {
     "add-member": (add_member_command, "add a member: add-member NAME"),
     "overdue": (overdue_command, "list the late loans: overdue [DATE]"),
     "renew": (renew_command, "give a loan more time: renew BOOK_ID"),
+    "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
     "tags": (tags_command, "list the tags"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "end a suspension: unsuspend ID"),
@@ -255,6 +295,8 @@ COMMANDS = {
     "clear-log": (clear_log_command, "empty the log"),
     "damaged": (damaged_command, "list the damaged books"),
     "repair": (repair_command, "mark a book as repaired: repair ID"),
+    "remove-book": (remove_book_command, "remove a book: remove-book ID"),
+    "rename-book": (rename_book_command, "rename a book: rename-book ID TITLE"),
     "holds": (holds_command, "list who waits: holds BOOK_ID"),
     "hold": (hold_command, "wait for a book: hold BOOK_ID MEMBER_ID"),
 }

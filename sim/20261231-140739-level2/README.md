@@ -17,6 +17,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /returns`: take a book back.
 - `GET /loans/overdue`: the late loans.
 - `POST /loans/renew`: give a loan more time.
+- `POST /books/rate`, `GET /books/top`: rate books; `GET /books?min_rating=` filters.
 - `GET /tags`: the tags and how many books have each; `GET /books?tag=` filters.
 - `POST /members/suspend`: suspend a member, or end it; `GET /members?suspended=yes`.
 - `GET /isbn`: the book with an ISBN.
@@ -24,6 +25,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /authors`: the authors; `GET /books` takes `q`, `sort`, `available` and `per_page`.
 - `GET /log`, `POST /log/clear`: the library's log.
 - `GET /books/damaged`, `POST /books/repair`: the damaged books, and their repair.
+- `POST /books/update`, `POST /books/remove`, `GET /books/removed`: change and remove books.
 - `POST /holds`, `GET /holds`, `POST /holds/cancel`: wait for a book that is out.
 
 ## Commands
@@ -37,6 +39,8 @@ Run `python3 -m shelf.cli <command>`.
 - `add-member NAME`: add a member.
 - `overdue [DATE]`: list the late loans.
 - `renew BOOK_ID`: give a loan more time.
+- `rate BOOK_ID STARS`: rate a book.
+- `top`: list the best rated books.
 - `tags`: list the tags.
 - `suspend ID`, `unsuspend ID`: stop and allow borrowing.
 - `suspended`: list the suspended members.
@@ -49,6 +53,8 @@ Run `python3 -m shelf.cli <command>`.
 - `clear-log`: empty the log.
 - `damaged`: list the damaged books.
 - `repair ID`: mark a book as repaired.
+- `remove-book ID`: remove a book.
+- `rename-book ID TITLE`: rename a book.
 - `holds BOOK_ID`: list who waits.
 - `hold BOOK_ID MEMBER_ID`: wait for a book.
 
