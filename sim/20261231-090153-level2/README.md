@@ -16,6 +16,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
 - `GET /tags`: the tags and how many books have each; `GET /books?tag=` filters.
+- `POST /members/email`: set a member's email address; `GET /members?email=` finds one.
 - `GET /loans/overdue`: the late loans.
 - `POST /loans/renew`: give a loan more time.
 - `POST /members/suspend`: suspend a member, or end it; `GET /members?suspended=yes`.
@@ -24,6 +25,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /books/reference`: keep a book in the library; `GET /books?reference=` filters.
 - `GET /authors`: the authors; `GET /books` takes `q`, `sort`, `available` and `per_page`.
 - `GET /log`, `POST /log/clear`: the library's log.
+- `GET /fines`: who owes money.
+- `POST /payments`: pay a fine.
 
 ## Commands
 
@@ -35,6 +38,7 @@ Run `python3 -m shelf.cli <command>`.
 - `add-book TITLE AUTHOR`: add a book.
 - `add-member NAME`: add a member.
 - `tags`: list the tags.
+- `email MEMBER_ID ADDRESS`: set a member's email address.
 - `overdue [DATE]`: list the late loans.
 - `renew BOOK_ID`: give a loan more time.
 - `suspend ID`, `unsuspend ID`: stop and allow borrowing.
@@ -48,6 +52,8 @@ Run `python3 -m shelf.cli <command>`.
 - `authors`: list the authors.
 - `log [KIND]`: what happened.
 - `clear-log`: empty the log.
+- `fines`: list who owes fines.
+- `pay MEMBER_ID AMOUNT`: pay a fine.
 
 ## Tests
 
