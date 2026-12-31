@@ -20,6 +20,7 @@ class Book:
     id: int
     title: str
     author: str
+    tags: tuple = ()
     isbn: str = None
     damage: str = None
     reference: bool = False
@@ -29,16 +30,44 @@ BOOKS = []
 STORES.append(BOOKS)
 
 
-def add_book(title, author):
+def add_book(title, author, tags=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
+    tags = clean_tags(tags)
     book = Book(len(BOOKS) + 1, title, author)
+    book.tags = tags
     BOOKS.append(book)
     note("books", "added book %d" % book.id)
     return book
+
+
+def clean_tags(tags):
+    """The tags as they are kept: lower case, each one once."""
+    if tags is None:
+        return []
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    kept = []
+    for tag in (t.strip().lower() for t in tags):
+        if len(tag.split()) != 1 or len(tag) > config.MAX_TAG_LENGTH:
+            raise ValueError("tags must be a list of words")
+        if tag not in kept:
+            kept.append(tag)
+    if len(kept) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return kept
+
+
+def tag_counts():
+    """(tag, number of books), the most used first, then by name."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
 def find_book(book_id):
@@ -128,6 +157,7 @@ def author_counts():
 class Member:
     id: int
     name: str
+    owes: int = 0
     email: str = None
     suspended: bool = False
 
@@ -329,3 +359,23 @@ def log_entries(kind=None):
     if kind not in (None, "books", "members", "loans"):
         raise ValueError("kind must be books, members or loans")
     return [(number, what) for number, of, what in LOG if kind in (None, of)]
+def charge_fine(loan, day):
+    """Add the fine of a loan returned on day to its member; return it."""
+    days = max((day - loan.due).days, 0)
+    fine = min(days * config.FINE_PER_DAY, config.MAX_FINE)
+    find_member(loan.member_id).owes += fine
+    return fine
+
+
+def pay(member, amount):
+    """Take a payment of a member's fines."""
+    if type(amount) is not int or amount <= 0:
+        raise ValueError("amount must be a whole number above 0")
+    if amount > member.owes:
+        raise ValueError("that is more than the member owes")
+    member.owes -= amount
+
+
+def debtors():
+    """The members who owe money, the most first."""
+    return sorted((m for m in MEMBERS if m.owes > 0), key=lambda m: (-m.owes, m.id))
