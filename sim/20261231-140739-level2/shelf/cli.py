@@ -72,6 +72,8 @@ def members_command(args, out):
             line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
+        if member.owes:
+            line += " owes %d" % member.owes
         print(line, file=out)
 
 
@@ -293,6 +295,24 @@ def log_command(args, out):
 def clear_log_command(args, out):
     print("cleared %d entries" % len(models.LOG), file=out)
     models.LOG.clear()
+def fines_command(args, out):
+    for member in models.debtors():
+        print("%d  %s  %d" % (member.id, member.name, member.owes), file=out)
+    if not models.debtors():
+        print("no fines", file=out)
+
+
+def pay_command(args, out):
+    member = models.find_member(int(args[0]) if args and args[0].isdigit() else None)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    try:
+        models.pay(member, int(args[1]) if len(args) > 1 and args[1].isdigit() else None)
+    except ValueError as err:
+        print(err, file=out)
+        return 1
+    print("member %d owes %d" % (member.id, member.owes), file=out)
 
 
 # The command table: name -> (function, help).
@@ -325,6 +345,8 @@ COMMANDS = {
     "rename-book": (rename_book_command, "rename a book: rename-book ID TITLE"),
     "holds": (holds_command, "list who waits: holds BOOK_ID"),
     "hold": (hold_command, "wait for a book: hold BOOK_ID MEMBER_ID"),
+    "fines": (fines_command, "list who owes fines"),
+    "pay": (pay_command, "pay a fine: pay MEMBER_ID AMOUNT"),
 }
 
 
