@@ -12,6 +12,8 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "rating": models.rating(book.id),
+        "ratings": len(models.stars_of(book.id)),
         "reference": book.reference,
         "available": models.find_loan(book.id) is None,
     }
@@ -33,6 +35,11 @@ def loan_json(loan):
 
 def list_books(body, query):
     books = list(models.BOOKS)
+    if "min_rating" in query:
+        lowest = query["min_rating"]
+        if not (lowest.isdigit() and 1 <= int(lowest) <= config.MAX_STARS):
+            return 400, {"error": "min_rating must be a number from 1 to %d" % config.MAX_STARS}
+        books = [b for b in books if (models.rating(b.id) or 0) >= int(lowest)]
     if query.get("reference", "yes") not in ("yes", "no"):
         return 400, {"error": "reference must be yes or no"}
     if "reference" in query:
@@ -67,6 +74,21 @@ def mark_reference(body, query):
     except ValueError as err:
         return 409, {"error": str(err)}
     return 200, book_json(book)
+
+
+def rate_book(body, query):
+    body = body or {}
+    try:
+        models.rate(body.get("id"), body.get("stars"))
+    except LookupError as err:
+        return 404, {"error": err.args[0]}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(models.find_book(body["id"]))
+
+
+def list_top(body, query):
+    return 200, [book_json(b) for b in models.top_books()]
 
 
 def create_book(body, query):
@@ -138,6 +160,8 @@ ROUTES = [
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("POST", "/books/rate", rate_book),
+    ("GET", "/books/top", list_top),
     ("POST", "/books/reference", mark_reference),
     ("GET", "/authors", list_authors),
 ]
