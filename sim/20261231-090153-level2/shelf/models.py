@@ -21,6 +21,7 @@ class Book:
     title: str
     author: str
     damage: str = None
+    tags: tuple = ()
     isbn: str = None
     reference: bool = False
 
@@ -29,16 +30,44 @@ BOOKS = []
 STORES.append(BOOKS)
 
 
-def add_book(title, author):
+def add_book(title, author, tags=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
+    tags = clean_tags(tags)
     book = Book(len(BOOKS) + 1, title, author)
+    book.tags = tags
     BOOKS.append(book)
     note("books", "added book %d" % book.id)
     return book
+
+
+def clean_tags(tags):
+    """The tags as they are kept: lower case, each one once."""
+    if tags is None:
+        return []
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    kept = []
+    for tag in (t.strip().lower() for t in tags):
+        if len(tag.split()) != 1 or len(tag) > config.MAX_TAG_LENGTH:
+            raise ValueError("tags must be a list of words")
+        if tag not in kept:
+            kept.append(tag)
+    if len(kept) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return kept
+
+
+def tag_counts():
+    """(tag, number of books), the most used first, then by name."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
 def find_book(book_id):
