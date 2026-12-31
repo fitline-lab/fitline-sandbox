@@ -8,11 +8,25 @@ from shelf import models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if models.rating(book.id) is not None:
+            line += " *%.1f" % models.rating(book.id)
+        if book.reference:
+            line += " (reference)"
+        if models.find_loan(book.id) is not None:
+            line += " (out)"
         print(line, file=out)
 
 
 def books_command(args, out):
     books = list(models.BOOKS)
+    if "--available" in args:
+        books = [b for b in books if models.find_loan(b.id) is None]
+    if "--sort" in args:
+        key = args[args.index("--sort") + 1]
+        if key not in ("title", "author"):
+            print("sort must be title or author", file=out)
+            return 1
+        books = models.sort_books(books, key)
     print_books(books, out)
 
 
@@ -53,6 +67,17 @@ def loans_command(args, out):
 
 
 def add_book_command(args, out):
+    args, isbn = list(args), None
+    if "--isbn" in args:
+        at = args.index("--isbn")
+        isbn = args[at + 1]
+        del args[at:at + 2]
+    if isbn is not None:
+        try:
+            isbn = models.clean_isbn(isbn)
+        except ValueError as err:
+            print("not added: %s" % err, file=out)
+            return 1
     words = list(args)
     title, author = (words + ["", ""])[:2]
     try:
@@ -60,7 +85,20 @@ def add_book_command(args, out):
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
+    book.isbn = isbn
     print("added book %d" % book.id, file=out)
+
+
+def search_command(args, out):
+    found = models.search_books(models.BOOKS, " ".join(args))
+    print_books(found, out)
+    if not found:
+        print("no books found", file=out)
+
+
+def authors_command(args, out):
+    for author, number in models.author_counts():
+        print("%s  %d" % (author, number), file=out)
 
 
 def add_member_command(args, out):
@@ -70,6 +108,65 @@ def add_member_command(args, out):
         print("not added: %s" % err, file=out)
         return 1
     print("added member %d" % member.id, file=out)
+
+
+def isbn_command(args, out):
+    book = models.find_isbn(models.plain_isbn(" ".join(args)))
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print_books([book], out)
+def rate_command(args, out):
+    book_id, stars = [int(a) if a.isdigit() else None for a in (list(args) + ["", ""])[:2]]
+    try:
+        models.rate(book_id, stars)
+    except (LookupError, ValueError) as err:
+        print(err.args[0], file=out)
+        return 1
+    print("book %d rated %.1f" % (book_id, models.rating(book_id)), file=out)
+
+
+def top_command(args, out):
+    print_books(models.top_books(), out)
+    if not models.top_books():
+        print("no rated books", file=out)
+def change_reference(args, out, reference, said):
+    try:
+        book = models.set_reference(int(args[0]) if args and args[0].isdigit() else None, reference)
+    except (LookupError, ValueError) as err:
+        print(err.args[0], file=out)
+        return 1
+    print(said % book.id, file=out)
+
+
+def reference_command(args, out):
+    return change_reference(args, out, True, "book %d stays in the library")
+
+
+def unreference_command(args, out):
+    return change_reference(args, out, False, "book %d can be lent")
+
+
+def references_command(args, out):
+    found = [b for b in models.BOOKS if b.reference]
+    print_books(found, out)
+    if not found:
+        print("no reference books", file=out)
+def log_command(args, out):
+    try:
+        entries = models.log_entries(args[0] if args else None)
+    except ValueError as err:
+        print(err, file=out)
+        return 1
+    for number, what in entries:
+        print("%d  %s" % (number, what), file=out)
+    if not entries:
+        print("the log is empty", file=out)
+
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % len(models.LOG), file=out)
+    models.LOG.clear()
 
 
 # The command table: name -> (function, help).
@@ -82,6 +179,16 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "end a suspension: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "isbn": (isbn_command, "find a book by its ISBN: isbn NUMBER"),
+    "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
+    "reference": (reference_command, "keep a book in the library: reference ID"),
+    "unreference": (unreference_command, "allow a book to be lent: unreference ID"),
+    "references": (references_command, "list the books that stay in the library"),
+    "search": (search_command, "find books: search WORDS"),
+    "authors": (authors_command, "list the authors"),
+    "log": (log_command, "what happened: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "empty the log"),
 }
 
 
