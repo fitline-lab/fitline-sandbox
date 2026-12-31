@@ -1,4 +1,5 @@
 """Data classes and the in-memory stores."""
+import datetime
 
 from dataclasses import dataclass
 
@@ -159,10 +160,24 @@ def loans_of(member_id):
 class Loan:
     book_id: int
     member_id: int
+    lent: datetime.date = None
+    due: datetime.date = None
+    renewals: int = 0
 
 
 LOANS = []
 STORES.append(LOANS)
+
+
+def date_loan(loan, day):
+    """Say when the loan started and when it is due."""
+    loan.lent = day
+    loan.due = day + datetime.timedelta(days=config.LOAN_DAYS)
+
+
+def overdue(day):
+    """The loans that were due before day, the oldest first."""
+    return sorted((l for l in LOANS if l.due < day), key=lambda l: l.due)
 
 
 def find_loan(book_id):
