@@ -286,12 +286,14 @@ def find_loan(book_id):
 
 
 def lend(book_id, member_id, on=None):
-    """Lend a book on the day on (YYYY-MM-DD, today by default); return the loan."""
+    """Lend a book on the day on (YYYY-MM-DD, today by default); return the loan.
+    The member's hold on the book, if any, ends."""
     lent = on or today_text()
     due = parse_day(lent) + timedelta(days=config.LOAN_DAYS)
     loan = Loan(book_id, member_id, lent, due.isoformat())
     LOANS.append(loan)
     add_log("loans", "lent book %d to member %d" % (book_id, member_id))
+    remove_hold(book_id, member_id)
     return loan
 
 
@@ -339,6 +341,53 @@ def clear_log():
     count = len(LOG)
     LOG.clear()
     return count
+
+
+@dataclass
+class Hold:
+    book_id: int
+    member_id: int
+
+
+# The holds, in the order they were made: the queue of each book, oldest first.
+HOLDS = []
+STORES.append(HOLDS)
+
+
+def holds_of(book_id):
+    """The queue of holds on this book, the oldest first."""
+    return [h for h in HOLDS if h.book_id == book_id]
+
+
+def find_hold(book_id, member_id):
+    """The member's hold on this book, or None."""
+    return next((h for h in HOLDS if h.book_id == book_id and h.member_id == member_id), None)
+
+
+def count_holds(member_id):
+    """How many holds the member has now."""
+    return sum(1 for h in HOLDS if h.member_id == member_id)
+
+
+def queue_position(book_id, member_id):
+    """The place of the member in the queue for the book, 1 being next."""
+    queue = holds_of(book_id)
+    return [h.member_id for h in queue].index(member_id) + 1
+
+
+def add_hold(book_id, member_id):
+    """Put the member at the end of the queue for the book and return the hold."""
+    hold = Hold(book_id, member_id)
+    HOLDS.append(hold)
+    return hold
+
+
+def remove_hold(book_id, member_id):
+    """Take the member's hold on the book out of the queue and return it, or None."""
+    hold = find_hold(book_id, member_id)
+    if hold is not None:
+        HOLDS.remove(hold)
+    return hold
 
 
 def clean_tags(tags):
