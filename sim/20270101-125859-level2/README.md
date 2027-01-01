@@ -24,6 +24,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /returns`: take a book back. The answer has `next_member`, the first in the queue of holds, or null. `on` is the day of the return (today by default). The answer has `fine`, the late fee in cents (0 when not late), which the member owes.
 - `POST /payments`: pay part of a member's fines, as `{"member_id", "amount"}` with the amount in whole cents.
 - `GET /fines`: the members who owe fines, the most owed first.
+- `GET /history`: the loans made, the latest first, at most `config.HISTORY_LIMIT`. `?member_id=N` and `?book_id=N` give only that member's or that book's loans; `returned` is null while the book is out.
+- `GET /stats`: the numbers of books, members, books out now and returns, and `popular`, the books lent most often (`config.POPULAR_COUNT` of them).
 - `GET /holds?book_id=N`: the queue of holds on a book, the next first.
 - `POST /holds`: wait for a book that is out, as `{"book_id", "member_id"}`.
 - `POST /holds/cancel`: give up a hold, as `{"book_id", "member_id"}`.
@@ -70,6 +72,8 @@ Run `python3 -m shelf.cli <command>`.
 - `rename-book ID TITLE...`: change the title of a book.
 - `fines`: list the members who owe fines, the most owed first.
 - `pay MEMBER_ID AMOUNT`: pay part of a member's fines (AMOUNT in whole cents).
+- `history MEMBER_ID`: list a member's loans, latest first, as `<lent>  book <id>  returned <day>` or `<lent>  book <id>  still out`.
+- `stats`: show the numbers of books, members, loans and returns.
 
 ## Tests
 

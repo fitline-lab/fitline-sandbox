@@ -339,7 +339,7 @@ def create_return(body, query):
     if loan is None:
         return 404, {"error": "the book is not out"}
     fine = models.fine_for(loan, on)
-    models.give_back(book_id)
+    models.give_back(book_id, on)
     member = models.find_member(loan.member_id)
     if member is not None and fine:
         models.add_fine(member, fine)
@@ -348,6 +348,49 @@ def create_return(body, query):
     answer["next_member"] = queue[0].member_id if queue else None
     answer["fine"] = fine
     return 200, answer
+
+
+def history_json(entry):
+    return {
+        "book_id": entry.book_id,
+        "member_id": entry.member_id,
+        "lent": entry.lent,
+        "returned": entry.returned,
+    }
+
+
+def list_history(body, query):
+    try:
+        member_id = _number_in(query, "member_id")
+        book_id = _number_in(query, "book_id")
+    except ValueError:
+        return 200, []  # no loan has an id that is not a number
+    return 200, [history_json(e) for e in models.history(member_id, book_id)]
+
+
+def _number_in(query, name):
+    """The number under name in the query, or None when it is not given."""
+    if name not in query:
+        return None
+    return int(query[name])
+
+
+def show_stats(body, query):
+    popular = []
+    for book_id, loans in models.popular_books():
+        book = models.find_any_book(book_id)
+        popular.append({
+            "book_id": book_id,
+            "title": book.title if book else None,
+            "loans": loans,
+        })
+    return 200, {
+        "books": len(models.BOOKS),
+        "members": len(models.MEMBERS),
+        "loans": len(models.LOANS),
+        "returns": models.returns_count(),
+        "popular": popular,
+    }
 
 
 def create_payment(body, query):
@@ -458,6 +501,8 @@ ROUTES = [
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/loans/renew", create_renew),
     ("POST", "/returns", create_return),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", show_stats),
     ("GET", "/holds", list_holds),
     ("POST", "/holds", create_hold),
     ("POST", "/holds/cancel", cancel_hold),
