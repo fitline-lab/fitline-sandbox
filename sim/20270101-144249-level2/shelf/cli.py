@@ -11,12 +11,40 @@ def print_books(books, out):
         rating = models.rating_of(book.id)
         if rating is not None:
             line += " *%.1f" % rating
+        if models.is_out(book):
+            line += " (out)"
         print(line, file=out)
 
 
 def books_command(args, out):
-    books = list(models.BOOKS)
+    sort, available = None, None
+    words = list(args)
+    while words:
+        word = words.pop(0)
+        if word == "--available":
+            available = True
+        elif word == "--sort":
+            sort = words.pop(0) if words else None
+            if sort not in models.SORTS:
+                print("sort must be title or author", file=out)
+                return 1
+        else:
+            print("unknown option: %s" % word, file=out)
+            return 2
+    print_books(models.find_books(None, sort, available), out)
+
+
+def search_command(args, out):
+    books = models.find_books(" ".join(args))
+    if not books:
+        print("no books found", file=out)
+        return
     print_books(books, out)
+
+
+def authors_command(args, out):
+    for author, count in models.authors():
+        print("%s  %d" % (author, count), file=out)
 
 
 def rate_command(args, out):
@@ -179,7 +207,12 @@ def email_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books"),
+    "books": (
+        books_command,
+        "list the books: books [--sort title|author] [--available]",
+    ),
+    "search": (search_command, "find books by title or author: search WORDS..."),
+    "authors": (authors_command, "list the authors and how many books each has"),
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
     "top": (top_command, "list the best rated books"),
     "members": (members_command, "list the members"),
