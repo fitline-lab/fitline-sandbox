@@ -8,31 +8,52 @@ from shelf import models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
-        if book.tags:
-            line += " [%s]" % ", ".join(book.tags)
         print(line, file=out)
 
 
 def books_command(args, out):
-    if not args:
-        books = list(models.BOOKS)
-    elif len(args) == 2 and args[0] == "--tag":
-        books = models.books_with_tag(args[1])
-    else:
-        print("usage: books [--tag WORD]", file=out)
-        return 2
+    books = list(models.BOOKS)
     print_books(books, out)
-
-
-def tags_command(args, out):
-    for tag, count in models.tag_counts():
-        print("%s  %d" % (tag, count), file=out)
 
 
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.email:
+            line += " <%s>" % member.email
+        if member.suspended:
+            line += " (suspended)"
         print(line, file=out)
+
+
+def set_suspended_command(args, out, suspended):
+    """Suspend or unsuspend the member whose id is the first argument."""
+    try:
+        member = models.find_member(int(args[0]))
+    except (IndexError, ValueError):
+        member = None
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    models.set_suspended(member, suspended)
+    if suspended:
+        print("member %d suspended" % member.id, file=out)
+    else:
+        print("member %d can borrow again" % member.id, file=out)
+
+
+def suspend_command(args, out):
+    return set_suspended_command(args, out, True)
+
+
+def unsuspend_command(args, out):
+    return set_suspended_command(args, out, False)
+
+
+def suspended_command(args, out):
+    for member in models.MEMBERS:
+        if member.suspended:
+            print("%d  %s" % (member.id, member.name), file=out)
 
 
 def loans_command(args, out):
@@ -41,24 +62,15 @@ def loans_command(args, out):
 
 
 def add_book_command(args, out):
-    words, tags = [], []
+    words = list(args)
     isbn = None
-    args = list(args)
-    i = 0
-    while i < len(args):
-        if args[i] == "--tag":
-            # A missing word becomes an empty tag, which is refused.
-            tags.append(args[i + 1] if i + 1 < len(args) else "")
-            i += 2
-        elif args[i] == "--isbn":
-            isbn = args[i + 1] if i + 1 < len(args) else None
-            i += 2
-        else:
-            words.append(args[i])
-            i += 1
+    if "--isbn" in words:
+        index = words.index("--isbn")
+        isbn = words[index + 1] if index + 1 < len(words) else None
+        words[index:index + 2] = []
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, isbn=isbn, tags=tags)
+        book = models.add_book(title, author, isbn)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -79,26 +91,50 @@ def isbn_command(args, out):
 
 
 def add_member_command(args, out):
+    args = list(args)
+    email = None
+    if "--email" in args:
+        option = args.index("--email")
+        email = args[option + 1] if option + 1 < len(args) else ""
+        del args[option:option + 2]
     try:
-        member = models.add_member(" ".join(args))
+        member = models.add_member(" ".join(args), email)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
     print("added member %d" % member.id, file=out)
 
 
+def email_command(args, out):
+    try:
+        member_id = int(args[0])
+    except (IndexError, ValueError):
+        print("no such member", file=out)
+        return 1
+    member = models.find_member(member_id)
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    try:
+        models.set_member_email(member, args[1])
+    except (IndexError, ValueError) as err:
+        print(str(err) if isinstance(err, ValueError) else "that is not an email address", file=out)
+        return 1
+    print("member %d has email %s" % (member.id, member.email), file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books, or those with a tag: books [--tag WORD]"),
+    "books": (books_command, "list the books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "tags": (tags_command, "list the tags and how many books have each"),
-    "add-book": (
-        add_book_command,
-        "add a book: add-book TITLE AUTHOR [--tag WORD ...] [--isbn NUMBER]",
-    ),
+    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
+    "suspend": (suspend_command, "suspend a member: suspend ID"),
+    "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
+    "suspended": (suspended_command, "list the suspended members"),
 }
 
 
