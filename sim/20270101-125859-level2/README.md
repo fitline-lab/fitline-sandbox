@@ -9,6 +9,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 ## HTTP
 
 - `GET /books`: the books, a page at a time.
+- `GET /books/damaged`: the damaged books.
+- `POST /books/repair`: repair a book.
 - `POST /books`: add a book.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
@@ -24,6 +26,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 Run `python3 -m shelf.cli <command>`.
 
 - `books`: list the books.
+- `damaged`: list damaged books.
+- `repair ID`: repair a book.
 - `members`: list the members.
 - `loans`: list the books that are out.
 - `add-book TITLE AUTHOR [--isbn NUMBER]`: add a book.

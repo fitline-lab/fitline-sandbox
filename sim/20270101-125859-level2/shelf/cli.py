@@ -8,6 +8,8 @@ from shelf import models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.damage is not None:
+            line += " (damaged)"
         print(line, file=out)
 
 
@@ -52,6 +54,29 @@ def suspended_command(args, out):
     for member in models.MEMBERS:
         if member.suspended:
             print("%d  %s" % (member.id, member.name), file=out)
+
+
+def damaged_command(args, out):
+    books = [book for book in models.BOOKS if book.damage is not None]
+    if not books:
+        print("no damaged books", file=out)
+    else:
+        print_books(books, out)
+
+
+def repair_command(args, out):
+    try:
+        book = models.find_book(int(args[0]))
+    except (IndexError, ValueError):
+        book = None
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    if book.damage is None:
+        print("the book is not damaged", file=out)
+        return 1
+    models.repair_book(book)
+    print("repaired book %d" % book.id, file=out)
 
 
 def loans_command(args, out):
@@ -100,6 +125,8 @@ def add_member_command(args, out):
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
+    "damaged": (damaged_command, "list damaged books"),
+    "repair": (repair_command, "repair a book: repair ID"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),

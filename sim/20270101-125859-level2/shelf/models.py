@@ -21,6 +21,7 @@ class Book:
     title: str
     author: str
     isbn: str | None = None
+    damage: str | None = None
 
 
 BOOKS = []
@@ -58,6 +59,11 @@ def find_book(book_id):
 
 def find_isbn(isbn):
     return next((b for b in BOOKS if b.isbn == isbn), None)
+
+
+def repair_book(book):
+    book.damage = None
+    return book
 
 
 @dataclass

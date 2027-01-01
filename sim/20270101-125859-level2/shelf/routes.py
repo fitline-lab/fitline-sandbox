@@ -13,6 +13,7 @@ def book_json(book):
         "title": book.title,
         "author": book.author,
         "isbn": book.isbn,
+        "damage": book.damage,
     }
 
 
@@ -109,8 +110,11 @@ def create_loan(body, query):
         return 409, {"error": "the member is suspended"}
     if models.count_loans(member_id) >= config.MAX_LOANS:
         return 409, {"error": "the member has too many loans"}
+    book = models.find_book(book_id)
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
+    if book.damage is not None:
+        return 409, {"error": "the book is damaged"}
     loan = models.lend(book_id, member_id)
     return 201, loan_json(loan)
 
@@ -122,14 +126,40 @@ def create_return(body, query):
         return 400, {"error": "book_id is needed"}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
+    damage = body.get("damage")
+    if damage is not None:
+        if not isinstance(damage, str):
+            return 400, {"error": "damage must be a short text"}
+        damage = damage.strip()
+        if not 1 <= len(damage) <= config.MAX_DAMAGE_LENGTH:
+            return 400, {"error": "damage must be a short text"}
     loan = models.give_back(book_id)
+    book = models.find_book(book_id)
+    book.damage = damage
     answer = loan_json(loan)
     return 200, answer
+
+
+def list_damaged(body, query):
+    return 200, [book_json(b) for b in models.BOOKS if b.damage is not None]
+
+
+def repair_book(body, query):
+    body = body or {}
+    book_id = body.get("id")
+    book = models.find_book(book_id)
+    if book is None:
+        return 404, {"error": "no such book"}
+    if book.damage is None:
+        return 409, {"error": "the book is not damaged"}
+    return 200, book_json(models.repair_book(book))
 
 
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
+    ("GET", "/books/damaged", list_damaged),
+    ("POST", "/books/repair", repair_book),
     ("POST", "/books", create_book),
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
