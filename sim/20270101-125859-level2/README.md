@@ -8,26 +8,39 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, a page at a time. Query: `q=TEXT` (title or author contains TEXT), `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50), `page=N`.
-- `POST /books`: add a book.
+- `GET /books`: the books, a page at a time. Query: `q=TEXT` (title or author contains TEXT), `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50), `page=N`, `tag=WORD` (only the books with that tag), `min_rating=N` (only the books rated N or more, N from 1 to 5).
+- `POST /books`: add a book. An optional `"tags"` list gives it tags, and an optional `"isbn"` gives it an ISBN.
+- `GET /tags`: the tags in use, with how many books have each.
+- `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
+- `POST /members/suspend`: suspend a member, or end the suspension with `"suspended": false`.
+- `GET /members?suspended=yes`: only the suspended members.
 - `GET /loans`: the books that are out.
 - `POST /loans`: lend a book.
 - `POST /returns`: take a book back.
 - `GET /authors`: the authors and their number of books.
+- `POST /books/rate`: rate a book with `{"id", "stars"}`, stars from 1 to 5.
+- `GET /books/top`: the best rated books, the highest first.
 
 ## Commands
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books. Options: `--sort title|author`, `--available` (only books not lent).
+- `books`: list the books. Options: `--sort title|author`, `--tag WORD` (only books with that tag), `--available` (only books not lent).
 - `search WORDS...`: list the books whose title or author contains the words.
 - `authors`: list the authors and their number of books.
+- `rate BOOK_ID STARS`: rate a book, stars from 1 to 5.
+- `top`: list the best rated books.
 - `members`: list the members.
 - `loans`: list the books that are out.
-- `add-book TITLE AUTHOR`: add a book.
+- `tags`: list the tags, with how many books have each.
+- `add-book TITLE AUTHOR [--tag WORD ...] [--isbn NUMBER]`: add a book. Each `--tag WORD` adds a tag.
+- `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
+- `suspend ID`: suspend a member.
+- `unsuspend ID`: let a suspended member borrow again.
+- `suspended`: list the suspended members.
 
 ## Tests
 

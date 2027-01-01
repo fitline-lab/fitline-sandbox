@@ -2,23 +2,33 @@
 
 import sys
 
-from shelf import models
+from shelf import models, routes
 
 
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
+        rating, _ = models.book_rating(book.id)
+        if rating is not None:
+            line += " *%.1f" % rating
         if models.is_out(book.id):
             line += " (out)"
         print(line, file=out)
 
 
-def book_options(args):
-    """Read --sort VALUE (or --sort=VALUE) and --available. Return (sort, available).
+USAGE_BOOKS = "usage: books [--sort title|author] [--tag WORD] [--available]"
 
-    Raise ValueError for an unknown option or a --sort without a value.
+
+def book_options(args):
+    """Read --sort VALUE (or --sort=VALUE), --available and --tag WORD.
+    Return (sort, available, tag).
+
+    Raise UsageError for an unknown option or a missing --tag word, and
+    ValueError for a bad sort.
     """
-    sort, available = None, None
+    sort, available, tag = None, None, None
     args = list(args)
     while args:
         word = args.pop(0)
@@ -30,18 +40,31 @@ def book_options(args):
             sort = args.pop(0)
         elif word.startswith("--sort="):
             sort = word[len("--sort="):]
+        elif word == "--tag" and args:
+            tag = args.pop(0)
         else:
-            raise ValueError("unknown option: %s" % word)
-    return models.check_sort(sort), available
+            raise UsageError(USAGE_BOOKS)
+    return models.check_sort(sort), available, tag
+
+
+class UsageError(ValueError):
+    """A command line that does not fit its command. The exit code is 2."""
 
 
 def books_command(args, out):
     try:
-        sort, available = book_options(args)
+        sort, available, tag = book_options(args)
+    except UsageError as err:
+        print(err, file=out)
+        return 2
     except ValueError as err:
         print(err, file=out)
         return 1
-    print_books(models.select_books("", sort, available), out)
+    books = models.select_books("", sort, available)
+    if tag is not None:
+        tagged = {b.id for b in models.books_with_tag(tag)}
+        books = [b for b in books if b.id in tagged]
+    print_books(books, out)
 
 
 def search_command(args, out):
@@ -57,10 +80,47 @@ def authors_command(args, out):
         print("%s  %d" % (author, count), file=out)
 
 
+def tags_command(args, out):
+    for tag, count in models.tag_counts():
+        print("%s  %d" % (tag, count), file=out)
+
+
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.suspended:
+            line += " (suspended)"
         print(line, file=out)
+
+
+def set_suspended_command(args, out, suspended):
+    """Suspend or unsuspend the member whose id is the first argument."""
+    try:
+        member = models.find_member(int(args[0]))
+    except (IndexError, ValueError):
+        member = None
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    models.set_suspended(member, suspended)
+    if suspended:
+        print("member %d suspended" % member.id, file=out)
+    else:
+        print("member %d can borrow again" % member.id, file=out)
+
+
+def suspend_command(args, out):
+    return set_suspended_command(args, out, True)
+
+
+def unsuspend_command(args, out):
+    return set_suspended_command(args, out, False)
+
+
+def suspended_command(args, out):
+    for member in models.MEMBERS:
+        if member.suspended:
+            print("%d  %s" % (member.id, member.name), file=out)
 
 
 def loans_command(args, out):
@@ -69,14 +129,41 @@ def loans_command(args, out):
 
 
 def add_book_command(args, out):
-    words = list(args)
+    words, tags = [], []
+    isbn = None
+    args = list(args)
+    i = 0
+    while i < len(args):
+        if args[i] == "--tag":
+            # A missing word becomes an empty tag, which is refused.
+            tags.append(args[i + 1] if i + 1 < len(args) else "")
+            i += 2
+        elif args[i] == "--isbn":
+            isbn = args[i + 1] if i + 1 < len(args) else None
+            i += 2
+        else:
+            words.append(args[i])
+            i += 1
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author)
+        book = models.add_book(title, author, isbn=isbn, tags=tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
     print("added book %d" % book.id, file=out)
+
+
+def isbn_command(args, out):
+    isbn = args[0] if args else None
+    try:
+        isbn = models.normalize_isbn(isbn)
+    except ValueError:
+        isbn = None
+    book = models.find_isbn(isbn) if isbn is not None else None
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print_books([book], out)
 
 
 def add_member_command(args, out):
@@ -88,15 +175,56 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def number_or_text(word):
+    """The word as a whole number when it is one, else the word itself."""
+    try:
+        return int(word)
+    except ValueError:
+        return word
+
+
+def rate_command(args, out):
+    if len(args) != 2:
+        print("usage: rate BOOK_ID STARS", file=out)
+        return 2
+    body = {"id": number_or_text(args[0]), "stars": number_or_text(args[1])}
+    status, data = routes.rate_book(body, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("book %d rated %.1f" % (data["id"], data["rating"]), file=out)
+
+
+def top_command(args, out):
+    books = routes.best_rated_books()
+    if not books:
+        print("no rated books", file=out)
+        return 0
+    print_books(books, out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books: books [--sort title|author] [--available]"),
+    "books": (
+        books_command,
+        "list the books: books [--sort title|author] [--tag WORD] [--available]",
+    ),
     "search": (search_command, "find books by title or author: search WORDS..."),
     "authors": (authors_command, "list the authors and their number of books"),
+    "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
+    "tags": (tags_command, "list the tags and how many books have each"),
+    "add-book": (
+        add_book_command,
+        "add a book: add-book TITLE AUTHOR [--tag WORD ...] [--isbn NUMBER]",
+    ),
+    "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "suspend": (suspend_command, "suspend a member: suspend ID"),
+    "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
+    "suspended": (suspended_command, "list the suspended members"),
 }
 
 
