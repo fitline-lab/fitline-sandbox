@@ -31,6 +31,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /returns`: take a book back (`on` is the day returned, today by default). Answers the loan with `fine`, the cents owed for a late return (`FINE_PER_DAY` for each day late, at most `MAX_FINE`); the member owes it.
 - `POST /payments`: pay off part of a member's debt (`{"member_id", "amount"}`, amount in cents).
 - `GET /fines`: the members who owe money, the most first.
+- `GET /log`: the log entries, newest first. `?kind=books`, `?kind=members` or `?kind=loans` gives only that kind.
+- `POST /log/clear`: empty the log; answers how many entries there were.
 - `GET /holds?book_id=N`: the queue of holds on a book, oldest first.
 - `POST /holds`: wait for a book that is out (`{"book_id", "member_id"}`). A member may have `config.MAX_HOLDS` holds at most.
 - `POST /holds/cancel`: give up a hold (`{"book_id", "member_id"}`).
@@ -58,6 +60,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspended`: list the suspended members.
 - `fines`: list the members who owe money, the most first.
 - `pay MEMBER_ID AMOUNT`: pay off part of a member's fine (amount in cents).
+- `log [KIND]`: show the log, newest first; KIND is `books`, `members` or `loans`.
+- `clear-log`: empty the log.
 - `holds BOOK_ID`: list the holds on a book, oldest first.
 - `hold BOOK_ID MEMBER_ID`: put a member on hold for a book that is out.
 - `references`: list the reference books.
@@ -68,6 +72,14 @@ Run `python3 -m shelf.cli <command>`.
 ## Tests
 
     python3 -m unittest discover -s tests -t .
+
+## Changing and removing books
+
+- `POST /books/update`: change a book's `title`, `author` and/or `tags` with `{"id", ...}`. Nothing is changed on an error.
+- `POST /books/remove`: remove a book with `{"id"}`. A lent book stays (409).
+- `GET /books/removed`: the removed books, the latest removed first; the latest `KEEP_REMOVED` are kept.
+- `remove-book ID`: remove a book from the library (command line).
+- `rename-book ID TITLE...`: change a book's title (command line).
 
 ## Loan history and statistics
 

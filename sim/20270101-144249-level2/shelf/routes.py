@@ -111,6 +111,32 @@ def create_book(body, query):
     return 201, book_json(book)
 
 
+def update_book(body, query):
+    body = body or {}
+    try:
+        book = models.update_book(body.get("id"), body)
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def remove_book(body, query):
+    body = body or {}
+    try:
+        book = models.remove_book(body.get("id"))
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def list_removed(body, query):
+    return 200, [book_json(b) for b in models.REMOVED_BOOKS]
+
+
 def set_book_reference(body, query):
     body = body or {}
     book_id = body.get("id")
@@ -389,6 +415,22 @@ def list_top_books(body, query):
     return 200, [book_json(b) for b in models.top_books(config.TOP_COUNT)]
 
 
+def log_json(entry):
+    return {"number": entry.number, "what": entry.what}
+
+
+def list_log(body, query):
+    try:
+        entries = models.log_entries(query.get("kind"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, [log_json(e) for e in entries]
+
+
+def clear_log(body, query):
+    return 200, {"cleared": models.clear_log()}
+
+
 def list_damaged(body, query):
     return 200, [book_json(book) for book in models.BOOKS if getattr(book, "damage", None) is not None]
 
@@ -407,6 +449,9 @@ def repair_book(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("POST", "/books/update", update_book),
+    ("POST", "/books/remove", remove_book),
+    ("GET", "/books/removed", list_removed),
     ("POST", "/books/reference", set_book_reference),
     ("GET", "/isbn", find_isbn),
     ("GET", "/members", list_members),
@@ -428,6 +473,8 @@ ROUTES = [
     ("GET", "/stats", list_stats),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", list_top_books),
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
     ("GET", "/authors", list_authors),
     ("GET", "/books/damaged", list_damaged),
     ("POST", "/books/repair", repair_book),

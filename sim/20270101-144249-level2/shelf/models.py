@@ -12,8 +12,10 @@ STORES = []
 
 def reset():
     """Empty every store. Tests call this first."""
+    global _last_log_number
     for store in STORES:
         store.clear()
+    _last_log_number = 0
 
 
 @dataclass
@@ -28,6 +30,14 @@ class Book:
 
 BOOKS = []
 STORES.append(BOOKS)
+
+# One id for each book ever added, so an id is never given to a second book.
+BOOK_IDS_USED = []
+STORES.append(BOOK_IDS_USED)
+
+# The books taken off the shelf, the latest removed first.
+REMOVED_BOOKS = []
+STORES.append(REMOVED_BOOKS)
 
 
 def normalize_isbn(isbn):
@@ -52,14 +62,62 @@ def add_book(title, author, isbn=None, tags=None):
         if any(book.isbn == isbn for book in BOOKS):
             raise ValueError("the isbn is taken")
     kept = clean_tags(tags)
-    book = Book(len(BOOKS) + 1, title, author, isbn, tags=kept)
+    book = Book(len(BOOK_IDS_USED) + 1, title, author, isbn, tags=kept)
+    BOOK_IDS_USED.append(book.id)
     BOOKS.append(book)
+    add_log("books", "added book %d" % book.id)
     return book
 
 
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
+
+
+# The fields update_book changes.
+BOOK_CHANGES = ("title", "author", "tags")
+
+
+def update_book(book_id, changes):
+    """Change the title, author and/or tags of the book from the dict changes, and return it.
+
+    Only the keys in BOOK_CHANGES count. LookupError for no such book, ValueError
+    for nothing to change or a bad value. Nothing is changed when it raises.
+    """
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    given = {key: value for key, value in changes.items() if key in BOOK_CHANGES}
+    if not given:
+        raise ValueError("nothing to change")
+    title = given.get("title", book.title)
+    author = given.get("author", book.author)
+    if not isinstance(title, str) or not isinstance(author, str) or not title or not author:
+        raise ValueError("title and author are needed")
+    if len(title) > config.MAX_TITLE_LENGTH:
+        raise ValueError("the title is too long")
+    tags = clean_tags(given["tags"]) if "tags" in given else None
+    book.title = title
+    book.author = author
+    if tags is not None:
+        book.tags = tags
+    return book
+
+
+def remove_book(book_id):
+    """Take the book off the shelf, keep it among the removed books, and return it.
+
+    LookupError for no such book, ValueError when the book is out.
+    """
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    if is_out(book):
+        raise ValueError("the book is out")
+    BOOKS.remove(book)
+    REMOVED_BOOKS.insert(0, book)
+    del REMOVED_BOOKS[config.KEEP_REMOVED:]
+    return book
 
 
 def find_book_by_isbn(isbn):
@@ -119,6 +177,7 @@ def add_member(name, email=None):
             raise ValueError("the email is taken")
     member = Member(len(MEMBERS) + 1, name, email=email)
     MEMBERS.append(member)
+    add_log("members", "added member %d" % member.id)
     return member
 
 
@@ -289,6 +348,7 @@ def lend(book_id, member_id, on=None):
     due = parse_day(lent) + timedelta(days=config.LOAN_DAYS)
     loan = Loan(book_id, member_id, lent, due.isoformat())
     LOANS.append(loan)
+    add_log("loans", "lent book %d to member %d" % (book_id, member_id))
     remove_hold(book_id, member_id)
     return loan
 
@@ -297,6 +357,7 @@ def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
     loan.returned = today_text()
+    add_log("loans", "book %d came back" % loan.book_id)
     return loan
 
 
@@ -329,6 +390,44 @@ def pay(member_id, amount):
         raise ValueError("that is more than the member owes")
     member.owes -= amount
     return member
+
+
+@dataclass
+class LogEntry:
+    number: int
+    kind: str  # "books", "members" or "loans"
+    what: str
+
+
+# The log, oldest first. Only the newest config.LOG_LIMIT entries are kept.
+LOG = []
+STORES.append(LOG)
+LOG_KINDS = ("books", "members", "loans")
+_last_log_number = 0
+
+
+def add_log(kind, what):
+    """Write an entry at the end of the log, and drop the oldest past config.LOG_LIMIT."""
+    global _last_log_number
+    _last_log_number += 1
+    LOG.append(LogEntry(_last_log_number, kind, what))
+    excess = len(LOG) - config.LOG_LIMIT
+    if excess > 0:
+        del LOG[:excess]
+
+
+def log_entries(kind=None):
+    """The entries, newest first, of one kind or of all kinds. ValueError for another kind."""
+    if kind is not None and kind not in LOG_KINDS:
+        raise ValueError("kind must be books, members or loans")
+    return [e for e in reversed(LOG) if kind is None or e.kind == kind]
+
+
+def clear_log():
+    """Empty the log and return how many entries it had. Numbers go on."""
+    count = len(LOG)
+    LOG.clear()
+    return count
 
 
 @dataclass
