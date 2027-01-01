@@ -107,6 +107,32 @@ def create_book(body, query):
     return 201, book_json(book)
 
 
+def update_book(body, query):
+    body = body or {}
+    try:
+        book = models.update_book(body.get("id"), body)
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def remove_book(body, query):
+    body = body or {}
+    try:
+        book = models.remove_book(body.get("id"))
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def list_removed(body, query):
+    return 200, [book_json(b) for b in models.REMOVED_BOOKS]
+
+
 def find_isbn(body, query):
     book = models.find_book_by_isbn(query.get("isbn"))
     if book is None:
@@ -279,6 +305,9 @@ def list_top_books(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("POST", "/books/update", update_book),
+    ("POST", "/books/remove", remove_book),
+    ("GET", "/books/removed", list_removed),
     ("GET", "/isbn", find_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),

@@ -56,6 +56,14 @@ Run `python3 -m shelf.cli <command>`.
 
     python3 -m unittest discover -s tests -t .
 
+## Changing and removing books
+
+- `POST /books/update`: change a book's `title`, `author` and/or `tags` with `{"id", ...}`. Nothing is changed on an error.
+- `POST /books/remove`: remove a book with `{"id"}`. A lent book stays (409).
+- `GET /books/removed`: the removed books, the latest removed first; the latest `KEEP_REMOVED` are kept.
+- `remove-book ID`: remove a book from the library (command line).
+- `rename-book ID TITLE...`: change a book's title (command line).
+
 ## Loan history and statistics
 
 - `GET /history`: show loan history, optionally filtered by member or book.
