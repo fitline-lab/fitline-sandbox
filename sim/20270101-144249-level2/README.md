@@ -55,3 +55,10 @@ Run `python3 -m shelf.cli <command>`.
 ## Tests
 
     python3 -m unittest discover -s tests -t .
+
+## Loan history and statistics
+
+- `GET /history`: show loan history, optionally filtered by member or book.
+- `GET /stats`: show library loan statistics and popular books.
+- `history MEMBER_ID`: show a member's loan history.
+- `stats`: show library statistics.
