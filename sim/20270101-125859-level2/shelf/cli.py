@@ -2,7 +2,7 @@
 
 import sys
 
-from shelf import models
+from shelf import models, routes
 
 
 def print_books(books, out):
@@ -10,6 +10,9 @@ def print_books(books, out):
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
         if book.tags:
             line += " [%s]" % ", ".join(book.tags)
+        rating, _ = models.book_rating(book.id)
+        if rating is not None:
+            line += " *%.1f" % rating
         print(line, file=out)
 
 
@@ -32,7 +35,39 @@ def tags_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.suspended:
+            line += " (suspended)"
         print(line, file=out)
+
+
+def set_suspended_command(args, out, suspended):
+    """Suspend or unsuspend the member whose id is the first argument."""
+    try:
+        member = models.find_member(int(args[0]))
+    except (IndexError, ValueError):
+        member = None
+    if member is None:
+        print("no such member", file=out)
+        return 1
+    models.set_suspended(member, suspended)
+    if suspended:
+        print("member %d suspended" % member.id, file=out)
+    else:
+        print("member %d can borrow again" % member.id, file=out)
+
+
+def suspend_command(args, out):
+    return set_suspended_command(args, out, True)
+
+
+def unsuspend_command(args, out):
+    return set_suspended_command(args, out, False)
+
+
+def suspended_command(args, out):
+    for member in models.MEMBERS:
+        if member.suspended:
+            print("%d  %s" % (member.id, member.name), file=out)
 
 
 def loans_command(args, out):
@@ -87,9 +122,39 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def number_or_text(word):
+    """The word as a whole number when it is one, else the word itself."""
+    try:
+        return int(word)
+    except ValueError:
+        return word
+
+
+def rate_command(args, out):
+    if len(args) != 2:
+        print("usage: rate BOOK_ID STARS", file=out)
+        return 2
+    body = {"id": number_or_text(args[0]), "stars": number_or_text(args[1])}
+    status, data = routes.rate_book(body, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("book %d rated %.1f" % (data["id"], data["rating"]), file=out)
+
+
+def top_command(args, out):
+    books = routes.best_rated_books()
+    if not books:
+        print("no rated books", file=out)
+        return 0
+    print_books(books, out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books, or those with a tag: books [--tag WORD]"),
+    "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "tags": (tags_command, "list the tags and how many books have each"),
@@ -99,6 +164,9 @@ COMMANDS = {
     ),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "suspend": (suspend_command, "suspend a member: suspend ID"),
+    "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
+    "suspended": (suspended_command, "list the suspended members"),
 }
 
 
