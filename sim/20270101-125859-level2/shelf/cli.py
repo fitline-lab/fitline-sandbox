@@ -8,75 +8,31 @@ from shelf import models
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
-        if book.damage is not None:
-            line += " (damaged)"
+        if book.tags:
+            line += " [%s]" % ", ".join(book.tags)
         print(line, file=out)
 
 
 def books_command(args, out):
-    books = list(models.BOOKS)
+    if not args:
+        books = list(models.BOOKS)
+    elif len(args) == 2 and args[0] == "--tag":
+        books = models.books_with_tag(args[1])
+    else:
+        print("usage: books [--tag WORD]", file=out)
+        return 2
     print_books(books, out)
+
+
+def tags_command(args, out):
+    for tag, count in models.tag_counts():
+        print("%s  %d" % (tag, count), file=out)
 
 
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
-        if member.suspended:
-            line += " (suspended)"
         print(line, file=out)
-
-
-def set_suspended_command(args, out, suspended):
-    """Suspend or unsuspend the member whose id is the first argument."""
-    try:
-        member = models.find_member(int(args[0]))
-    except (IndexError, ValueError):
-        member = None
-    if member is None:
-        print("no such member", file=out)
-        return 1
-    models.set_suspended(member, suspended)
-    if suspended:
-        print("member %d suspended" % member.id, file=out)
-    else:
-        print("member %d can borrow again" % member.id, file=out)
-
-
-def suspend_command(args, out):
-    return set_suspended_command(args, out, True)
-
-
-def unsuspend_command(args, out):
-    return set_suspended_command(args, out, False)
-
-
-def suspended_command(args, out):
-    for member in models.MEMBERS:
-        if member.suspended:
-            print("%d  %s" % (member.id, member.name), file=out)
-
-
-def damaged_command(args, out):
-    books = [book for book in models.BOOKS if book.damage is not None]
-    if not books:
-        print("no damaged books", file=out)
-    else:
-        print_books(books, out)
-
-
-def repair_command(args, out):
-    try:
-        book = models.find_book(int(args[0]))
-    except (IndexError, ValueError):
-        book = None
-    if book is None:
-        print("no such book", file=out)
-        return 1
-    if book.damage is None:
-        print("the book is not damaged", file=out)
-        return 1
-    models.repair_book(book)
-    print("repaired book %d" % book.id, file=out)
 
 
 def loans_command(args, out):
@@ -85,15 +41,24 @@ def loans_command(args, out):
 
 
 def add_book_command(args, out):
-    words = list(args)
+    words, tags = [], []
     isbn = None
-    if "--isbn" in words:
-        index = words.index("--isbn")
-        isbn = words[index + 1] if index + 1 < len(words) else None
-        words[index:index + 2] = []
+    args = list(args)
+    i = 0
+    while i < len(args):
+        if args[i] == "--tag":
+            # A missing word becomes an empty tag, which is refused.
+            tags.append(args[i + 1] if i + 1 < len(args) else "")
+            i += 2
+        elif args[i] == "--isbn":
+            isbn = args[i + 1] if i + 1 < len(args) else None
+            i += 2
+        else:
+            words.append(args[i])
+            i += 1
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, isbn)
+        book = models.add_book(title, author, isbn=isbn, tags=tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -124,17 +89,16 @@ def add_member_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books"),
-    "damaged": (damaged_command, "list damaged books"),
-    "repair": (repair_command, "repair a book: repair ID"),
+    "books": (books_command, "list the books, or those with a tag: books [--tag WORD]"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
+    "tags": (tags_command, "list the tags and how many books have each"),
+    "add-book": (
+        add_book_command,
+        "add a book: add-book TITLE AUTHOR [--tag WORD ...] [--isbn NUMBER]",
+    ),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
-    "suspend": (suspend_command, "suspend a member: suspend ID"),
-    "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
-    "suspended": (suspended_command, "list the suspended members"),
 }
 
 
