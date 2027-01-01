@@ -23,6 +23,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /books/rate`: rate a book with `{"id", "stars"}`, stars from 1 to 5.
 - `GET /books/top`: the best rated books, the highest first.
 - `GET /books?min_rating=N`: only the books rated N or more (N from 1 to 5).
+- `GET /log`: the log, newest first. `?kind=books`, `?kind=members` or `?kind=loans` gives only that kind.
+- `POST /log/clear`: empty the log.
 
 ## Commands
 
@@ -41,6 +43,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
+- `log [KIND]`: show the log, newest first; KIND is `books`, `members` or `loans`.
+- `clear-log`: empty the log.
 
 ## Tests
 
