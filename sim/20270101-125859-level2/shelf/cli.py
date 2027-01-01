@@ -310,6 +310,29 @@ def clear_log_command(args, out):
     print("cleared %d entries" % models.clear_log(), file=out)
 
 
+def remove_book_command(args, out):
+    if not args:
+        print("no such book", file=out)
+        return 1
+    status, data = routes.remove_book({"id": number_or_text(args[0])}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("removed book %d" % data["id"], file=out)
+
+
+def rename_book_command(args, out):
+    if not args:
+        print("no such book", file=out)
+        return 1
+    body = {"id": number_or_text(args[0]), "title": " ".join(args[1:])}
+    status, data = routes.update_book(body, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("renamed book %d" % data["id"], file=out)
+
+
 def top_command(args, out):
     books = routes.best_rated_books()
     if not books:
@@ -349,6 +372,11 @@ COMMANDS = {
     "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
     "log": (log_command, "show the log, newest first: log [books|members|loans]"),
     "clear-log": (clear_log_command, "empty the log"),
+    "remove-book": (remove_book_command, "remove a book from the shelf: remove-book ID"),
+    "rename-book": (
+        rename_book_command,
+        "change the title of a book: rename-book ID TITLE...",
+    ),
 }
 
 

@@ -30,6 +30,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /books/top`: the best rated books, the highest first.
 - `GET /log`: the log, newest first. `?kind=books`, `?kind=members` or `?kind=loans` gives only that kind.
 - `POST /log/clear`: empty the log.
+- `POST /books/update`: change a book with `{"id"}` and any of `"title"`, `"author"`, `"tags"`.
+- `POST /books/remove`: remove a book with `{"id"}`. A book that is out cannot be removed (409).
+- `GET /books/removed`: the removed books, the latest removed first (the newest 10 are kept).
 
 ## Commands
 
@@ -57,6 +60,8 @@ Run `python3 -m shelf.cli <command>`.
 - `hold BOOK_ID MEMBER_ID`: put a member on hold for a book.
 - `log [KIND]`: show the log, newest first; KIND is `books`, `members` or `loans`.
 - `clear-log`: empty the log.
+- `remove-book ID`: remove a book from the shelf. A book that is out cannot be removed.
+- `rename-book ID TITLE...`: change the title of a book.
 
 ## Tests
 
