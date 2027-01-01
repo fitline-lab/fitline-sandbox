@@ -35,6 +35,7 @@ def member_json(member):
         "email": member.email,
         "suspended": member.suspended,
         "loans": models.count_loans(member.id),
+        "owes": member.owes,
     }
 
 
@@ -334,12 +335,18 @@ def create_return(body, query):
         on = day_or_today(body.get("on"))
     except ValueError as err:
         return 400, {"error": str(err)}
-    if models.find_loan(book_id) is None:
+    loan = models.find_loan(book_id)
+    if loan is None:
         return 404, {"error": "the book is not out"}
-    loan = models.give_back(book_id, on)
+    fine = models.fine_for(loan, on)
+    models.give_back(book_id, on)
+    member = models.find_member(loan.member_id)
+    if member is not None and fine:
+        models.add_fine(member, fine)
     answer = loan_json(loan)
     queue = models.holds_on(book_id)
     answer["next_member"] = queue[0].member_id if queue else None
+    answer["fine"] = fine
     return 200, answer
 
 
@@ -384,6 +391,25 @@ def show_stats(body, query):
         "returns": models.returns_count(),
         "popular": popular,
     }
+
+
+def create_payment(body, query):
+    body = body or {}
+    member = models.find_member(body.get("member_id"))
+    if member is None:
+        return 404, {"error": "no such member"}
+    try:
+        models.pay_fine(member, body.get("amount"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
+
+
+def list_fines(body, query):
+    return 200, [
+        {"member_id": m.id, "name": m.name, "owes": m.owes}
+        for m in models.fines_owed()
+    ]
 
 
 def list_holds(body, query):
@@ -489,4 +515,6 @@ ROUTES = [
     ("POST", "/books/update", update_book),
     ("POST", "/books/remove", remove_book),
     ("GET", "/books/removed", list_removed),
+    ("POST", "/payments", create_payment),
+    ("GET", "/fines", list_fines),
 ]
