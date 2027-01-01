@@ -120,6 +120,23 @@ def rate_command(args, out):
     print("book %d rated %.1f" % (data["id"], data["rating"]), file=out)
 
 
+def log_command(args, out):
+    kind = args[0] if args else None
+    if kind is not None and kind not in models.LOG_KINDS:
+        print("kind must be books, members or loans", file=out)
+        return 1
+    entries = models.log_entries(kind)
+    if not entries:
+        print("the log is empty", file=out)
+        return 0
+    for entry in entries:
+        print("%d  %s" % (entry.number, entry.what), file=out)
+
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % models.clear_log(), file=out)
+
+
 def top_command(args, out):
     books = routes.best_rated_books()
     if not books:
@@ -141,6 +158,8 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "log": (log_command, "show the log, newest first: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "empty the log"),
 }
 
 
