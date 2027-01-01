@@ -12,13 +12,18 @@ STORES = []
 # never used twice (clear_log() keeps it; reset() starts again from 1).
 _last_log_number = 0
 
+# The number of the last book id given. It only goes up, so an id is never
+# given to a second book, even after a book is removed.
+_last_book_id = 0
+
 
 def reset():
     """Empty every store. Tests call this first."""
-    global _last_log_number
+    global _last_log_number, _last_book_id
     for store in STORES:
         store.clear()
     _last_log_number = 0
+    _last_book_id = 0
 
 
 @dataclass
@@ -74,9 +79,46 @@ def add_book(title, author, isbn=None, tags=()):
         isbn = normalize_isbn(isbn)
         if find_isbn(isbn) is not None:
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=tags)
+    global _last_book_id
+    _last_book_id += 1
+    book = Book(_last_book_id, title, author, isbn=isbn, tags=tags)
     BOOKS.append(book)
     record("books", "added book %d" % book.id)
+    return book
+
+
+def change_book(book, title=None, author=None, tags=None):
+    """Change the title, author and/or tags of a book (None keeps a value).
+
+    Raise ValueError, changing nothing, when a value is not allowed.
+    """
+    if title is None:
+        title = book.title
+    if author is None:
+        author = book.author
+    if not title or not author:
+        raise ValueError("title and author are needed")
+    if len(title) > config.MAX_TITLE_LENGTH:
+        raise ValueError("the title is too long")
+    if tags is None:
+        tags = list(book.tags)
+    else:
+        tags = clean_tags(tags)
+    book.title, book.author, book.tags = title, author, tags
+    return book
+
+
+# The books that were removed, the latest removed first. Only the newest
+# config.KEEP_REMOVED are kept.
+REMOVED = []
+STORES.append(REMOVED)
+
+
+def remove_book(book):
+    """Take a book off the shelf, keeping it in REMOVED. Return the book."""
+    BOOKS.remove(book)
+    REMOVED.insert(0, book)
+    del REMOVED[config.KEEP_REMOVED:]
     return book
 
 
