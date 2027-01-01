@@ -68,35 +68,6 @@ def find_member(member_id):
 
 
 @dataclass
-class Loan:
-    book_id: int
-    member_id: int
-
-
-LOANS = []
-STORES.append(LOANS)
-
-
-def find_loan(book_id):
-    """The loan of this book, or None when it is in."""
-    return next((l for l in LOANS if l.book_id == book_id), None)
-
-
-def lend(book_id, member_id):
-    """Lend a book and return the loan."""
-    loan = Loan(book_id, member_id)
-    LOANS.append(loan)
-    return loan
-
-
-def give_back(book_id):
-    """End the book's loan and return it."""
-    loan = find_loan(book_id)
-    LOANS.remove(loan)
-    return loan
-
-
-@dataclass
 class Rating:
     book_id: int
     stars: int
@@ -140,3 +111,32 @@ def top_books(count):
             rated.append((rating, book))
     rated.sort(key=lambda pair: (-pair[0], pair[1].id))
     return [book for _, book in rated[:count]]
+
+
+@dataclass
+class Loan:
+    book_id: int
+    member_id: int
+
+
+LOANS = []
+STORES.append(LOANS)
+
+
+def find_loan(book_id):
+    """The loan of this book, or None when it is in."""
+    return next((l for l in LOANS if l.book_id == book_id), None)
+
+
+def lend(book_id, member_id):
+    """Lend a book and return the loan."""
+    loan = Loan(book_id, member_id)
+    LOANS.append(loan)
+    return loan
+
+
+def give_back(book_id):
+    """End the book's loan and return it."""
+    loan = find_loan(book_id)
+    LOANS.remove(loan)
+    return loan
