@@ -31,6 +31,9 @@ def loan_json(loan):
     return {
         "book_id": loan.book_id,
         "member_id": loan.member_id,
+        "lent": loan.lent,
+        "due": loan.due,
+        "renewals": loan.renewals,
     }
 
 
@@ -108,6 +111,12 @@ def create_loan(body, query):
         return 404, {"error": "no such book"}
     if models.find_member(member_id) is None:
         return 404, {"error": "no such member"}
+    on = body.get("on")
+    if on is not None:
+        try:
+            models.parse_day(on)
+        except ValueError as err:
+            return 400, {"error": str(err)}
     if models.find_book(book_id).reference:
         return 409, {"error": "the book stays in the library"}
     if models.find_loan(book_id) is not None:
@@ -117,7 +126,7 @@ def create_loan(body, query):
         return 409, {"error": "the member is suspended"}
     if models.count_loans(member_id) >= config.MAX_LOANS:
         return 409, {"error": "the member has too many loans"}
-    loan = models.lend(book_id, member_id)
+    loan = models.lend(book_id, member_id, on)
     return 201, loan_json(loan)
 
 
@@ -142,6 +151,33 @@ def create_suspend(body, query):
     if member is None:
         return 404, {"error": "no such member"}
     return 200, member_json(member)
+
+
+def create_renewal(body, query):
+    body = body or {}
+    book_id = body.get("book_id")
+    if book_id is None:
+        return 400, {"error": "book_id is needed"}
+    try:
+        loan = models.renew(book_id)
+    except models.NotOut:
+        return 404, {"error": "the book is not out"}
+    except models.NoRenewalsLeft:
+        return 409, {"error": "no renewals left"}
+    return 200, loan_json(loan)
+
+
+def list_overdue(body, query):
+    try:
+        on = models.parse_day(query.get("on", models.today_text()))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    answer = []
+    for loan in models.overdue(on):
+        item = loan_json(loan)
+        item["days_late"] = (on - models.parse_day(loan.due)).days
+        answer.append(item)
+    return 200, answer
 
 
 def set_book_reference(body, query):
@@ -173,6 +209,8 @@ ROUTES = [
     ("POST", "/members/suspend", create_suspend),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
+    ("POST", "/loans/renew", create_renewal),
+    ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
     ("POST", "/books/reference", set_book_reference),
 ]

@@ -1,6 +1,7 @@
 """Data classes and the in-memory stores."""
 
 from dataclasses import dataclass
+from datetime import date, timedelta
 import re
 
 from shelf import config
@@ -145,10 +146,38 @@ def count_loans(member_id):
     return sum(1 for loan in LOANS if loan.member_id == member_id)
 
 
+DATE_ON_ERROR = "on must be a date, YYYY-MM-DD"
+_DAY_TEXT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def parse_day(text):
+    if not isinstance(text, str) or not _DAY_TEXT.fullmatch(text):
+        raise ValueError(DATE_ON_ERROR)
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        raise ValueError(DATE_ON_ERROR)
+
+
+def today_text():
+    return date.today().isoformat()
+
+
+class NotOut(Exception):
+    pass
+
+
+class NoRenewalsLeft(Exception):
+    pass
+
+
 @dataclass
 class Loan:
     book_id: int
     member_id: int
+    lent: str
+    due: str
+    renewals: int = 0
 
 
 LOANS = []
@@ -160,9 +189,11 @@ def find_loan(book_id):
     return next((l for l in LOANS if l.book_id == book_id), None)
 
 
-def lend(book_id, member_id):
-    """Lend a book and return the loan."""
-    loan = Loan(book_id, member_id)
+def lend(book_id, member_id, on=None):
+    """Lend a book, on the given day or today, and return the loan."""
+    lent = on or today_text()
+    due = parse_day(lent) + timedelta(days=config.LOAN_DAYS)
+    loan = Loan(book_id, member_id, lent, due.isoformat())
     LOANS.append(loan)
     return loan
 
@@ -172,3 +203,19 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+def renew(book_id):
+    loan = find_loan(book_id)
+    if loan is None:
+        raise NotOut()
+    if loan.renewals >= config.MAX_RENEWALS:
+        raise NoRenewalsLeft()
+    loan.due = (parse_day(loan.due) + timedelta(days=config.LOAN_DAYS)).isoformat()
+    loan.renewals += 1
+    return loan
+
+
+def overdue(on):
+    late = [loan for loan in LOANS if parse_day(loan.due) < on]
+    return sorted(late, key=lambda loan: loan.due)
