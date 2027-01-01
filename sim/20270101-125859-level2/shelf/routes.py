@@ -9,6 +9,7 @@ from shelf import config, models
 
 def book_json(book):
     answer = {
+        "available": not models.is_out(book.id),
         "id": book.id,
         "title": book.title,
         "author": book.author,
@@ -41,11 +42,41 @@ def loan_json(loan):
     }
 
 
+def parse_yes_no(value):
+    """None stays None; yes is True, no is False; anything else is an error."""
+    if value is None:
+        return None
+    if value == "yes":
+        return True
+    if value == "no":
+        return False
+    raise ValueError("available must be yes or no")
+
+
+def parse_per_page(value):
+    """None stays None; otherwise a number from 1 to config.MAX_PAGE_SIZE."""
+    if value is None:
+        return None
+    try:
+        number = int(value)
+    except ValueError:
+        number = 0
+    if not 1 <= number <= config.MAX_PAGE_SIZE:
+        raise ValueError("per_page must be a number from 1 to %d" % config.MAX_PAGE_SIZE)
+    return number
+
+
 def list_books(body, query):
+    try:
+        sort = models.check_sort(query.get("sort"))
+        available = parse_yes_no(query.get("available"))
+        per_page = parse_per_page(query.get("per_page"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    books = models.select_books(query.get("q", ""), sort, available)
     if "tag" in query:
-        books = models.books_with_tag(query["tag"])
-    else:
-        books = list(models.BOOKS)
+        tagged = {b.id for b in models.books_with_tag(query["tag"])}
+        books = [b for b in books if b.id in tagged]
     if "min_rating" in query:
         try:
             low = int(query["min_rating"])
@@ -56,8 +87,13 @@ def list_books(body, query):
             return 400, {"error": error}
         books = [b for b in books if _rated_at_least(b, low)]
     page = max(int(query.get("page", "1")), 1)
-    start = (page - 1) * config.PAGE_SIZE
-    return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+    size = per_page or config.PAGE_SIZE
+    start = (page - 1) * size
+    return 200, [book_json(b) for b in books[start:start + size]]
+
+
+def list_authors(body, query):
+    return 200, [{"author": a, "books": n} for a, n in models.authors()]
 
 
 def _rated_at_least(book, low):
@@ -230,6 +266,7 @@ ROUTES = [
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("GET", "/authors", list_authors),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", top_books),
     ("GET", "/log", list_log),

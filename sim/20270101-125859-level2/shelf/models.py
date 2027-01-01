@@ -198,6 +198,50 @@ def give_back(book_id):
     return loan
 
 
+def is_out(book_id):
+    """True when the book is lent to a member now."""
+    return find_loan(book_id) is not None
+
+
+SORTS = ("title", "author")
+
+
+def check_sort(sort):
+    """Return sort (None, title or author); raise ValueError for another value."""
+    if sort is not None and sort not in SORTS:
+        raise ValueError("sort must be title or author")
+    return sort
+
+
+def select_books(text="", sort=None, available=None):
+    """The books whose title or author contains text (ignoring case).
+
+    sort is None (by id), "title" or "author" (ignoring case, ties by id).
+    available is None (all), True (not lent) or False (lent).
+    """
+    check_sort(sort)
+    text = text.lower()
+    books = [b for b in BOOKS
+             if text in b.title.lower() or text in b.author.lower()]
+    if available is not None:
+        books = [b for b in books if is_out(b.id) != available]
+    if sort == "title":
+        books.sort(key=lambda b: (b.title.lower(), b.id))
+    elif sort == "author":
+        books.sort(key=lambda b: (b.author.lower(), b.id))
+    else:
+        books.sort(key=lambda b: b.id)
+    return books
+
+
+def authors():
+    """One (author, number of books) per author, by name ignoring case."""
+    counts = {}
+    for book in BOOKS:
+        counts[book.author] = counts.get(book.author, 0) + 1
+    return sorted(counts.items(), key=lambda item: item[0].lower())
+
+
 @dataclass
 class LogEntry:
     number: int

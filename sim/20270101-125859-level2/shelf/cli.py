@@ -13,18 +13,71 @@ def print_books(books, out):
         rating, _ = models.book_rating(book.id)
         if rating is not None:
             line += " *%.1f" % rating
+        if models.is_out(book.id):
+            line += " (out)"
         print(line, file=out)
 
 
+USAGE_BOOKS = "usage: books [--sort title|author] [--tag WORD] [--available]"
+
+
+def book_options(args):
+    """Read --sort VALUE (or --sort=VALUE), --available and --tag WORD.
+    Return (sort, available, tag).
+
+    Raise UsageError for an unknown option or a missing --tag word, and
+    ValueError for a bad sort.
+    """
+    sort, available, tag = None, None, None
+    args = list(args)
+    while args:
+        word = args.pop(0)
+        if word == "--available":
+            available = True
+        elif word == "--sort":
+            if not args:
+                raise ValueError("sort must be title or author")
+            sort = args.pop(0)
+        elif word.startswith("--sort="):
+            sort = word[len("--sort="):]
+        elif word == "--tag" and args:
+            tag = args.pop(0)
+        else:
+            raise UsageError(USAGE_BOOKS)
+    return models.check_sort(sort), available, tag
+
+
+class UsageError(ValueError):
+    """A command line that does not fit its command. The exit code is 2."""
+
+
 def books_command(args, out):
-    if not args:
-        books = list(models.BOOKS)
-    elif len(args) == 2 and args[0] == "--tag":
-        books = models.books_with_tag(args[1])
-    else:
-        print("usage: books [--tag WORD]", file=out)
+    try:
+        sort, available, tag = book_options(args)
+    except UsageError as err:
+        print(err, file=out)
         return 2
+    except ValueError as err:
+        print(err, file=out)
+        return 1
+    books = models.select_books("", sort, available)
+    if tag is not None:
+        tagged = {b.id for b in models.books_with_tag(tag)}
+        books = [b for b in books if b.id in tagged]
     print_books(books, out)
+
+
+def search_command(args, out):
+    books = models.select_books(" ".join(args))
+    if not books:
+        print("no books found", file=out)
+        return 0
+    print_books(books, out)
+
+
+def authors_command(args, out):
+    for author, count in models.authors():
+        print("%s  %d" % (author, count), file=out)
 
 
 def tags_command(args, out):
@@ -193,7 +246,12 @@ def top_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books, or those with a tag: books [--tag WORD]"),
+    "books": (
+        books_command,
+        "list the books: books [--sort title|author] [--tag WORD] [--available]",
+    ),
+    "search": (search_command, "find books by title or author: search WORDS..."),
+    "authors": (authors_command, "list the authors and their number of books"),
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
     "top": (top_command, "list the best rated books"),
     "members": (members_command, "list the members"),
