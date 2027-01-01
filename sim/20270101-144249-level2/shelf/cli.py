@@ -245,6 +245,23 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def log_command(args, out):
+    try:
+        entries = models.log_entries(args[0] if args else None)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    if not entries:
+        print("the log is empty", file=out)
+        return
+    for entry in entries:
+        print("%d  %s" % (entry.number, entry.what), file=out)
+
+
+def clear_log_command(args, out):
+    print("cleared %d entries" % models.clear_log(), file=out)
+
+
 def number_arg(args, index):
     """The argument at index as an int, or None when it is missing or not a number."""
     try:
@@ -358,6 +375,8 @@ COMMANDS = {
     "suspend": (set_suspended_command(True), "suspend a member: suspend ID"),
     "unsuspend": (set_suspended_command(False), "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "log": (log_command, "show the log, newest first: log [books|members|loans]"),
+    "clear-log": (clear_log_command, "empty the log"),
     "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
     "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
     "references": (references_command, "list the reference books"),
