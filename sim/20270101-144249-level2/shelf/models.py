@@ -1,6 +1,7 @@
 """Data classes and the in-memory stores."""
 
 from dataclasses import dataclass
+import re
 
 from shelf import config
 
@@ -19,19 +20,35 @@ class Book:
     id: int
     title: str
     author: str
+    isbn: str = None
 
 
 BOOKS = []
 STORES.append(BOOKS)
 
 
-def add_book(title, author):
+def normalize_isbn(isbn):
+    if not isinstance(isbn, str):
+        return None
+    value = re.sub(r"[-\\s]", "", isbn)
+    if not value.isdigit() or len(value) not in config.ISBN_LENGTHS:
+        return None
+    return value
+
+
+def add_book(title, author, isbn=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
-    book = Book(len(BOOKS) + 1, title, author)
+    if isbn is not None:
+        isbn = normalize_isbn(isbn)
+        if isbn is None:
+            raise ValueError("that is not an isbn")
+        if any(book.isbn == isbn for book in BOOKS):
+            raise ValueError("the isbn is taken")
+    book = Book(len(BOOKS) + 1, title, author, isbn)
     BOOKS.append(book)
     return book
 
@@ -41,11 +58,17 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+def find_book_by_isbn(isbn):
+    isbn = normalize_isbn(isbn)
+    return next((b for b in BOOKS if b.isbn == isbn), None)
+
+
 @dataclass
 class Member:
     id: int
     name: str
     email: str = None
+    suspended: bool = False
 
 
 MEMBERS = []
@@ -78,7 +101,7 @@ def add_member(name, email=None):
         email = normalize_email(email)
         if find_member_by_email(email):
             raise ValueError("the email is taken")
-    member = Member(len(MEMBERS) + 1, name, email)
+    member = Member(len(MEMBERS) + 1, name, email=email)
     MEMBERS.append(member)
     return member
 
@@ -95,6 +118,19 @@ def set_member_email(member, email):
 def find_member(member_id):
     """The member with this id, or None."""
     return next((m for m in MEMBERS if m.id == member_id), None)
+
+
+def set_suspended(member_id, suspended=True):
+    """Suspend or unsuspend the member and return them, or None when there is no such member."""
+    member = find_member(member_id)
+    if member is not None:
+        member.suspended = bool(suspended)
+    return member
+
+
+def count_loans(member_id):
+    """How many books the member has out now."""
+    return sum(1 for l in LOANS if l.member_id == member_id)
 
 
 @dataclass
