@@ -2,7 +2,7 @@
 
 import sys
 
-from shelf import config, models
+from shelf import config, models, server
 
 
 def print_books(books, out):
@@ -82,7 +82,38 @@ def members_command(args, out):
             line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
+        if member.owes > 0:
+            line += " owes %d" % member.owes
         print(line, file=out)
+
+
+def fines_command(args, out):
+    owing = models.fines()
+    if not owing:
+        print("no fines", file=out)
+        return
+    for member in owing:
+        print("%d  %s  %d" % (member.id, member.name, member.owes), file=out)
+
+
+def pay_command(args, out):
+    if len(args) != 2:
+        print("usage: pay MEMBER_ID AMOUNT", file=out)
+        return 1
+    try:
+        member_id = int(args[0])
+    except ValueError:
+        member_id = args[0]  # not a number: the store says there is no such member
+    try:
+        amount = int(args[1])
+    except ValueError:
+        amount = args[1]  # not a number: the store says so
+    status, data = server.dispatch(
+        "POST", "/payments", {"member_id": member_id, "amount": amount})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("member %d owes %d" % (data["id"], data["owes"]), file=out)
 
 
 def set_suspended_command(suspended):
@@ -226,6 +257,8 @@ COMMANDS = {
     "suspend": (set_suspended_command(True), "suspend a member: suspend ID"),
     "unsuspend": (set_suspended_command(False), "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "fines": (fines_command, "list the members who owe money, the most first"),
+    "pay": (pay_command, "pay off part of a fine: pay MEMBER_ID AMOUNT"),
 }
 
 
