@@ -193,6 +193,8 @@ def create_loan(body, query):
         return 409, {"error": "the member is suspended"}
     if models.count_loans(member_id) >= config.MAX_LOANS:
         return 409, {"error": "the member has too many loans"}
+    if getattr(models.find_book(book_id), "damage", None) is not None:
+        return 409, {"error": "the book is damaged"}
     queue = models.holds_of(book_id)
     if queue and queue[0].member_id != member_id:
         return 409, {"error": "the book is on hold for another member"}
@@ -254,6 +256,11 @@ def create_return(body, query):
     loan = models.give_back(book_id)
     if "on" in body:
         loan.returned = body["on"]
+    damage = body.get("damage")
+    if damage is not None:
+        if not isinstance(damage, str) or not 1 <= len(damage.strip()) <= config.MAX_DAMAGE_LENGTH:
+            return 400, {"error": "damage must be a short text"}
+        models.find_book(book_id).damage = damage.strip()
     answer = loan_json(loan)
     queue = models.holds_of(book_id)
     answer["next_member"] = queue[0].member_id if queue else None
@@ -355,6 +362,20 @@ def list_top_books(body, query):
     return 200, [book_json(b) for b in models.top_books(config.TOP_COUNT)]
 
 
+def list_damaged(body, query):
+    return 200, [book_json(book) for book in models.BOOKS if getattr(book, "damage", None) is not None]
+
+
+def repair_book(body, query):
+    body = body or {}
+    book = models.find_book(body.get("id"))
+    if book is None:
+        return 404, {"error": "no such book"}
+    if getattr(book, "damage", None) is None:
+        return 409, {"error": "the book is not damaged"}
+    return 200, book_json(models.repair(book))
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
@@ -379,4 +400,6 @@ ROUTES = [
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", list_top_books),
     ("GET", "/authors", list_authors),
+    ("GET", "/books/damaged", list_damaged),
+    ("POST", "/books/repair", repair_book),
 ]
