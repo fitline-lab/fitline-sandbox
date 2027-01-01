@@ -5,15 +5,45 @@ import sys
 from shelf import models
 
 
+def take_tags(args):
+    """Split args into the plain words and the values of the --tag options."""
+    words, tags = [], []
+    rest = iter(args)
+    for arg in rest:
+        if arg == "--tag":
+            tags.append(next(rest, ""))
+        else:
+            words.append(arg)
+    return words, tags
+
+
+def book_line(book):
+    line = "%d  %s, by %s" % (book.id, book.title, book.author)
+    if book.tags:
+        line += " [%s]" % ", ".join(book.tags)
+    return line
+
+
 def print_books(books, out):
     for book in books:
-        line = "%d  %s, by %s" % (book.id, book.title, book.author)
-        print(line, file=out)
+        print(book_line(book), file=out)
 
 
 def books_command(args, out):
-    books = list(models.BOOKS)
+    words, tags = take_tags(args)
+    if len(tags) > 1 or any(not t for t in tags):
+        print("usage: books [--tag WORD]", file=out)
+        return 2
+    if tags:
+        books = models.books_with_tag(tags[0])
+    else:
+        books = list(models.BOOKS)
     print_books(books, out)
+
+
+def tags_command(args, out):
+    for tag, count in models.tag_counts():
+        print("%s  %d" % (tag, count), file=out)
 
 
 def members_command(args, out):
@@ -28,10 +58,10 @@ def loans_command(args, out):
 
 
 def add_book_command(args, out):
-    words = list(args)
+    words, tags = take_tags(args)
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author)
+        book = models.add_book(title, author, tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
@@ -49,10 +79,11 @@ def add_member_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
-    "books": (books_command, "list the books"),
+    "books": (books_command, "list the books: books [--tag WORD]"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
+    "tags": (tags_command, "list the tags and how many books have each"),
+    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--tag WORD ...]"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
 }
 
