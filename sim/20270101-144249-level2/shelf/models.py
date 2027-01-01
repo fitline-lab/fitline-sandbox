@@ -11,8 +11,10 @@ STORES = []
 
 def reset():
     """Empty every store. Tests call this first."""
+    global _last_log_number
     for store in STORES:
         store.clear()
+    _last_log_number = 0
 
 
 @dataclass
@@ -50,6 +52,7 @@ def add_book(title, author, isbn=None):
             raise ValueError("the isbn is taken")
     book = Book(len(BOOKS) + 1, title, author, isbn)
     BOOKS.append(book)
+    add_log("books", "added book %d" % book.id)
     return book
 
 
@@ -82,6 +85,7 @@ def add_member(name):
         raise ValueError("the name is too long")
     member = Member(len(MEMBERS) + 1, name)
     MEMBERS.append(member)
+    add_log("members", "added member %d" % member.id)
     return member
 
 
@@ -168,6 +172,7 @@ def lend(book_id, member_id):
     """Lend a book and return the loan."""
     loan = Loan(book_id, member_id)
     LOANS.append(loan)
+    add_log("loans", "lent book %d to member %d" % (book_id, member_id))
     return loan
 
 
@@ -175,4 +180,43 @@ def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    add_log("loans", "book %d came back" % loan.book_id)
     return loan
+
+
+@dataclass
+class LogEntry:
+    number: int
+    kind: str  # "books", "members" or "loans"
+    what: str
+
+
+# The log, oldest first. Only the newest config.LOG_LIMIT entries are kept.
+LOG = []
+STORES.append(LOG)
+LOG_KINDS = ("books", "members", "loans")
+_last_log_number = 0
+
+
+def add_log(kind, what):
+    """Write an entry at the end of the log, and drop the oldest past config.LOG_LIMIT."""
+    global _last_log_number
+    _last_log_number += 1
+    LOG.append(LogEntry(_last_log_number, kind, what))
+    excess = len(LOG) - config.LOG_LIMIT
+    if excess > 0:
+        del LOG[:excess]
+
+
+def log_entries(kind=None):
+    """The entries, newest first, of one kind or of all kinds. ValueError for another kind."""
+    if kind is not None and kind not in LOG_KINDS:
+        raise ValueError("kind must be books, members or loans")
+    return [e for e in reversed(LOG) if kind is None or e.kind == kind]
+
+
+def clear_log():
+    """Empty the log and return how many entries it had. Numbers go on."""
+    count = len(LOG)
+    LOG.clear()
+    return count

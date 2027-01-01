@@ -155,6 +155,22 @@ def list_top_books(body, query):
     return 200, [book_json(b) for b in models.top_books(config.TOP_COUNT)]
 
 
+def log_json(entry):
+    return {"number": entry.number, "what": entry.what}
+
+
+def list_log(body, query):
+    try:
+        entries = models.log_entries(query.get("kind"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, [log_json(e) for e in entries]
+
+
+def clear_log(body, query):
+    return 200, {"cleared": models.clear_log()}
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
@@ -168,4 +184,6 @@ ROUTES = [
     ("POST", "/returns", create_return),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", list_top_books),
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
 ]
