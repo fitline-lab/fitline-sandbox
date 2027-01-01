@@ -14,6 +14,7 @@ def book_json(book):
         "rating": models.rating_of(book.id),
         "ratings": models.rating_count(book.id),
         "id": book.id,
+        "available": not models.is_out(book),
         "title": book.title,
         "author": book.author,
         "isbn": book.isbn,
@@ -24,6 +25,7 @@ def member_json(member):
     return {
         "id": member.id,
         "name": member.name,
+        "email": member.email,
         "suspended": member.suspended,
         "loans": models.count_loans(member.id),
         "owes": member.owes,
@@ -40,6 +42,10 @@ def loan_json(loan):
     }
 
 
+# The values of the available query: yes is True (not lent), no is False (lent).
+AVAILABLE = {"yes": True, "no": False}
+
+
 def whole_stars(text):
     """The number in a query value, or None when it is not a whole number from 1 to MAX_STARS."""
     if not re.fullmatch(r"[0-9]+", text):
@@ -50,8 +56,31 @@ def whole_stars(text):
     return None
 
 
+def read_per_page(query):
+    """per_page from the query, or config.PAGE_SIZE. Raise ValueError when it is out of range."""
+    if "per_page" not in query:
+        return config.PAGE_SIZE
+    try:
+        per_page = int(query["per_page"])
+    except ValueError:
+        per_page = 0
+    if not 1 <= per_page <= config.MAX_PAGE_SIZE:
+        raise ValueError("per_page must be a number from 1 to %d" % config.MAX_PAGE_SIZE)
+    return per_page
+
+
 def list_books(body, query):
-    books = list(models.BOOKS)
+    sort = query.get("sort")
+    if sort is not None and sort not in models.SORTS:
+        return 400, {"error": "sort must be title or author"}
+    available = query.get("available")
+    if available is not None and available not in AVAILABLE:
+        return 400, {"error": "available must be yes or no"}
+    try:
+        per_page = read_per_page(query)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    books = models.find_books(query.get("q"), sort, AVAILABLE.get(available))
     if "min_rating" in query:
         minimum = whole_stars(query["min_rating"])
         if minimum is None:
@@ -60,8 +89,8 @@ def list_books(body, query):
         books = [b for b in books
                  if models.rating_of(b.id) is not None and models.rating_of(b.id) >= minimum]
     page = max(int(query.get("page", "1")), 1)
-    start = (page - 1) * config.PAGE_SIZE
-    return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+    start = (page - 1) * per_page
+    return 200, [book_json(b) for b in books[start:start + per_page]]
 
 
 def create_book(body, query):
@@ -82,6 +111,9 @@ def find_isbn(body, query):
 
 def list_members(body, query):
     members = list(models.MEMBERS)
+    if "email" in query:
+        member = models.find_member_by_email(query["email"])
+        members = [member] if member is not None else []
     if query.get("suspended") == "yes":
         members = [m for m in members if m.suspended]
     return 200, [member_json(m) for m in members]
@@ -90,10 +122,22 @@ def list_members(body, query):
 def create_member(body, query):
     body = body or {}
     try:
-        member = models.add_member(body.get("name"))
+        member = models.add_member(body.get("name"), body.get("email"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, member_json(member)
+
+
+def update_member_email(body, query):
+    body = body or {}
+    member = models.find_member(body.get("id"))
+    if member is None:
+        return 404, {"error": "no such member"}
+    try:
+        models.set_member_email(member, body.get("email"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
 
 
 def list_loans(body, query):
@@ -200,6 +244,10 @@ def list_fines(body, query):
                  for m in models.fines()]
 
 
+def list_authors(body, query):
+    return 200, [{"author": a, "books": n} for a, n in models.authors()]
+
+
 def rate_book(body, query):
     body = body or {}
     try:
@@ -222,6 +270,7 @@ ROUTES = [
     ("GET", "/isbn", find_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
+    ("POST", "/members/email", update_member_email),
     ("POST", "/members/suspend", create_suspend),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
@@ -232,4 +281,5 @@ ROUTES = [
     ("GET", "/fines", list_fines),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", list_top_books),
+    ("GET", "/authors", list_authors),
 ]
