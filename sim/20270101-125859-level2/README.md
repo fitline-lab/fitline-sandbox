@@ -14,6 +14,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
 - `POST /members`: add a member.
+- `POST /members/email`: set a member's email address.
 - `POST /members/suspend`: suspend a member, or end the suspension with `"suspended": false`.
 - `GET /members?suspended=yes`: only the suspended members.
 - `GET /loans`: the books that are out.
@@ -22,6 +23,8 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `GET /authors`: the authors and their number of books.
 - `POST /books/rate`: rate a book with `{"id", "stars"}`, stars from 1 to 5.
 - `GET /books/top`: the best rated books, the highest first.
+- `GET /log`: the log, newest first. `?kind=books`, `?kind=members` or `?kind=loans` gives only that kind.
+- `POST /log/clear`: empty the log.
 
 ## Commands
 
@@ -38,9 +41,12 @@ Run `python3 -m shelf.cli <command>`.
 - `add-book TITLE AUTHOR [--tag WORD ...] [--isbn NUMBER]`: add a book. Each `--tag WORD` adds a tag.
 - `isbn NUMBER`: find a book by ISBN.
 - `add-member NAME`: add a member.
+- `email MEMBER_ID ADDRESS`: set a member's email address.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
+- `log [KIND]`: show the log, newest first; KIND is `books`, `members` or `loans`.
+- `clear-log`: empty the log.
 
 ## Tests
 

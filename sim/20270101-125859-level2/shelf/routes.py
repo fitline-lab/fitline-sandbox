@@ -29,6 +29,7 @@ def member_json(member):
     return {
         "id": member.id,
         "name": member.name,
+        "email": member.email,
         "suspended": member.suspended,
         "loans": models.count_loans(member.id),
     }
@@ -161,6 +162,9 @@ def find_book_by_isbn(body, query):
 
 def list_members(body, query):
     members = list(models.MEMBERS)
+    if "email" in query:
+        email = query["email"].strip().lower()
+        members = [m for m in members if m.email == email]
     if query.get("suspended") == "yes":
         members = [m for m in members if m.suspended]
     return 200, [member_json(m) for m in members]
@@ -184,10 +188,22 @@ def suspend_member(body, query):
 def create_member(body, query):
     body = body or {}
     try:
-        member = models.add_member(body.get("name"))
+        member = models.add_member(body.get("name"), body.get("email"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, member_json(member)
+
+
+def update_member_email(body, query):
+    body = body or {}
+    member = models.find_member(body.get("id"))
+    if member is None:
+        return 404, {"error": "no such member"}
+    try:
+        member = models.set_member_email(member, body.get("email"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, member_json(member)
 
 
 def list_loans(body, query):
@@ -226,6 +242,17 @@ def create_return(body, query):
     return 200, answer
 
 
+def list_log(body, query):
+    if "kind" in query and query["kind"] not in models.LOG_KINDS:
+        return 400, {"error": "kind must be books, members or loans"}
+    entries = models.log_entries(query.get("kind"))
+    return 200, [{"number": e.number, "what": e.what} for e in entries]
+
+
+def clear_log(body, query):
+    return 200, {"cleared": models.clear_log()}
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
@@ -234,6 +261,7 @@ ROUTES = [
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
+    ("POST", "/members/email", update_member_email),
     ("POST", "/members/suspend", suspend_member),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
@@ -241,4 +269,6 @@ ROUTES = [
     ("GET", "/authors", list_authors),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", top_books),
+    ("GET", "/log", list_log),
+    ("POST", "/log/clear", clear_log),
 ]
