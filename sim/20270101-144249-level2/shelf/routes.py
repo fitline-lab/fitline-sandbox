@@ -14,6 +14,7 @@ def book_json(book):
         "rating": models.rating_of(book.id),
         "ratings": models.rating_count(book.id),
         "id": book.id,
+        "tags": list(book.tags),
         "available": not models.is_out(book),
         "title": book.title,
         "author": book.author,
@@ -91,6 +92,9 @@ def list_books(body, query):
             return 400, {"error": message}
         books = [b for b in books
                  if models.rating_of(b.id) is not None and models.rating_of(b.id) >= minimum]
+    if "tag" in query:
+        tag = query["tag"].strip().lower()
+        books = [b for b in books if tag in b.tags]
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * per_page
     return 200, [book_json(b) for b in books[start:start + per_page]]
@@ -99,7 +103,8 @@ def list_books(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
+        book = models.add_book(body.get("title"), body.get("author"),
+                               body.get("isbn"), body.get("tags"))
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
@@ -250,6 +255,10 @@ def create_return(body, query):
     return 200, answer
 
 
+def list_tags(body, query):
+    return 200, [{"tag": t, "books": n} for t, n in models.tag_counts()]
+
+
 def list_history(body, query):
     def number(name):
         return int(query[name]) if name in query else None
@@ -303,6 +312,7 @@ ROUTES = [
     ("POST", "/loans/renew", create_renewal),
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
+    ("GET", "/tags", list_tags),
     ("GET", "/history", list_history),
     ("GET", "/stats", list_stats),
     ("POST", "/books/rate", rate_book),
