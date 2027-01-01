@@ -4,6 +4,8 @@ A handler takes the request body (a dict, or None) and the query (a dict),
 and returns (status, data).
 """
 
+from datetime import date
+
 from shelf import config, models
 
 
@@ -40,7 +42,17 @@ def loan_json(loan):
     return {
         "book_id": loan.book_id,
         "member_id": loan.member_id,
+        "lent": loan.lent,
+        "due": loan.due,
+        "renewals": loan.renewals,
     }
+
+
+def day_or_today(text):
+    """The date that text names, or today when text is None. Raise ValueError if it names no date."""
+    if text is None:
+        return date.today()
+    return models.parse_date(text)
 
 
 def parse_yes_no(value):
@@ -256,6 +268,10 @@ def hold_json(hold):
 
 def create_loan(body, query):
     body = body or {}
+    try:
+        lent = day_or_today(body.get("on"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
     book_id, member_id = body.get("book_id"), body.get("member_id")
     if book_id is None or member_id is None:
         return 400, {"error": "book_id and member_id are needed"}
@@ -278,8 +294,35 @@ def create_loan(body, query):
         return 409, {"error": "the book is on hold for another member"}
     if queue:
         models.remove_hold(queue[0])
-    loan = models.lend(book_id, member_id)
+    loan = models.lend(book_id, member_id, lent)
     return 201, loan_json(loan)
+
+
+def list_overdue(body, query):
+    try:
+        on = day_or_today(query.get("on"))
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    answer = []
+    for loan in models.overdue(on):
+        item = loan_json(loan)
+        item["days_late"] = models.days_late(loan, on)
+        answer.append(item)
+    return 200, answer
+
+
+def create_renew(body, query):
+    body = body or {}
+    book_id = body.get("book_id")
+    if book_id is None:
+        return 400, {"error": "book_id is needed"}
+    try:
+        loan = models.renew(book_id)
+    except models.NotOut as err:
+        return 404, {"error": str(err)}
+    except models.NoRenewals as err:
+        return 409, {"error": str(err)}
+    return 200, loan_json(loan)
 
 
 def create_return(body, query):
@@ -382,6 +425,8 @@ ROUTES = [
     ("POST", "/members/suspend", suspend_member),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
+    ("GET", "/loans/overdue", list_overdue),
+    ("POST", "/loans/renew", create_renew),
     ("POST", "/returns", create_return),
     ("GET", "/holds", list_holds),
     ("POST", "/holds", create_hold),
