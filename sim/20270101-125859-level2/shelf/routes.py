@@ -8,12 +8,19 @@ from shelf import config, models
 
 
 def book_json(book):
-    return {
+    answer = {
         "id": book.id,
         "title": book.title,
         "author": book.author,
         "isbn": book.isbn,
     }
+    answer.update(rating_json(book))
+    return answer
+
+
+def rating_json(book):
+    rating, ratings = models.book_rating(book.id)
+    return {"rating": rating, "ratings": ratings}
 
 
 def member_json(member):
@@ -34,9 +41,52 @@ def loan_json(loan):
 
 def list_books(body, query):
     books = list(models.BOOKS)
+    if "min_rating" in query:
+        try:
+            low = int(query["min_rating"])
+        except ValueError:
+            low = None
+        if low is None or not 1 <= low <= config.MAX_STARS:
+            error = "min_rating must be a number from 1 to %d" % config.MAX_STARS
+            return 400, {"error": error}
+        books = [b for b in books if _rated_at_least(b, low)]
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * config.PAGE_SIZE
     return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+
+
+def _rated_at_least(book, low):
+    rating, _ = models.book_rating(book.id)
+    return rating is not None and rating >= low
+
+
+def rate_book(body, query):
+    body = body or {}
+    book_id, stars = body.get("id"), body.get("stars")
+    book = models.find_book(book_id)
+    if book is None:
+        return 404, {"error": "no such book"}
+    try:
+        models.add_rating(book_id, stars)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def best_rated_books():
+    """The books with a rating, the highest rating first, equal ones by id,
+    at most TOP_COUNT of them."""
+    rated = []
+    for book in models.BOOKS:
+        rating, _ = models.book_rating(book.id)
+        if rating is not None:
+            rated.append((rating, book))
+    rated.sort(key=lambda pair: (-pair[0], pair[1].id))
+    return [book for _, book in rated[:config.TOP_COUNT]]
+
+
+def top_books(body, query):
+    return 200, [book_json(b) for b in best_rated_books()]
 
 
 def create_book(body, query):
@@ -138,4 +188,6 @@ ROUTES = [
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("POST", "/books/rate", rate_book),
+    ("GET", "/books/top", top_books),
 ]
