@@ -95,6 +95,33 @@ def rate_command(args, out):
     print("book %d rated %.1f" % (book.id, models.rating_of(book.id)), file=out)
 
 
+def remove_book_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        book_id = None  # no book has this id
+    try:
+        book = models.remove_book(book_id)
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("removed book %d" % book.id, file=out)
+
+
+def rename_book_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        book_id = None  # no book has this id
+    title = " ".join(args[1:])
+    try:
+        models.update_book(book_id, {"title": title})
+    except (LookupError, ValueError) as err:
+        print(str(err), file=out)
+        return 1
+    print("renamed book %d" % book_id, file=out)
+
+
 def top_command(args, out):
     books = models.top_books(config.TOP_COUNT)
     if not books:
@@ -358,6 +385,8 @@ COMMANDS = {
     "authors": (authors_command, "list the authors and how many books each has"),
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
     "top": (top_command, "list the best rated books"),
+    "remove-book": (remove_book_command, "remove a book from the library: remove-book ID"),
+    "rename-book": (rename_book_command, "change a book's title: rename-book ID TITLE..."),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "tags": (tags_command, "list the tags and how many books have each"),
