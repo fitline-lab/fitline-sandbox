@@ -4,11 +4,15 @@ A handler takes the request body (a dict, or None) and the query (a dict),
 and returns (status, data).
 """
 
+import re
+
 from shelf import config, models
 
 
 def book_json(book):
     return {
+        "rating": models.rating_of(book.id),
+        "ratings": models.rating_count(book.id),
         "id": book.id,
         "title": book.title,
         "author": book.author,
@@ -29,8 +33,25 @@ def loan_json(loan):
     }
 
 
+def whole_stars(text):
+    """The number in a query value, or None when it is not a whole number from 1 to MAX_STARS."""
+    if not re.fullmatch(r"[0-9]+", text):
+        return None
+    number = int(text)
+    if 1 <= number <= config.MAX_STARS:
+        return number
+    return None
+
+
 def list_books(body, query):
     books = list(models.BOOKS)
+    if "min_rating" in query:
+        minimum = whole_stars(query["min_rating"])
+        if minimum is None:
+            message = "min_rating must be a number from 1 to %d" % config.MAX_STARS
+            return 400, {"error": message}
+        books = [b for b in books
+                 if models.rating_of(b.id) is not None and models.rating_of(b.id) >= minimum]
     page = max(int(query.get("page", "1")), 1)
     start = (page - 1) * config.PAGE_SIZE
     return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
@@ -90,6 +111,21 @@ def create_return(body, query):
     return 200, answer
 
 
+def rate_book(body, query):
+    body = body or {}
+    try:
+        book = models.rate_book(body.get("id"), body.get("stars"))
+    except LookupError as err:
+        return 404, {"error": str(err)}
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    return 200, book_json(book)
+
+
+def list_top_books(body, query):
+    return 200, [book_json(b) for b in models.top_books(config.TOP_COUNT)]
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
@@ -99,4 +135,6 @@ ROUTES = [
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("POST", "/books/rate", rate_book),
+    ("GET", "/books/top", list_top_books),
 ]

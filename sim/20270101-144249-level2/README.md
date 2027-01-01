@@ -6,6 +6,14 @@ A small home library: books, members and loans. See `SPEC.md`.
 
     python3 -m shelf.server
 
+## Ratings
+
+- `POST /books/rate`: rate a book with `{"id", "stars"}`, stars from 1 to `MAX_STARS`.
+- `GET /books?min_rating=N`: only the books rated N or more.
+- `GET /books/top`: the `TOP_COUNT` best rated books.
+- `rate BOOK_ID STARS`: rate a book (command line).
+- `top`: list the `TOP_COUNT` best rated books (command line).
+
 ## HTTP
 
 - `GET /books`: the books, a page at a time.
