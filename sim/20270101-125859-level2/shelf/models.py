@@ -94,3 +94,36 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+@dataclass
+class Rating:
+    book_id: int
+    stars: int
+
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def add_rating(book_id, stars):
+    """Rate a book with whole stars from 1 to MAX_STARS and return the rating."""
+    valid = (
+        isinstance(stars, int)
+        and not isinstance(stars, bool)
+        and 1 <= stars <= config.MAX_STARS
+    )
+    if not valid:
+        raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+    rating = Rating(book_id, stars)
+    RATINGS.append(rating)
+    return rating
+
+
+def book_rating(book_id):
+    """The book's rating (its stars' average rounded to one decimal, or None)
+    and how many ratings it got."""
+    stars = [r.stars for r in RATINGS if r.book_id == book_id]
+    if not stars:
+        return None, 0
+    return round(sum(stars) / len(stars), 1), len(stars)
