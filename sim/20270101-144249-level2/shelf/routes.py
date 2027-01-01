@@ -10,9 +10,9 @@ from shelf import config, models
 def book_json(book):
     return {
         "id": book.id,
+        "tags": list(book.tags),
         "title": book.title,
         "author": book.author,
-        "tags": list(book.tags),
     }
 
 
@@ -47,10 +47,6 @@ def create_book(body, query):
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
-
-
-def list_tags(body, query):
-    return 200, [{"tag": t, "books": n} for t, n in models.tag_counts()]
 
 
 def list_members(body, query):
@@ -98,14 +94,18 @@ def create_return(body, query):
     return 200, answer
 
 
+def list_tags(body, query):
+    return 200, [{"tag": t, "books": n} for t, n in models.tag_counts()]
+
+
 # The route table: (method, path, handler).
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
-    ("GET", "/tags", list_tags),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
     ("GET", "/loans", list_loans),
     ("POST", "/loans", create_loan),
     ("POST", "/returns", create_return),
+    ("GET", "/tags", list_tags),
 ]

@@ -41,11 +41,6 @@ def books_command(args, out):
     print_books(books, out)
 
 
-def tags_command(args, out):
-    for tag, count in models.tag_counts():
-        print("%s  %d" % (tag, count), file=out)
-
-
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
@@ -55,6 +50,11 @@ def members_command(args, out):
 def loans_command(args, out):
     for loan in models.LOANS:
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
+
+
+def tags_command(args, out):
+    for tag, count in models.tag_counts():
+        print("%s  %d" % (tag, count), file=out)
 
 
 def add_book_command(args, out):
@@ -82,9 +82,9 @@ COMMANDS = {
     "books": (books_command, "list the books: books [--tag WORD]"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
-    "tags": (tags_command, "list the tags and how many books have each"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--tag WORD ...]"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "tags": (tags_command, "list the tags and how many books have each"),
 }
 
 

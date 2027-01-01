@@ -1,7 +1,6 @@
 """Data classes and the in-memory stores."""
 
-from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from shelf import config
 
@@ -20,30 +19,11 @@ class Book:
     id: int
     title: str
     author: str
-    tags: list = field(default_factory=list)
+    tags: list = None
 
 
 BOOKS = []
 STORES.append(BOOKS)
-
-
-def clean_tags(tags):
-    """The tags as a book keeps them: stripped, lower case, each once, in the
-    order first given. None means no tags. Raises ValueError."""
-    if tags is None:
-        return []
-    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
-        raise ValueError("tags must be a list of words")
-    kept = []
-    for raw in tags:
-        tag = raw.strip().lower()
-        if not tag or len(tag) > config.MAX_TAG_LENGTH or any(c.isspace() for c in tag):
-            raise ValueError("tags must be a list of words")
-        if tag not in kept:
-            kept.append(tag)
-    if len(kept) > config.MAX_TAGS:
-        raise ValueError("too many tags")
-    return kept
 
 
 def add_book(title, author, tags=None):
@@ -61,18 +41,6 @@ def add_book(title, author, tags=None):
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
-
-
-def books_with_tag(tag):
-    """The books that have this tag, ignoring case."""
-    tag = tag.strip().lower()
-    return [b for b in BOOKS if tag in b.tags]
-
-
-def tag_counts():
-    """[(tag, number of books with it)], the most used first, equal numbers by name."""
-    counts = Counter(t for b in BOOKS for t in b.tags)
-    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
 @dataclass
@@ -128,3 +96,37 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+def clean_tags(tags):
+    """The tags as a book keeps them: stripped, lower case, each once, in the
+    order first given. None means no tags. Raises ValueError."""
+    if tags is None:
+        return []
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    kept = []
+    for raw in tags:
+        tag = raw.strip().lower()
+        if not tag or len(tag) > config.MAX_TAG_LENGTH or any(c.isspace() for c in tag):
+            raise ValueError("tags must be a list of words")
+        if tag not in kept:
+            kept.append(tag)
+    if len(kept) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return kept
+
+
+def books_with_tag(tag):
+    """The books that have this tag, ignoring case."""
+    tag = tag.strip().lower()
+    return [b for b in BOOKS if tag in b.tags]
+
+
+def tag_counts():
+    """[(tag, number of books with it)], the most used first, equal numbers by name."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
