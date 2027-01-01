@@ -1,6 +1,7 @@
 """The command line: python3 -m shelf.cli <command>."""
 
 import sys
+from datetime import date
 
 from shelf import models
 
@@ -47,6 +48,37 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def overdue_command(args, out):
+    try:
+        on = models.parse_date(args[0]) if args else date.today()
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    late = models.overdue(on)
+    if not late:
+        print("nothing is overdue", file=out)
+    for loan in late:
+        print("book %d  member %d  due %s  %d days late"
+              % (loan.book_id, loan.member_id, loan.due, models.days_late(loan, on)), file=out)
+
+
+def renew_command(args, out):
+    if not args:
+        print("usage: renew BOOK_ID", file=out)
+        return 1
+    try:
+        book_id = int(args[0])
+    except ValueError:
+        print("book id must be a number", file=out)
+        return 1
+    try:
+        loan = models.renew(book_id)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("due %s" % loan.due, file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
@@ -54,6 +86,8 @@ COMMANDS = {
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
+    "renew": (renew_command, "renew a loan, due 14 days later: renew BOOK_ID"),
 }
 
 
