@@ -19,10 +19,14 @@ class Book:
     id: int
     title: str
     author: str
+    reference: bool = False
 
 
 BOOKS = []
 STORES.append(BOOKS)
+
+REFERENCE_BOOKS = []
+STORES.append(REFERENCE_BOOKS)
 
 
 def add_book(title, author):
@@ -39,6 +43,19 @@ def add_book(title, author):
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
+
+
+def set_reference(book, reference):
+    """Set whether a book stays in the library and return it."""
+    if reference:
+        if not book.reference:
+            book.reference = True
+            REFERENCE_BOOKS.append(book)
+    else:
+        if book.reference:
+            book.reference = False
+            REFERENCE_BOOKS.remove(book)
+    return book
 
 
 @dataclass
