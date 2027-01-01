@@ -1,8 +1,8 @@
 """Data classes and the in-memory stores."""
 
+import re
 from dataclasses import dataclass
 from datetime import date, timedelta
-import re
 
 from shelf import config
 
@@ -101,7 +101,7 @@ def normalize_email(email):
 
 def find_member_by_email(email):
     email = email.strip().lower()
-    return next((member for member in MEMBERS if member.email == email), None)
+    return next((m for m in MEMBERS if m.email == email), None)
 
 
 def add_member(name, email=None):
@@ -114,9 +114,50 @@ def add_member(name, email=None):
         email = normalize_email(email)
         if find_member_by_email(email):
             raise ValueError("the email is taken")
-    member = Member(len(MEMBERS) + 1, name, email)
+    member = Member(len(MEMBERS) + 1, name, email=email)
     MEMBERS.append(member)
     return member
+
+
+def is_out(book):
+    """True when the book is lent to a member."""
+    return find_loan(book.id) is not None
+
+
+# The values find_books accepts for sort.
+SORTS = ("title", "author")
+
+
+def find_books(text=None, sort=None, available=None):
+    """The books that match, in order.
+
+    text: only books whose title or author contains it, ignoring case.
+    sort: "title" or "author", ignoring case, equal ones by id. None keeps id order.
+    available: True for books that are not lent, False for lent ones, None for all.
+    """
+    if sort is not None and sort not in SORTS:
+        raise ValueError("sort must be title or author")
+    books = list(BOOKS)
+    if text is not None:
+        needle = text.casefold()
+        books = [
+            b for b in books
+            if needle in b.title.casefold() or needle in b.author.casefold()
+        ]
+    if available is not None:
+        out_ids = {loan.book_id for loan in LOANS}
+        books = [b for b in books if (b.id not in out_ids) == available]
+    if sort is not None:
+        books.sort(key=lambda b: (getattr(b, sort).casefold(), b.id))
+    return books
+
+
+def authors():
+    """Each author with the number of their books: [(author, count)], by name ignoring case."""
+    counts = {}
+    for book in BOOKS:
+        counts[book.author] = counts.get(book.author, 0) + 1
+    return sorted(counts.items(), key=lambda pair: (pair[0].casefold(), pair[0]))
 
 
 def set_member_email(member, email):
@@ -134,7 +175,7 @@ def find_member(member_id):
 
 
 def set_suspended(member_id, suspended=True):
-    """Suspend or unsuspend a member and return them."""
+    """Suspend or unsuspend the member and return them, or None when there is no such member."""
     member = find_member(member_id)
     if member is not None:
         member.suspended = bool(suspended)
@@ -143,7 +184,7 @@ def set_suspended(member_id, suspended=True):
 
 def count_loans(member_id):
     """How many books the member has out now."""
-    return sum(1 for loan in LOANS if loan.member_id == member_id)
+    return sum(1 for l in LOANS if l.member_id == member_id and l.returned is None)
 
 
 DATE_ON_ERROR = "on must be a date, YYYY-MM-DD"
@@ -151,6 +192,7 @@ _DAY_TEXT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
 def parse_day(text):
+    """The date for text YYYY-MM-DD. Raise ValueError when it is not one."""
     if not isinstance(text, str) or not _DAY_TEXT.fullmatch(text):
         raise ValueError(DATE_ON_ERROR)
     try:
@@ -160,15 +202,62 @@ def parse_day(text):
 
 
 def today_text():
+    """Today as YYYY-MM-DD."""
     return date.today().isoformat()
 
 
 class NotOut(Exception):
-    pass
+    """The book is not out, so it cannot be renewed."""
 
 
 class NoRenewalsLeft(Exception):
-    pass
+    """The loan has used all its renewals."""
+
+
+@dataclass
+class Rating:
+    book_id: int
+    stars: int
+
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def rate_book(book_id, stars):
+    """Rate a book and return it. LookupError for no such book, ValueError for bad stars."""
+    book = find_book(book_id)
+    if book is None:
+        raise LookupError("no such book")
+    valid = isinstance(stars, int) and not isinstance(stars, bool)
+    if not valid or not 1 <= stars <= config.MAX_STARS:
+        raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+    RATINGS.append(Rating(book_id, stars))
+    return book
+
+
+def rating_of(book_id):
+    """The average of the book's stars rounded to one decimal, or None without any."""
+    stars = [r.stars for r in RATINGS if r.book_id == book_id]
+    if not stars:
+        return None
+    return round(sum(stars) / len(stars), 1)
+
+
+def rating_count(book_id):
+    """How many ratings the book got."""
+    return sum(1 for r in RATINGS if r.book_id == book_id)
+
+
+def top_books(count):
+    """The count best rated books, the highest rating first, equal ones by id."""
+    rated = []
+    for book in BOOKS:
+        rating = rating_of(book.id)
+        if rating is not None:
+            rated.append((rating, book))
+    rated.sort(key=lambda pair: (-pair[0], pair[1].id))
+    return [book for _, book in rated[:count]]
 
 
 @dataclass
@@ -178,6 +267,7 @@ class Loan:
     lent: str
     due: str
     renewals: int = 0
+    returned: str = None
 
 
 LOANS = []
@@ -186,11 +276,11 @@ STORES.append(LOANS)
 
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
-    return next((l for l in LOANS if l.book_id == book_id), None)
+    return next((l for l in LOANS if l.book_id == book_id and l.returned is None), None)
 
 
 def lend(book_id, member_id, on=None):
-    """Lend a book, on the given day or today, and return the loan."""
+    """Lend a book on the day on (YYYY-MM-DD, today by default); return the loan."""
     lent = on or today_text()
     due = parse_day(lent) + timedelta(days=config.LOAN_DAYS)
     loan = Loan(book_id, member_id, lent, due.isoformat())
@@ -201,21 +291,39 @@ def lend(book_id, member_id, on=None):
 def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
-    LOANS.remove(loan)
+    loan.returned = today_text()
     return loan
 
 
+def history(member_id=None, book_id=None):
+    answer = [l for l in LOANS
+              if (member_id is None or l.member_id == member_id)
+              and (book_id is None or l.book_id == book_id)]
+    return list(reversed(answer))[:config.HISTORY_LIMIT]
+
+
+def loan_count(book_id):
+    return sum(1 for loan in LOANS if loan.book_id == book_id)
+
+
 def renew(book_id):
+    """Move the due day of the book's loan LOAN_DAYS later and return the loan.
+
+    Raise NotOut when the book is not out, NoRenewalsLeft when the loan has
+    been renewed MAX_RENEWALS times already.
+    """
     loan = find_loan(book_id)
     if loan is None:
         raise NotOut()
     if loan.renewals >= config.MAX_RENEWALS:
         raise NoRenewalsLeft()
-    loan.due = (parse_day(loan.due) + timedelta(days=config.LOAN_DAYS)).isoformat()
+    due = parse_day(loan.due) + timedelta(days=config.LOAN_DAYS)
+    loan.due = due.isoformat()
     loan.renewals += 1
     return loan
 
 
 def overdue(on):
-    late = [loan for loan in LOANS if parse_day(loan.due) < on]
-    return sorted(late, key=lambda loan: loan.due)
+    """The loans whose due day is earlier than the date on (a date), earliest due first."""
+    late = [l for l in LOANS if parse_day(l.due) < on]
+    return sorted(late, key=lambda l: l.due)
