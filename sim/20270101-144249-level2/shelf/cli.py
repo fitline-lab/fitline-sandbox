@@ -21,7 +21,33 @@ def books_command(args, out):
 def members_command(args, out):
     for member in models.MEMBERS:
         line = "%d  %s" % (member.id, member.name)
+        if member.suspended:
+            line += " (suspended)"
         print(line, file=out)
+
+
+def set_suspended_command(suspended):
+    def command(args, out):
+        if not args:
+            print("not changed: id is needed", file=out)
+            return 1
+        try:
+            member_id = int(args[0])
+        except ValueError:
+            member_id = None
+        member = models.set_suspended(member_id, suspended)
+        if member is None:
+            print("no such member", file=out)
+            return 1
+        message = "suspended" if suspended else "can borrow again"
+        print("member %d %s" % (member.id, message), file=out)
+    return command
+
+
+def suspended_command(args, out):
+    for member in models.MEMBERS:
+        if member.suspended:
+            print("%d  %s" % (member.id, member.name), file=out)
 
 
 def loans_command(args, out):
@@ -118,6 +144,9 @@ COMMANDS = {
     "references": (references_command, "list the reference books"),
     "reference": (reference_command, "make a book stay in the library: reference ID"),
     "unreference": (unreference_command, "make a book lendable: unreference ID"),
+    "suspend": (set_suspended_command(True), "suspend a member: suspend ID"),
+    "unsuspend": (set_suspended_command(False), "let a suspended member borrow again: unsuspend ID"),
+    "suspended": (suspended_command, "list the suspended members"),
 }
 
 
