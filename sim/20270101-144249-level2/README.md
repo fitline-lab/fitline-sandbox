@@ -16,7 +16,7 @@ A small home library: books, members and loans. See `SPEC.md`.
 
 ## HTTP
 
-- `GET /books`: the books, a page at a time. Query: `q=TEXT` (title or author contains TEXT, ignoring case), `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50), `page=N`.
+- `GET /books`: the books, a page at a time. Query: `q=TEXT` (title or author contains TEXT, ignoring case), `sort=title|author`, `available=yes|no`, `per_page=N` (1 to 50), `page=N`, `tag=WORD` (only the books with that tag, ignoring case).
 - `POST /books`: add a book.
 - `GET /isbn`: find a book by ISBN.
 - `GET /members`: the members.
@@ -29,13 +29,14 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans/renew`: renew a loan, moving its due day later.
 - `GET /loans/overdue`: the loans past their due day (`?on=DATE`, today by default).
 - `POST /returns`: take a book back.
+- `GET /tags`: the tags in use, with how many books have each. A book's tags are the optional `"tags"` list given to `POST /books`.
 - `GET /authors`: the authors, each with its number of books.
 
 ## Commands
 
 Run `python3 -m shelf.cli <command>`.
 
-- `books`: list the books. Options: `--sort title|author`, `--available` (only the books not lent).
+- `books`: list the books. Options: `--sort title|author`, `--available` (only the books not lent), `--tag WORD` (only the books with that tag).
 - `search WORDS...`: list the books whose title or author contains the words, ignoring case.
 - `authors`: list the authors and how many books each has.
 - `members`: list the members.
@@ -49,6 +50,7 @@ Run `python3 -m shelf.cli <command>`.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
+- `tags`: list the tags and how many books have each. `add-book` takes `--tag WORD` options after the author.
 
 ## Tests
 

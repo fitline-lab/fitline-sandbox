@@ -22,6 +22,7 @@ class Book:
     title: str
     author: str
     isbn: str = None
+    tags: list = None
 
 
 BOOKS = []
@@ -37,7 +38,7 @@ def normalize_isbn(isbn):
     return value
 
 
-def add_book(title, author, isbn=None):
+def add_book(title, author, isbn=None, tags=None):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
@@ -49,7 +50,8 @@ def add_book(title, author, isbn=None):
             raise ValueError("that is not an isbn")
         if any(book.isbn == isbn for book in BOOKS):
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    kept = clean_tags(tags)
+    book = Book(len(BOOKS) + 1, title, author, isbn, kept)
     BOOKS.append(book)
     return book
 
@@ -281,6 +283,40 @@ def give_back(book_id):
     loan = find_loan(book_id)
     loan.returned = today_text()
     return loan
+
+
+def clean_tags(tags):
+    """The tags as a book keeps them: stripped, lower case, each once, in the
+    order first given. None means no tags. Raises ValueError."""
+    if tags is None:
+        return []
+    if not isinstance(tags, list) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    kept = []
+    for raw in tags:
+        tag = raw.strip().lower()
+        if not tag or len(tag) > config.MAX_TAG_LENGTH or any(c.isspace() for c in tag):
+            raise ValueError("tags must be a list of words")
+        if tag not in kept:
+            kept.append(tag)
+    if len(kept) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return kept
+
+
+def books_with_tag(tag):
+    """The books that have this tag, ignoring case."""
+    tag = tag.strip().lower()
+    return [b for b in BOOKS if tag in b.tags]
+
+
+def tag_counts():
+    """[(tag, number of books with it)], the most used first, equal numbers by name."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
 
 
 def history(member_id=None, book_id=None):
