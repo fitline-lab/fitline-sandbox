@@ -21,7 +21,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans`: lend a book (`on` is the day lent, today by default).
 - `POST /loans/renew`: renew a loan, due 14 days later.
 - `GET /loans/overdue`: the overdue loans (`?on=DATE`, today by default).
-- `POST /returns`: take a book back. The answer has `next_member`, the first in the queue of holds, or null.
+- `POST /returns`: take a book back (`on` is the day returned, today by default). The answer has `next_member`, the first in the queue of holds, or null.
+- `GET /history`: the loans made, the latest first, at most `config.HISTORY_LIMIT`. `?member_id=N` and `?book_id=N` give only that member's or that book's loans; `returned` is null while the book is out.
+- `GET /stats`: the numbers of books, members, books out now and returns, and `popular`, the books lent most often (`config.POPULAR_COUNT` of them).
 - `GET /holds?book_id=N`: the queue of holds on a book, the next first.
 - `POST /holds`: wait for a book that is out, as `{"book_id", "member_id"}`.
 - `POST /holds/cancel`: give up a hold, as `{"book_id", "member_id"}`.
@@ -66,6 +68,8 @@ Run `python3 -m shelf.cli <command>`.
 - `clear-log`: empty the log.
 - `remove-book ID`: remove a book from the shelf. A book that is out cannot be removed.
 - `rename-book ID TITLE...`: change the title of a book.
+- `history MEMBER_ID`: list a member's loans, latest first, as `<lent>  book <id>  returned <day>` or `<lent>  book <id>  still out`.
+- `stats`: show the numbers of books, members, loans and returns.
 
 ## Tests
 

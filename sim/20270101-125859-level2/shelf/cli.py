@@ -365,6 +365,27 @@ def rename_book_command(args, out):
     print("renamed book %d" % data["id"], file=out)
 
 
+def history_command(args, out):
+    """List the loans of the member whose id is the first argument, latest first."""
+    member_id = parse_id(args[0]) if args else None
+    if member_id is None or models.find_member(member_id) is None:
+        print("no such member", file=out)
+        return 1
+    for entry in models.history(member_id=member_id):
+        if entry.returned is None:
+            end = "still out"
+        else:
+            end = "returned %s" % entry.returned
+        print("%s  book %d  %s" % (entry.lent, entry.book_id, end), file=out)
+    return 0
+
+
+def stats_command(args, out):
+    _, data = routes.show_stats(None, {})
+    print("books %d  members %d  loans %d  returns %d"
+          % (data["books"], data["members"], data["loans"], data["returns"]), file=out)
+
+
 def top_command(args, out):
     books = routes.best_rated_books()
     if not books:
@@ -384,6 +405,14 @@ COMMANDS = {
     "authors": (authors_command, "list the authors and their number of books"),
     "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
     "top": (top_command, "list the best rated books"),
+    "history": (
+        history_command,
+        "list a member's loans, latest first: history MEMBER_ID",
+    ),
+    "stats": (
+        stats_command,
+        "show the numbers of books, members, loans and returns: stats",
+    ),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "tags": (tags_command, "list the tags and how many books have each"),
