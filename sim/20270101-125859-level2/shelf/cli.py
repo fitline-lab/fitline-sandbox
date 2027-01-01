@@ -101,7 +101,30 @@ def members_command(args, out):
             line += " <%s>" % member.email
         if member.suspended:
             line += " (suspended)"
+        if member.owes > 0:
+            line += " owes %d" % member.owes
         print(line, file=out)
+
+
+def fines_command(args, out):
+    owing = models.fines_owed()
+    if not owing:
+        print("no fines", file=out)
+        return 0
+    for member in owing:
+        print("%d  %s  %d" % (member.id, member.name, member.owes), file=out)
+
+
+def pay_command(args, out):
+    body = {
+        "member_id": number_or_text(args[0]) if len(args) > 0 else None,
+        "amount": number_or_text(args[1]) if len(args) > 1 else None,
+    }
+    status, data = routes.create_payment(body, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("member %d owes %d" % (data["id"], data["owes"]), file=out)
 
 
 def set_suspended_command(args, out, suspended):
@@ -410,6 +433,8 @@ COMMANDS = {
         rename_book_command,
         "change the title of a book: rename-book ID TITLE...",
     ),
+    "fines": (fines_command, "list the members who owe fines, the most first"),
+    "pay": (pay_command, "pay a fine: pay MEMBER_ID AMOUNT (in cents)"),
 }
 
 
