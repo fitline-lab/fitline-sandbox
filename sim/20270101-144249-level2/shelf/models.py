@@ -94,3 +94,44 @@ def give_back(book_id):
     loan = find_loan(book_id)
     LOANS.remove(loan)
     return loan
+
+
+def is_out(book):
+    """True when the book is lent to a member."""
+    return find_loan(book.id) is not None
+
+
+# The values find_books accepts for sort.
+SORTS = ("title", "author")
+
+
+def find_books(text=None, sort=None, available=None):
+    """The books that match, in order.
+
+    text: only books whose title or author contains it, ignoring case.
+    sort: "title" or "author", ignoring case, equal ones by id. None keeps id order.
+    available: True for books that are not lent, False for lent ones, None for all.
+    """
+    if sort is not None and sort not in SORTS:
+        raise ValueError("sort must be title or author")
+    books = list(BOOKS)
+    if text is not None:
+        needle = text.casefold()
+        books = [
+            b for b in books
+            if needle in b.title.casefold() or needle in b.author.casefold()
+        ]
+    if available is not None:
+        out_ids = {loan.book_id for loan in LOANS}
+        books = [b for b in books if (b.id not in out_ids) == available]
+    if sort is not None:
+        books.sort(key=lambda b: (getattr(b, sort).casefold(), b.id))
+    return books
+
+
+def authors():
+    """Each author with the number of their books: [(author, count)], by name ignoring case."""
+    counts = {}
+    for book in BOOKS:
+        counts[book.author] = counts.get(book.author, 0) + 1
+    return sorted(counts.items(), key=lambda pair: (pair[0].casefold(), pair[0]))

@@ -12,6 +12,7 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "available": not models.is_out(book),
     }
 
 
@@ -29,11 +30,38 @@ def loan_json(loan):
     }
 
 
+# The values of the available query: yes is True (not lent), no is False (lent).
+AVAILABLE = {"yes": True, "no": False}
+
+
+def read_per_page(query):
+    """per_page from the query, or config.PAGE_SIZE. Raise ValueError when it is out of range."""
+    if "per_page" not in query:
+        return config.PAGE_SIZE
+    try:
+        per_page = int(query["per_page"])
+    except ValueError:
+        per_page = 0
+    if not 1 <= per_page <= config.MAX_PAGE_SIZE:
+        raise ValueError("per_page must be a number from 1 to %d" % config.MAX_PAGE_SIZE)
+    return per_page
+
+
 def list_books(body, query):
-    books = list(models.BOOKS)
+    sort = query.get("sort")
+    if sort is not None and sort not in models.SORTS:
+        return 400, {"error": "sort must be title or author"}
+    available = query.get("available")
+    if available is not None and available not in AVAILABLE:
+        return 400, {"error": "available must be yes or no"}
+    try:
+        per_page = read_per_page(query)
+    except ValueError as err:
+        return 400, {"error": str(err)}
+    books = models.find_books(query.get("q"), sort, AVAILABLE.get(available))
     page = max(int(query.get("page", "1")), 1)
-    start = (page - 1) * config.PAGE_SIZE
-    return 200, [book_json(b) for b in books[start:start + config.PAGE_SIZE]]
+    start = (page - 1) * per_page
+    return 200, [book_json(b) for b in books[start:start + per_page]]
 
 
 def create_book(body, query):
@@ -43,6 +71,10 @@ def create_book(body, query):
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
+
+
+def list_authors(body, query):
+    return 200, [{"author": a, "books": n} for a, n in models.authors()]
 
 
 def list_members(body, query):
@@ -94,6 +126,7 @@ def create_return(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("GET", "/authors", list_authors),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
     ("GET", "/loans", list_loans),
