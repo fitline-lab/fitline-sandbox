@@ -2,7 +2,7 @@
 
 import sys
 
-from shelf import models
+from shelf import models, routes
 
 
 def print_books(books, out):
@@ -88,6 +88,47 @@ def isbn_command(args, out):
     print_books([book], out)
 
 
+def parse_id(text):
+    """A number from the command line, or None when it is not one."""
+    try:
+        return int(text)
+    except (TypeError, ValueError):
+        return None
+
+
+def holds_command(args, out):
+    """List the holds of the book whose id is the first argument."""
+    book_id = parse_id(args[0]) if args else None
+    if book_id is None or models.find_book(book_id) is None:
+        print("no such book", file=out)
+        return 1
+    queue = models.holds_on(book_id)
+    if not queue:
+        print("no holds", file=out)
+        return 0
+    for hold in queue:
+        print("%d  member %d" % (models.position(hold), hold.member_id), file=out)
+
+
+def as_id(text):
+    """The number of an id argument. Text that is not a number stays as it is."""
+    number = parse_id(text)
+    return text if number is None else number
+
+
+def hold_command(args, out):
+    """Put the member (second argument) on hold for the book (first argument)."""
+    body = {
+        "book_id": as_id(args[0]) if len(args) > 0 else None,
+        "member_id": as_id(args[1]) if len(args) > 1 else None,
+    }
+    status, data = routes.create_hold(body, {})
+    if status != 201:
+        print(data["error"], file=out)
+        return 1
+    print("hold %d" % data["position"], file=out)
+
+
 def add_member_command(args, out):
     try:
         member = models.add_member(" ".join(args))
@@ -108,6 +149,8 @@ COMMANDS = {
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "holds": (holds_command, "list the holds of a book, the next first: holds BOOK_ID"),
+    "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
 }
 
 
