@@ -28,7 +28,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans`: lend a book (`on` is the day lent, today by default). A member may have `config.MAX_LOANS` books out at most, and a suspended member borrows nothing.
 - `POST /loans/renew`: renew a loan, moving its due day later.
 - `GET /loans/overdue`: the loans past their due day (`?on=DATE`, today by default).
-- `POST /returns`: take a book back.
+- `POST /returns`: take a book back (`on` is the day returned, today by default). Answers the loan with `fine`, the cents owed for a late return (`FINE_PER_DAY` for each day late, at most `MAX_FINE`); the member owes it.
+- `POST /payments`: pay off part of a member's debt (`{"member_id", "amount"}`, amount in cents).
+- `GET /fines`: the members who owe money, the most first.
 - `GET /log`: the log entries, newest first. `?kind=books`, `?kind=members` or `?kind=loans` gives only that kind.
 - `POST /log/clear`: empty the log; answers how many entries there were.
 - `GET /holds?book_id=N`: the queue of holds on a book, oldest first.
@@ -56,6 +58,8 @@ Run `python3 -m shelf.cli <command>`.
 - `suspend ID`: suspend a member.
 - `unsuspend ID`: let a suspended member borrow again.
 - `suspended`: list the suspended members.
+- `fines`: list the members who owe money, the most first.
+- `pay MEMBER_ID AMOUNT`: pay off part of a member's fine (amount in cents).
 - `log [KIND]`: show the log, newest first; KIND is `books`, `members` or `loans`.
 - `clear-log`: empty the log.
 - `holds BOOK_ID`: list the holds on a book, oldest first.
@@ -64,7 +68,7 @@ Run `python3 -m shelf.cli <command>`.
 - `reference ID`: make a book stay in the library.
 - `unreference ID`: make a book lendable.
 - `tags`: list the tags and how many books have each. `add-book` takes `--tag WORD` options after the author.
-
+>
 ## Tests
 
     python3 -m unittest discover -s tests -t .
