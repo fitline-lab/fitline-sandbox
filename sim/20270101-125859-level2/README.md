@@ -21,7 +21,9 @@ A small home library: books, members and loans. See `SPEC.md`.
 - `POST /loans`: lend a book (`on` is the day lent, today by default).
 - `POST /loans/renew`: renew a loan, due 14 days later.
 - `GET /loans/overdue`: the overdue loans (`?on=DATE`, today by default).
-- `POST /returns`: take a book back. The answer has `next_member`, the first in the queue of holds, or null.
+- `POST /returns`: take a book back. The answer has `next_member`, the first in the queue of holds, or null. `on` is the day of the return (today by default). The answer has `fine`, the late fee in cents (0 when not late), which the member owes.
+- `POST /payments`: pay part of a member's fines, as `{"member_id", "amount"}` with the amount in whole cents.
+- `GET /fines`: the members who owe fines, the most owed first.
 - `GET /holds?book_id=N`: the queue of holds on a book, the next first.
 - `POST /holds`: wait for a book that is out, as `{"book_id", "member_id"}`.
 - `POST /holds/cancel`: give up a hold, as `{"book_id", "member_id"}`.
@@ -66,6 +68,8 @@ Run `python3 -m shelf.cli <command>`.
 - `clear-log`: empty the log.
 - `remove-book ID`: remove a book from the shelf. A book that is out cannot be removed.
 - `rename-book ID TITLE...`: change the title of a book.
+- `fines`: list the members who owe fines, the most owed first.
+- `pay MEMBER_ID AMOUNT`: pay part of a member's fines (AMOUNT in whole cents).
 
 ## Tests
 
