@@ -8,6 +8,8 @@ from shelf import models, routes
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        if book.reference:
+            line += " (reference)"
         if book.tags:
             line += " [%s]" % ", ".join(book.tags)
         rating, _ = models.book_rating(book.id)
@@ -67,6 +69,12 @@ def books_command(args, out):
     print_books(books, out)
 
 
+def references_command(args, out):
+    references = list(models.REFERENCE_BOOKS)
+    if references:
+        print_books(references, out)
+    else:
+        print("no reference books", file=out)
 def search_command(args, out):
     books = models.select_books(" ".join(args))
     if not books:
@@ -224,6 +232,31 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def reference_command(args, out):
+    return change_reference_command(args, out, True)
+
+
+def unreference_command(args, out):
+    return change_reference_command(args, out, False)
+
+
+def change_reference_command(args, out, reference):
+    from shelf import routes
+
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        book_id = None
+    status, answer = routes.set_book_reference(
+        {"id": book_id, "reference": reference}, {}
+    )
+    if status != 200:
+        print(answer["error"], file=out)
+        return 1
+    if reference:
+        print("book %d stays in the library" % book_id, file=out)
+    else:
+        print("book %d can be lent" % book_id, file=out)
 def email_command(args, out):
     try:
         member_id = int(args[0])
@@ -287,6 +320,8 @@ def top_command(args, out):
 
 # The command table: name -> (function, help).
 COMMANDS = {
+    "books": (books_command, "list the books"),
+    "references": (references_command, "list the reference books"),
     "books": (
         books_command,
         "list the books: books [--sort title|author] [--tag WORD] [--available]",
@@ -304,6 +339,8 @@ COMMANDS = {
     ),
     "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
+    "reference": (reference_command, "make a book reference-only: reference ID"),
+    "unreference": (unreference_command, "make a book lendable: unreference ID"),
     "email": (email_command, "set a member email: email MEMBER_ID ADDRESS"),
     "suspend": (suspend_command, "suspend a member: suspend ID"),
     "unsuspend": (unsuspend_command, "let a suspended member borrow again: unsuspend ID"),

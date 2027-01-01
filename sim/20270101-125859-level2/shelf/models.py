@@ -26,12 +26,16 @@ class Book:
     id: int
     title: str
     author: str
+    reference: bool = False
     isbn: str | None = None
     tags: list = field(default_factory=list)
 
 
 BOOKS = []
 STORES.append(BOOKS)
+
+REFERENCE_BOOKS = []
+STORES.append(REFERENCE_BOOKS)
 
 
 def clean_tags(tags):
@@ -85,6 +89,18 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+def set_reference(book, reference):
+    """Set whether a book stays in the library and return it."""
+    if reference:
+        if not book.reference:
+            book.reference = True
+            REFERENCE_BOOKS.append(book)
+    else:
+        if book.reference:
+            book.reference = False
+            REFERENCE_BOOKS.remove(book)
+    return book
+ 
 def find_isbn(isbn):
     return next((b for b in BOOKS if b.isbn == isbn), None)
 

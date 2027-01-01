@@ -13,6 +13,7 @@ def book_json(book):
         "id": book.id,
         "title": book.title,
         "author": book.author,
+        "reference": book.reference,
         "isbn": book.isbn,
         "tags": list(book.tags),
     }
@@ -86,6 +87,11 @@ def list_books(body, query):
             error = "min_rating must be a number from 1 to %d" % config.MAX_STARS
             return 400, {"error": error}
         books = [b for b in books if _rated_at_least(b, low)]
+    if "reference" in query:
+        if query["reference"] not in ("yes", "no"):
+            return 400, {"error": "reference must be yes or no"}
+        wanted = query["reference"] == "yes"
+        books = [book for book in books if book.reference == wanted]
     page = max(int(query.get("page", "1")), 1)
     size = per_page or config.PAGE_SIZE
     start = (page - 1) * size
@@ -228,6 +234,9 @@ def create_loan(body, query):
     member = models.find_member(member_id)
     if member is None:
         return 404, {"error": "no such member"}
+    book = models.find_book(book_id)
+    if book.reference:
+        return 409, {"error": "the book stays in the library"}
     if member.suspended:
         return 409, {"error": "the member is suspended"}
     if models.count_loans(member_id) >= config.MAX_LOANS:
@@ -304,6 +313,22 @@ def cancel_hold(body, query):
     return 200, {"book_id": book_id, "member_id": member_id}
 
 
+def set_book_reference(body, query):
+    body = body or {}
+    book_id = body.get("id")
+    if book_id is None:
+        return 400, {"error": "id is needed"}
+    book = models.find_book(book_id)
+    if book is None:
+        return 404, {"error": "no such book"}
+    reference = body.get("reference", True)
+    if reference and models.find_loan(book_id) is not None:
+        return 409, {"error": "the book is out"}
+    if reference and not book.reference and len(models.REFERENCE_BOOKS) >= config.MAX_REFERENCE_BOOKS:
+        return 409, {"error": "too many reference books"}
+    return 200, book_json(models.set_reference(book, reference))
+
+
 def list_log(body, query):
     if "kind" in query and query["kind"] not in models.LOG_KINDS:
         return 400, {"error": "kind must be books, members or loans"}
@@ -331,6 +356,7 @@ ROUTES = [
     ("GET", "/holds", list_holds),
     ("POST", "/holds", create_hold),
     ("POST", "/holds/cancel", cancel_hold),
+    ("POST", "/books/reference", set_book_reference),
     ("GET", "/authors", list_authors),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", top_books),
