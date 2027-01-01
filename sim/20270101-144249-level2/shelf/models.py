@@ -22,6 +22,7 @@ class Book:
     title: str
     author: str
     isbn: str = None
+    reference: bool = False
     tags: list = None
 
 
@@ -32,7 +33,7 @@ STORES.append(BOOKS)
 def normalize_isbn(isbn):
     if not isinstance(isbn, str):
         return None
-    value = re.sub(r"[-\\s]", "", isbn)
+    value = re.sub(r"[-\s]", "", isbn)
     if not value.isdigit() or len(value) not in config.ISBN_LENGTHS:
         return None
     return value
@@ -51,7 +52,7 @@ def add_book(title, author, isbn=None, tags=None):
         if any(book.isbn == isbn for book in BOOKS):
             raise ValueError("the isbn is taken")
     kept = clean_tags(tags)
-    book = Book(len(BOOKS) + 1, title, author, isbn, kept)
+    book = Book(len(BOOKS) + 1, title, author, isbn, tags=kept)
     BOOKS.append(book)
     return book
 
@@ -64,6 +65,17 @@ def find_book(book_id):
 def find_book_by_isbn(isbn):
     isbn = normalize_isbn(isbn)
     return next((b for b in BOOKS if b.isbn == isbn), None)
+
+
+def set_reference(book, reference=True):
+    """Mark a book as reference-only, or make it lendable again."""
+    if reference and not book.reference:
+        if sum(b.reference for b in BOOKS) >= config.MAX_REFERENCE_BOOKS:
+            raise ValueError("too many reference books")
+        book.reference = True
+    else:
+        book.reference = bool(reference)
+    return book
 
 
 @dataclass
