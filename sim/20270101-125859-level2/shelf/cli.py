@@ -2,12 +2,15 @@
 
 import sys
 
-from shelf import models
+from shelf import models, routes
 
 
 def print_books(books, out):
     for book in books:
         line = "%d  %s, by %s" % (book.id, book.title, book.author)
+        rating, _ = models.book_rating(book.id)
+        if rating is not None:
+            line += " *%.1f" % rating
         print(line, file=out)
 
 
@@ -121,11 +124,39 @@ def email_command(args, out):
         print(str(err) if isinstance(err, ValueError) else "that is not an email address", file=out)
         return 1
     print("member %d has email %s" % (member.id, member.email), file=out)
+def number_or_text(word):
+    """The word as a whole number when it is one, else the word itself."""
+    try:
+        return int(word)
+    except ValueError:
+        return word
+
+
+def rate_command(args, out):
+    if len(args) != 2:
+        print("usage: rate BOOK_ID STARS", file=out)
+        return 2
+    body = {"id": number_or_text(args[0]), "stars": number_or_text(args[1])}
+    status, data = routes.rate_book(body, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("book %d rated %.1f" % (data["id"], data["rating"]), file=out)
+
+
+def top_command(args, out):
+    books = routes.best_rated_books()
+    if not books:
+        print("no rated books", file=out)
+        return 0
+    print_books(books, out)
 
 
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
+    "rate": (rate_command, "rate a book: rate BOOK_ID STARS"),
+    "top": (top_command, "list the best rated books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
