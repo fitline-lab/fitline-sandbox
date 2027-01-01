@@ -2,7 +2,7 @@
 
 import sys
 
-from shelf import config, models
+from shelf import config, models, routes
 
 
 def print_books(books, out):
@@ -52,6 +52,8 @@ def members_command(args, out):
         line = "%d  %s" % (member.id, member.name)
         if member.suspended:
             line += " (suspended)"
+        if member.owes > 0:
+            line += " owes %d" % member.owes
         print(line, file=out)
 
 
@@ -154,6 +156,36 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def fines_command(args, out):
+    owing = models.fines()
+    if not owing:
+        print("no fines", file=out)
+        return 0
+    for member in owing:
+        print("%d  %s  %d" % (member.id, member.name, member.owes), file=out)
+    return 0
+
+
+def pay_command(args, out):
+    if len(args) != 2:
+        print("usage: pay MEMBER_ID AMOUNT", file=out)
+        return 1
+    try:
+        member_id = int(args[0])
+    except ValueError:
+        member_id = None  # no member has this id
+    try:
+        amount = int(args[1])
+    except ValueError:
+        amount = args[1]  # not a number: the store says so
+    status, data = routes.create_payment({"member_id": member_id, "amount": amount}, {})
+    if status != 200:
+        print(data["error"], file=out)
+        return 1
+    print("member %d owes %d" % (data["id"], data["owes"]), file=out)
+    return 0
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
@@ -169,6 +201,8 @@ COMMANDS = {
     "suspend": (set_suspended_command(True), "suspend a member: suspend ID"),
     "unsuspend": (set_suspended_command(False), "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "fines": (fines_command, "list the members who owe fines, the most first"),
+    "pay": (pay_command, "pay part of a member's fines: pay MEMBER_ID AMOUNT"),
 }
 
 
