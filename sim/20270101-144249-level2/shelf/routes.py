@@ -73,10 +73,6 @@ def create_book(body, query):
     return 201, book_json(book)
 
 
-def list_authors(body, query):
-    return 200, [{"author": a, "books": n} for a, n in models.authors()]
-
-
 def list_members(body, query):
     members = list(models.MEMBERS)
     return 200, [member_json(m) for m in members]
@@ -120,6 +116,10 @@ def create_return(body, query):
     loan = models.give_back(book_id)
     answer = loan_json(loan)
     return 200, answer
+
+
+def list_authors(body, query):
+    return 200, [{"author": a, "books": n} for a, n in models.authors()]
 
 
 # The route table: (method, path, handler).
