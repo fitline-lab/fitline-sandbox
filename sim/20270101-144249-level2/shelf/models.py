@@ -22,6 +22,7 @@ class Book:
     title: str
     author: str
     isbn: str = None
+    reference: bool = False
     tags: list = None
 
 
@@ -40,7 +41,7 @@ STORES.append(REMOVED_BOOKS)
 def normalize_isbn(isbn):
     if not isinstance(isbn, str):
         return None
-    value = re.sub(r"[-\\s]", "", isbn)
+    value = re.sub(r"[-\s]", "", isbn)
     if not value.isdigit() or len(value) not in config.ISBN_LENGTHS:
         return None
     return value
@@ -59,7 +60,7 @@ def add_book(title, author, isbn=None, tags=None):
         if any(book.isbn == isbn for book in BOOKS):
             raise ValueError("the isbn is taken")
     kept = clean_tags(tags)
-    book = Book(len(BOOK_IDS_USED) + 1, title, author, isbn, kept)
+    book = Book(len(BOOK_IDS_USED) + 1, title, author, isbn, tags=kept)
     BOOK_IDS_USED.append(book.id)
     BOOKS.append(book)
     return book
@@ -119,6 +120,17 @@ def remove_book(book_id):
 def find_book_by_isbn(isbn):
     isbn = normalize_isbn(isbn)
     return next((b for b in BOOKS if b.isbn == isbn), None)
+
+
+def set_reference(book, reference=True):
+    """Mark a book as reference-only, or make it lendable again."""
+    if reference and not book.reference:
+        if sum(b.reference for b in BOOKS) >= config.MAX_REFERENCE_BOOKS:
+            raise ValueError("too many reference books")
+        book.reference = True
+    else:
+        book.reference = bool(reference)
+    return book
 
 
 @dataclass
@@ -325,11 +337,13 @@ def find_loan(book_id):
 
 
 def lend(book_id, member_id, on=None):
-    """Lend a book on the day on (YYYY-MM-DD, today by default); return the loan."""
+    """Lend a book on the day on (YYYY-MM-DD, today by default); return the loan.
+    The member's hold on the book, if any, ends."""
     lent = on or today_text()
     due = parse_day(lent) + timedelta(days=config.LOAN_DAYS)
     loan = Loan(book_id, member_id, lent, due.isoformat())
     LOANS.append(loan)
+    remove_hold(book_id, member_id)
     return loan
 
 
@@ -338,6 +352,53 @@ def give_back(book_id):
     loan = find_loan(book_id)
     loan.returned = today_text()
     return loan
+
+
+@dataclass
+class Hold:
+    book_id: int
+    member_id: int
+
+
+# The holds, in the order they were made: the queue of each book, oldest first.
+HOLDS = []
+STORES.append(HOLDS)
+
+
+def holds_of(book_id):
+    """The queue of holds on this book, the oldest first."""
+    return [h for h in HOLDS if h.book_id == book_id]
+
+
+def find_hold(book_id, member_id):
+    """The member's hold on this book, or None."""
+    return next((h for h in HOLDS if h.book_id == book_id and h.member_id == member_id), None)
+
+
+def count_holds(member_id):
+    """How many holds the member has now."""
+    return sum(1 for h in HOLDS if h.member_id == member_id)
+
+
+def queue_position(book_id, member_id):
+    """The place of the member in the queue for the book, 1 being next."""
+    queue = holds_of(book_id)
+    return [h.member_id for h in queue].index(member_id) + 1
+
+
+def add_hold(book_id, member_id):
+    """Put the member at the end of the queue for the book and return the hold."""
+    hold = Hold(book_id, member_id)
+    HOLDS.append(hold)
+    return hold
+
+
+def remove_hold(book_id, member_id):
+    """Take the member's hold on the book out of the queue and return it, or None."""
+    hold = find_hold(book_id, member_id)
+    if hold is not None:
+        HOLDS.remove(hold)
+    return hold
 
 
 def clean_tags(tags):
