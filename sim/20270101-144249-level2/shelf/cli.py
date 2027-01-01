@@ -88,6 +88,27 @@ def loans_command(args, out):
         print("book %d is out to member %d" % (loan.book_id, loan.member_id), file=out)
 
 
+def history_command(args, out):
+    try:
+        member_id = int(args[0])
+    except (IndexError, ValueError):
+        print("no such member", file=out)
+        return 1
+    if models.find_member(member_id) is None:
+        print("no such member", file=out)
+        return 1
+    for loan in models.history(member_id=member_id):
+        ending = "returned %s" % loan.returned if loan.returned else "still out"
+        print("%s  book %d  %s" % (loan.lent, loan.book_id, ending), file=out)
+
+
+def stats_command(args, out):
+    loans = len([l for l in models.LOANS if l.returned is None])
+    returns = len([l for l in models.LOANS if l.returned is not None])
+    print("books %d  members %d  loans %d  returns %d" %
+          (len(models.BOOKS), len(models.MEMBERS), loans, returns), file=out)
+
+
 def overdue_command(args, out):
     try:
         on = models.parse_day(args[0] if args else models.today_text())
@@ -184,6 +205,8 @@ COMMANDS = {
     "top": (top_command, "list the best rated books"),
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
+    "history": (history_command, "show a member's loan history: history MEMBER_ID"),
+    "stats": (stats_command, "show library statistics"),
     "overdue": (overdue_command, "list the overdue loans: overdue [DATE]"),
     "renew": (renew_command, "renew a loan, moving its due day later: renew BOOK_ID"),
     "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--isbn NUMBER]"),
