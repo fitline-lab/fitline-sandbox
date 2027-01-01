@@ -172,7 +172,7 @@ def set_suspended(member_id, suspended=True):
 
 def count_loans(member_id):
     """How many books the member has out now."""
-    return sum(1 for l in LOANS if l.member_id == member_id)
+    return sum(1 for l in LOANS if l.member_id == member_id and l.returned is None)
 
 
 DATE_ON_ERROR = "on must be a date, YYYY-MM-DD"
@@ -255,6 +255,7 @@ class Loan:
     lent: str
     due: str
     renewals: int = 0
+    returned: str = None
 
 
 LOANS = []
@@ -263,7 +264,7 @@ STORES.append(LOANS)
 
 def find_loan(book_id):
     """The loan of this book, or None when it is in."""
-    return next((l for l in LOANS if l.book_id == book_id), None)
+    return next((l for l in LOANS if l.book_id == book_id and l.returned is None), None)
 
 
 def lend(book_id, member_id, on=None):
@@ -278,8 +279,19 @@ def lend(book_id, member_id, on=None):
 def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
-    LOANS.remove(loan)
+    loan.returned = today_text()
     return loan
+
+
+def history(member_id=None, book_id=None):
+    answer = [l for l in LOANS
+              if (member_id is None or l.member_id == member_id)
+              and (book_id is None or l.book_id == book_id)]
+    return list(reversed(answer))[:config.HISTORY_LIMIT]
+
+
+def loan_count(book_id):
+    return sum(1 for loan in LOANS if loan.book_id == book_id)
 
 
 def renew(book_id):

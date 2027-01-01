@@ -38,6 +38,7 @@ def loan_json(loan):
         "lent": loan.lent,
         "due": loan.due,
         "renewals": loan.renewals,
+        "returned": loan.returned,
     }
 
 
@@ -213,11 +214,37 @@ def create_return(body, query):
     book_id = body.get("book_id")
     if book_id is None:
         return 400, {"error": "book_id is needed"}
+    if "on" in body:
+        try:
+            models.parse_day(body["on"])
+        except ValueError as err:
+            return 400, {"error": str(err)}
     if models.find_loan(book_id) is None:
         return 404, {"error": "the book is not out"}
     loan = models.give_back(book_id)
+    if "on" in body:
+        loan.returned = body["on"]
     answer = loan_json(loan)
     return 200, answer
+
+
+def list_history(body, query):
+    def number(name):
+        return int(query[name]) if name in query else None
+    return 200, [loan_json(l) for l in models.history(number("member_id"), number("book_id"))]
+
+
+def list_stats(body, query):
+    popular = []
+    books = sorted(((models.loan_count(book.id), book) for book in models.BOOKS),
+                   key=lambda pair: (-pair[0], pair[1].id))
+    for count, book in books[:config.POPULAR_COUNT]:
+        if count:
+            popular.append({"book_id": book.id, "title": book.title, "loans": count})
+    return 200, {"books": len(models.BOOKS), "members": len(models.MEMBERS),
+                 "loans": len([l for l in models.LOANS if l.returned is None]),
+                 "returns": len([l for l in models.LOANS if l.returned is not None]),
+                 "popular": popular}
 
 
 def list_authors(body, query):
@@ -253,6 +280,8 @@ ROUTES = [
     ("POST", "/loans/renew", create_renewal),
     ("GET", "/loans/overdue", list_overdue),
     ("POST", "/returns", create_return),
+    ("GET", "/history", list_history),
+    ("GET", "/stats", list_stats),
     ("POST", "/books/rate", rate_book),
     ("GET", "/books/top", list_top_books),
     ("GET", "/authors", list_authors),
