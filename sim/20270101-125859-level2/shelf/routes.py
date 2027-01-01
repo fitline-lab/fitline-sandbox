@@ -13,6 +13,7 @@ def book_json(book):
         "title": book.title,
         "author": book.author,
         "isbn": book.isbn,
+        "tags": list(book.tags),
     }
     answer.update(rating_json(book))
     return answer
@@ -41,7 +42,10 @@ def loan_json(loan):
 
 
 def list_books(body, query):
-    books = list(models.BOOKS)
+    if "tag" in query:
+        books = models.books_with_tag(query["tag"])
+    else:
+        books = list(models.BOOKS)
     if "min_rating" in query:
         try:
             low = int(query["min_rating"])
@@ -93,10 +97,17 @@ def top_books(body, query):
 def create_book(body, query):
     body = body or {}
     try:
-        book = models.add_book(body.get("title"), body.get("author"), body.get("isbn"))
+        book = models.add_book(
+            body.get("title"), body.get("author"), isbn=body.get("isbn"),
+            tags=body.get("tags", []),
+        )
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
+
+
+def list_tags(body, query):
+    return 200, [{"tag": tag, "books": count} for tag, count in models.tag_counts()]
 
 
 def find_book_by_isbn(body, query):
@@ -197,6 +208,7 @@ def create_return(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("GET", "/tags", list_tags),
     ("GET", "/isbn", find_book_by_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),
