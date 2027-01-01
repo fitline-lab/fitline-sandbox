@@ -10,9 +10,9 @@ from shelf import config, models
 def book_json(book):
     return {
         "id": book.id,
+        "available": not models.is_out(book),
         "title": book.title,
         "author": book.author,
-        "available": not models.is_out(book),
     }
 
 
