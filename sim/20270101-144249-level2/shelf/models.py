@@ -21,6 +21,7 @@ class Book:
     title: str
     author: str
     isbn: str = None
+    damage: str = None
 
 
 BOOKS = []
@@ -48,7 +49,7 @@ def add_book(title, author, isbn=None):
             raise ValueError("that is not an isbn")
         if any(book.isbn == isbn for book in BOOKS):
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    book = Book(len(BOOKS) + 1, title, author, isbn, None)
     BOOKS.append(book)
     return book
 
@@ -56,6 +57,11 @@ def add_book(title, author, isbn=None):
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
+
+
+def repair(book):
+    book.damage = None
+    return book
 
 
 def find_book_by_isbn(isbn):
