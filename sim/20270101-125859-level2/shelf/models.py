@@ -8,11 +8,17 @@ from shelf import config
 # Every store. reset() empties them all.
 STORES = []
 
+# The number of the last log entry made. It only goes up, so a number is
+# never used twice (clear_log() keeps it; reset() starts again from 1).
+_last_log_number = 0
+
 
 def reset():
     """Empty every store. Tests call this first."""
+    global _last_log_number
     for store in STORES:
         store.clear()
+    _last_log_number = 0
 
 
 @dataclass
@@ -20,12 +26,16 @@ class Book:
     id: int
     title: str
     author: str
+    reference: bool = False
     isbn: str | None = None
     tags: list = field(default_factory=list)
 
 
 BOOKS = []
 STORES.append(BOOKS)
+
+REFERENCE_BOOKS = []
+STORES.append(REFERENCE_BOOKS)
 
 
 def clean_tags(tags):
@@ -65,6 +75,7 @@ def add_book(title, author, isbn=None, tags=()):
             raise ValueError("the isbn is taken")
     book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=tags)
     BOOKS.append(book)
+    record("books", "added book %d" % book.id)
     return book
 
 
@@ -73,6 +84,18 @@ def find_book(book_id):
     return next((b for b in BOOKS if b.id == book_id), None)
 
 
+def set_reference(book, reference):
+    """Set whether a book stays in the library and return it."""
+    if reference:
+        if not book.reference:
+            book.reference = True
+            REFERENCE_BOOKS.append(book)
+    else:
+        if book.reference:
+            book.reference = False
+            REFERENCE_BOOKS.remove(book)
+    return book
+ 
 def find_isbn(isbn):
     return next((b for b in BOOKS if b.isbn == isbn), None)
 
@@ -124,6 +147,7 @@ def add_member(name, email=None):
             raise ValueError("the email is taken")
     member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
+    record("members", "added member %d" % member.id)
     return member
 
 
@@ -170,6 +194,7 @@ def lend(book_id, member_id):
     """Lend a book and return the loan."""
     loan = Loan(book_id, member_id)
     LOANS.append(loan)
+    record("loans", "lent book %d to member %d" % (book_id, member_id))
     return loan
 
 
@@ -177,7 +202,131 @@ def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    record("loans", "book %d came back" % book_id)
     return loan
+
+
+@dataclass
+class Hold:
+    book_id: int
+    member_id: int
+
+
+# Holds of a book form a queue, the oldest first: the order of this list.
+HOLDS = []
+STORES.append(HOLDS)
+
+
+def holds_on(book_id):
+    """The holds of this book, the first in the queue first."""
+    return [h for h in HOLDS if h.book_id == book_id]
+
+
+def find_hold(book_id, member_id):
+    """The member's hold on this book, or None."""
+    return next((h for h in HOLDS if h.book_id == book_id and h.member_id == member_id), None)
+
+
+def count_holds(member_id):
+    """How many holds the member has now."""
+    return sum(1 for h in HOLDS if h.member_id == member_id)
+
+
+def add_hold(book_id, member_id):
+    """Put the member at the end of the book's queue and return the hold."""
+    hold = Hold(book_id, member_id)
+    HOLDS.append(hold)
+    return hold
+
+
+def remove_hold(hold):
+    """Take a hold out of its queue and return it."""
+    HOLDS.remove(hold)
+    return hold
+
+
+def position(hold):
+    """The place of a hold in its queue, 1 is next."""
+    return holds_on(hold.book_id).index(hold) + 1
+
+
+def is_out(book_id):
+    """True when the book is lent to a member now."""
+    return find_loan(book_id) is not None
+
+
+SORTS = ("title", "author")
+
+
+def check_sort(sort):
+    """Return sort (None, title or author); raise ValueError for another value."""
+    if sort is not None and sort not in SORTS:
+        raise ValueError("sort must be title or author")
+    return sort
+
+
+def select_books(text="", sort=None, available=None):
+    """The books whose title or author contains text (ignoring case).
+
+    sort is None (by id), "title" or "author" (ignoring case, ties by id).
+    available is None (all), True (not lent) or False (lent).
+    """
+    check_sort(sort)
+    text = text.lower()
+    books = [b for b in BOOKS
+             if text in b.title.lower() or text in b.author.lower()]
+    if available is not None:
+        books = [b for b in books if is_out(b.id) != available]
+    if sort == "title":
+        books.sort(key=lambda b: (b.title.lower(), b.id))
+    elif sort == "author":
+        books.sort(key=lambda b: (b.author.lower(), b.id))
+    else:
+        books.sort(key=lambda b: b.id)
+    return books
+
+
+def authors():
+    """One (author, number of books) per author, by name ignoring case."""
+    counts = {}
+    for book in BOOKS:
+        counts[book.author] = counts.get(book.author, 0) + 1
+    return sorted(counts.items(), key=lambda item: item[0].lower())
+
+
+@dataclass
+class LogEntry:
+    number: int
+    kind: str  # one of LOG_KINDS
+    what: str
+
+
+LOG = []
+STORES.append(LOG)
+LOG_KINDS = ("books", "members", "loans")
+
+
+def record(kind, what):
+    """Add an entry to the log. Only the newest LOG_LIMIT entries are kept."""
+    global _last_log_number
+    _last_log_number += 1
+    LOG.append(LogEntry(_last_log_number, kind, what))
+    excess = len(LOG) - config.LOG_LIMIT
+    if excess > 0:
+        del LOG[:excess]
+
+
+def log_entries(kind=None):
+    """The entries of this kind (all of them when kind is None), newest first."""
+    entries = [e for e in LOG if kind is None or e.kind == kind]
+    return list(reversed(entries))
+
+
+def clear_log():
+    """Empty the log and return how many entries there were."""
+    count = len(LOG)
+    LOG.clear()
+    return count
 
 
 @dataclass
