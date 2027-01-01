@@ -1,6 +1,6 @@
 """Data classes and the in-memory stores."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import re
 
 from shelf import config
@@ -8,11 +8,17 @@ from shelf import config
 # Every store. reset() empties them all.
 STORES = []
 
+# The number of the last log entry made. It only goes up, so a number is
+# never used twice (clear_log() keeps it; reset() starts again from 1).
+_last_log_number = 0
+
 
 def reset():
     """Empty every store. Tests call this first."""
+    global _last_log_number
     for store in STORES:
         store.clear()
+    _last_log_number = 0
 
 
 @dataclass
@@ -21,10 +27,31 @@ class Book:
     title: str
     author: str
     isbn: str | None = None
+    tags: list = field(default_factory=list)
 
 
 BOOKS = []
 STORES.append(BOOKS)
+
+
+def clean_tags(tags):
+    """Return the tags as a list of words: stripped, lower case, each once.
+
+    Raise ValueError when they are not a list of words, or when there are
+    too many different ones.
+    """
+    if not isinstance(tags, (list, tuple)) or not all(isinstance(t, str) for t in tags):
+        raise ValueError("tags must be a list of words")
+    cleaned = []
+    for tag in tags:
+        tag = tag.strip().lower()
+        if not tag or len(tag) > config.MAX_TAG_LENGTH or any(c.isspace() for c in tag):
+            raise ValueError("tags must be a list of words")
+        if tag not in cleaned:
+            cleaned.append(tag)
+    if len(cleaned) > config.MAX_TAGS:
+        raise ValueError("too many tags")
+    return cleaned
 
 
 def normalize_isbn(isbn):
@@ -36,18 +63,20 @@ def normalize_isbn(isbn):
     return value
 
 
-def add_book(title, author, isbn=None):
+def add_book(title, author, isbn=None, tags=()):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
+    tags = clean_tags(tags)
     if isbn is not None:
         isbn = normalize_isbn(isbn)
         if find_isbn(isbn) is not None:
             raise ValueError("the isbn is taken")
-    book = Book(len(BOOKS) + 1, title, author, isbn)
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=tags)
     BOOKS.append(book)
+    record("books", "added book %d" % book.id)
     return book
 
 
@@ -60,10 +89,26 @@ def find_isbn(isbn):
     return next((b for b in BOOKS if b.isbn == isbn), None)
 
 
+def books_with_tag(tag):
+    """The books that have this tag, ignoring case."""
+    tag = tag.strip().lower()
+    return [b for b in BOOKS if tag in b.tags]
+
+
+def tag_counts():
+    """(tag, number of books with it) for every tag in use, most used first."""
+    counts = {}
+    for book in BOOKS:
+        for tag in book.tags:
+            counts[tag] = counts.get(tag, 0) + 1
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+
+
 @dataclass
 class Member:
     id: int
     name: str
+    email: str = None
     suspended: bool = False
 
 
@@ -71,14 +116,38 @@ MEMBERS = []
 STORES.append(MEMBERS)
 
 
-def add_member(name):
+def normalize_email(email):
+    if not isinstance(email, str):
+        raise ValueError("that is not an email address")
+    email = email.strip().lower()
+    if (len(email) > config.MAX_EMAIL_LENGTH or email.count("@") != 1
+            or any(char.isspace() for char in email)
+            or not all(email.split("@"))):
+        raise ValueError("that is not an email address")
+    return email
+
+
+def add_member(name, email=None):
     """Add a member and return it."""
     if not name:
         raise ValueError("name is needed")
     if len(name) > config.MAX_NAME_LENGTH:
         raise ValueError("the name is too long")
-    member = Member(len(MEMBERS) + 1, name)
+    if email is not None:
+        email = normalize_email(email)
+        if any(member.email == email for member in MEMBERS):
+            raise ValueError("the email is taken")
+    member = Member(len(MEMBERS) + 1, name, email)
     MEMBERS.append(member)
+    record("members", "added member %d" % member.id)
+    return member
+
+
+def set_member_email(member, email):
+    email = normalize_email(email)
+    if any(other is not member and other.email == email for other in MEMBERS):
+        raise ValueError("the email is taken")
+    member.email = email
     return member
 
 
@@ -117,6 +186,7 @@ def lend(book_id, member_id):
     """Lend a book and return the loan."""
     loan = Loan(book_id, member_id)
     LOANS.append(loan)
+    record("loans", "lent book %d to member %d" % (book_id, member_id))
     return loan
 
 
@@ -124,6 +194,7 @@ def give_back(book_id):
     """End the book's loan and return it."""
     loan = find_loan(book_id)
     LOANS.remove(loan)
+    record("loans", "book %d came back" % book_id)
     return loan
 
 
@@ -169,3 +240,115 @@ def remove_hold(hold):
 def position(hold):
     """The place of a hold in its queue, 1 is next."""
     return holds_on(hold.book_id).index(hold) + 1
+
+
+def is_out(book_id):
+    """True when the book is lent to a member now."""
+    return find_loan(book_id) is not None
+
+
+SORTS = ("title", "author")
+
+
+def check_sort(sort):
+    """Return sort (None, title or author); raise ValueError for another value."""
+    if sort is not None and sort not in SORTS:
+        raise ValueError("sort must be title or author")
+    return sort
+
+
+def select_books(text="", sort=None, available=None):
+    """The books whose title or author contains text (ignoring case).
+
+    sort is None (by id), "title" or "author" (ignoring case, ties by id).
+    available is None (all), True (not lent) or False (lent).
+    """
+    check_sort(sort)
+    text = text.lower()
+    books = [b for b in BOOKS
+             if text in b.title.lower() or text in b.author.lower()]
+    if available is not None:
+        books = [b for b in books if is_out(b.id) != available]
+    if sort == "title":
+        books.sort(key=lambda b: (b.title.lower(), b.id))
+    elif sort == "author":
+        books.sort(key=lambda b: (b.author.lower(), b.id))
+    else:
+        books.sort(key=lambda b: b.id)
+    return books
+
+
+def authors():
+    """One (author, number of books) per author, by name ignoring case."""
+    counts = {}
+    for book in BOOKS:
+        counts[book.author] = counts.get(book.author, 0) + 1
+    return sorted(counts.items(), key=lambda item: item[0].lower())
+
+
+@dataclass
+class LogEntry:
+    number: int
+    kind: str  # one of LOG_KINDS
+    what: str
+
+
+LOG = []
+STORES.append(LOG)
+LOG_KINDS = ("books", "members", "loans")
+
+
+def record(kind, what):
+    """Add an entry to the log. Only the newest LOG_LIMIT entries are kept."""
+    global _last_log_number
+    _last_log_number += 1
+    LOG.append(LogEntry(_last_log_number, kind, what))
+    excess = len(LOG) - config.LOG_LIMIT
+    if excess > 0:
+        del LOG[:excess]
+
+
+def log_entries(kind=None):
+    """The entries of this kind (all of them when kind is None), newest first."""
+    entries = [e for e in LOG if kind is None or e.kind == kind]
+    return list(reversed(entries))
+
+
+def clear_log():
+    """Empty the log and return how many entries there were."""
+    count = len(LOG)
+    LOG.clear()
+    return count
+
+
+@dataclass
+class Rating:
+    book_id: int
+    stars: int
+
+
+RATINGS = []
+STORES.append(RATINGS)
+
+
+def add_rating(book_id, stars):
+    """Rate a book with whole stars from 1 to MAX_STARS and return the rating."""
+    valid = (
+        isinstance(stars, int)
+        and not isinstance(stars, bool)
+        and 1 <= stars <= config.MAX_STARS
+    )
+    if not valid:
+        raise ValueError("stars must be a number from 1 to %d" % config.MAX_STARS)
+    rating = Rating(book_id, stars)
+    RATINGS.append(rating)
+    return rating
+
+
+def book_rating(book_id):
+    """The book's rating (its stars' average rounded to one decimal, or None)
+    and how many ratings it got."""
+    stars = [r.stars for r in RATINGS if r.book_id == book_id]
+    if not stars:
+        return None, 0
+    return round(sum(stars) / len(stars), 1), len(stars)
