@@ -19,6 +19,7 @@ def book_json(book):
         "title": book.title,
         "author": book.author,
         "isbn": book.isbn,
+        "reference": book.reference,
     }
 
 
@@ -82,6 +83,8 @@ def list_books(body, query):
     except ValueError as err:
         return 400, {"error": str(err)}
     books = models.find_books(query.get("q"), sort, AVAILABLE.get(available))
+    if query.get("reference") == "yes":
+        books = [book for book in books if book.reference]
     if "min_rating" in query:
         minimum = whole_stars(query["min_rating"])
         if minimum is None:
@@ -105,6 +108,23 @@ def create_book(body, query):
     except ValueError as err:
         return 400, {"error": str(err)}
     return 201, book_json(book)
+
+
+def set_book_reference(body, query):
+    body = body or {}
+    book_id = body.get("id")
+    if book_id is None:
+        return 400, {"error": "id is needed"}
+    book = models.find_book(book_id)
+    if book is None:
+        return 404, {"error": "no such book"}
+    if body.get("reference", True) and models.is_out(book):
+        return 409, {"error": "the book is out"}
+    try:
+        models.set_reference(book, body.get("reference", True))
+    except ValueError as err:
+        return 409, {"error": str(err)}
+    return 200, book_json(book)
 
 
 def find_isbn(body, query):
@@ -164,6 +184,8 @@ def create_loan(body, query):
         return 404, {"error": "no such book"}
     if models.find_member(member_id) is None:
         return 404, {"error": "no such member"}
+    if models.find_book(book_id).reference:
+        return 409, {"error": "the book stays in the library"}
     if models.find_loan(book_id) is not None:
         return 409, {"error": "the book is out"}
     member = models.find_member(member_id)
@@ -279,6 +301,7 @@ def list_top_books(body, query):
 ROUTES = [
     ("GET", "/books", list_books),
     ("POST", "/books", create_book),
+    ("POST", "/books/reference", set_book_reference),
     ("GET", "/isbn", find_isbn),
     ("GET", "/members", list_members),
     ("POST", "/members", create_member),

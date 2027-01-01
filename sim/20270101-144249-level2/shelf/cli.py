@@ -24,6 +24,8 @@ def book_line(book):
         line += " *%.1f" % rating
     if models.is_out(book):
         line += " (out)"
+    if book.reference:
+        line += " (reference)"
     if book.tags:
         line += " [%s]" % ", ".join(book.tags)
     return line
@@ -257,6 +259,49 @@ def email_command(args, out):
     print("member %d has email %s" % (member.id, member.email), file=out)
 
 
+def references_command(args, out):
+    references = [book for book in models.BOOKS if book.reference]
+    if not references:
+        print("no reference books", file=out)
+        return
+    print_books(references, out)
+
+
+def reference_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("book id must be a number", file=out)
+        return 1
+    book = models.find_book(book_id)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    if models.is_out(book):
+        print("the book is out", file=out)
+        return 1
+    try:
+        models.set_reference(book, True)
+    except ValueError as err:
+        print(str(err), file=out)
+        return 1
+    print("book %d stays in the library" % book.id, file=out)
+
+
+def unreference_command(args, out):
+    try:
+        book_id = int(args[0])
+    except (IndexError, ValueError):
+        print("book id must be a number", file=out)
+        return 1
+    book = models.find_book(book_id)
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    models.set_reference(book, False)
+    print("book %d can be lent" % book.id, file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (
@@ -284,6 +329,9 @@ COMMANDS = {
     "suspend": (set_suspended_command(True), "suspend a member: suspend ID"),
     "unsuspend": (set_suspended_command(False), "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "references": (references_command, "list the reference books"),
+    "reference": (reference_command, "make a book stay in the library: reference ID"),
+    "unreference": (unreference_command, "make a book lendable: unreference ID"),
 }
 
 
