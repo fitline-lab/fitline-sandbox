@@ -44,11 +44,6 @@ STORES.append(REFERENCE_BOOKS)
 
 
 def clean_tags(tags):
-    """Return the tags as a list of words: stripped, lower case, each once.
-
-    Raise ValueError when they are not a list of words, or when there are
-    too many different ones.
-    """
     if not isinstance(tags, (list, tuple)) or not all(isinstance(t, str) for t in tags):
         raise ValueError("tags must be a list of words")
     cleaned = []
@@ -148,13 +143,10 @@ def find_isbn(isbn):
 
 
 def books_with_tag(tag):
-    """The books that have this tag, ignoring case."""
-    tag = tag.strip().lower()
-    return [b for b in BOOKS if tag in b.tags]
+    return [b for b in BOOKS if tag.strip().lower() in b.tags]
 
 
 def tag_counts():
-    """(tag, number of books with it) for every tag in use, most used first."""
     counts = {}
     for book in BOOKS:
         for tag in book.tags:
