@@ -42,6 +42,7 @@ def loans_command(args, out):
 
 def add_book_command(args, out):
     words, tags = [], []
+    isbn = None
     args = list(args)
     i = 0
     while i < len(args):
@@ -49,16 +50,32 @@ def add_book_command(args, out):
             # A missing word becomes an empty tag, which is refused.
             tags.append(args[i + 1] if i + 1 < len(args) else "")
             i += 2
+        elif args[i] == "--isbn":
+            isbn = args[i + 1] if i + 1 < len(args) else None
+            i += 2
         else:
             words.append(args[i])
             i += 1
     title, author = (words + ["", ""])[:2]
     try:
-        book = models.add_book(title, author, tags)
+        book = models.add_book(title, author, isbn=isbn, tags=tags)
     except ValueError as err:
         print("not added: %s" % err, file=out)
         return 1
     print("added book %d" % book.id, file=out)
+
+
+def isbn_command(args, out):
+    isbn = args[0] if args else None
+    try:
+        isbn = models.normalize_isbn(isbn)
+    except ValueError:
+        isbn = None
+    book = models.find_isbn(isbn) if isbn is not None else None
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    print_books([book], out)
 
 
 def add_member_command(args, out):
@@ -76,7 +93,11 @@ COMMANDS = {
     "members": (members_command, "list the members"),
     "loans": (loans_command, "list the books that are out"),
     "tags": (tags_command, "list the tags and how many books have each"),
-    "add-book": (add_book_command, "add a book: add-book TITLE AUTHOR [--tag WORD ...]"),
+    "add-book": (
+        add_book_command,
+        "add a book: add-book TITLE AUTHOR [--tag WORD ...] [--isbn NUMBER]",
+    ),
+    "isbn": (isbn_command, "find a book by ISBN: isbn NUMBER"),
     "add-member": (add_member_command, "add a member: add-member NAME"),
 }
 

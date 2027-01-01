@@ -1,6 +1,7 @@
 """Data classes and the in-memory stores."""
 
 from dataclasses import dataclass, field
+import re
 
 from shelf import config
 
@@ -19,6 +20,7 @@ class Book:
     id: int
     title: str
     author: str
+    isbn: str | None = None
     tags: list = field(default_factory=list)
 
 
@@ -46,14 +48,27 @@ def clean_tags(tags):
     return cleaned
 
 
-def add_book(title, author, tags=()):
+def normalize_isbn(isbn):
+    if not isinstance(isbn, str):
+        raise ValueError("that is not an isbn")
+    value = re.sub(r"[- ]", "", isbn)
+    if not value.isdigit() or len(value) not in config.ISBN_LENGTHS:
+        raise ValueError("that is not an isbn")
+    return value
+
+
+def add_book(title, author, isbn=None, tags=()):
     """Add a book and return it."""
     if not title or not author:
         raise ValueError("title and author are needed")
     if len(title) > config.MAX_TITLE_LENGTH:
         raise ValueError("the title is too long")
     tags = clean_tags(tags)
-    book = Book(len(BOOKS) + 1, title, author, tags)
+    if isbn is not None:
+        isbn = normalize_isbn(isbn)
+        if find_isbn(isbn) is not None:
+            raise ValueError("the isbn is taken")
+    book = Book(len(BOOKS) + 1, title, author, isbn=isbn, tags=tags)
     BOOKS.append(book)
     return book
 
@@ -61,6 +76,10 @@ def add_book(title, author, tags=()):
 def find_book(book_id):
     """The book with this id, or None."""
     return next((b for b in BOOKS if b.id == book_id), None)
+
+
+def find_isbn(isbn):
+    return next((b for b in BOOKS if b.isbn == isbn), None)
 
 
 def books_with_tag(tag):
