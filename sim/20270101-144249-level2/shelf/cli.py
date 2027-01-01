@@ -2,7 +2,7 @@
 
 import sys
 
-from shelf import models
+from shelf import models, routes
 
 
 def print_books(books, out):
@@ -88,6 +88,35 @@ def add_member_command(args, out):
     print("added member %d" % member.id, file=out)
 
 
+def number_arg(args, index):
+    """The argument at index as an int, or None when it is missing or not a number."""
+    try:
+        return int(args[index])
+    except (IndexError, ValueError):
+        return None
+
+
+def holds_command(args, out):
+    book = models.find_book(number_arg(args, 0))
+    if book is None:
+        print("no such book", file=out)
+        return 1
+    queue = models.holds_of(book.id)
+    if not queue:
+        print("no holds", file=out)
+    for hold in queue:
+        print("%d  member %d" % (models.queue_position(book.id, hold.member_id), hold.member_id), file=out)
+
+
+def hold_command(args, out):
+    status, data = routes.create_hold(
+        {"book_id": number_arg(args, 0), "member_id": number_arg(args, 1)}, {})
+    if status != 201:
+        print(data["error"], file=out)
+        return 1
+    print("hold %d" % data["position"], file=out)
+
+
 # The command table: name -> (function, help).
 COMMANDS = {
     "books": (books_command, "list the books"),
@@ -99,6 +128,8 @@ COMMANDS = {
     "suspend": (set_suspended_command(True), "suspend a member: suspend ID"),
     "unsuspend": (set_suspended_command(False), "let a suspended member borrow again: unsuspend ID"),
     "suspended": (suspended_command, "list the suspended members"),
+    "holds": (holds_command, "list the holds on a book: holds BOOK_ID"),
+    "hold": (hold_command, "put a member on hold for a book: hold BOOK_ID MEMBER_ID"),
 }
 
 
