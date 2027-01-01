@@ -62,40 +62,6 @@ def add_member(name):
     return member
 
 
-def find_member(member_id):
-    """The member with this id, or None."""
-    return next((m for m in MEMBERS if m.id == member_id), None)
-
-
-@dataclass
-class Loan:
-    book_id: int
-    member_id: int
-
-
-LOANS = []
-STORES.append(LOANS)
-
-
-def find_loan(book_id):
-    """The loan of this book, or None when it is in."""
-    return next((l for l in LOANS if l.book_id == book_id), None)
-
-
-def lend(book_id, member_id):
-    """Lend a book and return the loan."""
-    loan = Loan(book_id, member_id)
-    LOANS.append(loan)
-    return loan
-
-
-def give_back(book_id):
-    """End the book's loan and return it."""
-    loan = find_loan(book_id)
-    LOANS.remove(loan)
-    return loan
-
-
 def is_out(book):
     """True when the book is lent to a member."""
     return find_loan(book.id) is not None
@@ -135,3 +101,37 @@ def authors():
     for book in BOOKS:
         counts[book.author] = counts.get(book.author, 0) + 1
     return sorted(counts.items(), key=lambda pair: (pair[0].casefold(), pair[0]))
+
+
+def find_member(member_id):
+    """The member with this id, or None."""
+    return next((m for m in MEMBERS if m.id == member_id), None)
+
+
+@dataclass
+class Loan:
+    book_id: int
+    member_id: int
+
+
+LOANS = []
+STORES.append(LOANS)
+
+
+def find_loan(book_id):
+    """The loan of this book, or None when it is in."""
+    return next((l for l in LOANS if l.book_id == book_id), None)
+
+
+def lend(book_id, member_id):
+    """Lend a book and return the loan."""
+    loan = Loan(book_id, member_id)
+    LOANS.append(loan)
+    return loan
+
+
+def give_back(book_id):
+    """End the book's loan and return it."""
+    loan = find_loan(book_id)
+    LOANS.remove(loan)
+    return loan
